@@ -1,5 +1,5 @@
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{Emitter, Manager, PhysicalPosition, WebviewWindow, WindowEvent};
 
@@ -53,10 +53,45 @@ fn snap(win: &WebviewWindow) -> tauri::Result<()> {
     Ok(())
 }
 
+/// A note's area on the overlay, in logical (CSS) pixels relative to the overlay.
+#[derive(serde::Deserialize, Clone, Copy)]
+struct Rect { x: f64, y: f64, w: f64, h: f64 }
+
+/// Where the notes are, so we know when the cursor is over one.
+#[derive(Default)]
+struct HitAreas(Mutex<Vec<Rect>>);
+
+#[tauri::command]
+fn set_hit_areas(rects: Vec<Rect>, state: tauri::State<HitAreas>) {
+    *state.0.lock().unwrap() = rects;
+}
+
+/// The overlay ignores the mouse except while the cursor is over a note.
+/// Poll the cursor ~60x/s and flip click-through only when that changes.
+fn watch_cursor(app: tauri::AppHandle, overlay: WebviewWindow) {
+    std::thread::spawn(move || {
+        let mut catching = false;
+        loop {
+            std::thread::sleep(Duration::from_millis(16));
+            let (Ok(cursor), Ok(origin), Ok(scale)) =
+                (app.cursor_position(), overlay.outer_position(), overlay.scale_factor()) else { continue };
+            let (cx, cy) = ((cursor.x - origin.x as f64) / scale, (cursor.y - origin.y as f64) / scale);
+            let over = app.state::<HitAreas>().0.lock().unwrap()
+                .iter().any(|r| cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h);
+            if over != catching {
+                catching = over;
+                let _ = overlay.set_ignore_cursor_events(!over);
+            }
+        }
+    });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
+        .manage(HitAreas::default())
+        .invoke_handler(tauri::generate_handler![set_hit_areas])
         .setup(|app| {
             let Some(bar) = app.get_webview_window("bar") else { return Ok(()) };
             // Start at bottom-middle.
@@ -73,6 +108,7 @@ pub fn run() {
                 }
                 overlay.set_ignore_cursor_events(true)?;
                 overlay.show()?;
+                watch_cursor(app.handle().clone(), overlay.clone());
                 bar.set_focus()?;
             }
 
