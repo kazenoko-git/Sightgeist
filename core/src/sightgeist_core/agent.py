@@ -198,6 +198,12 @@ class Agent:
         self._looks = 0  # vision calls this turn (capped: they are slow)
         self._request = ""
 
+    def _last_request(self) -> str:
+        for t in reversed(self.turns):
+            if t and t[0].get("role") == "user":
+                return str(t[0].get("content", ""))[:300]
+        return ""
+
     async def plan(self, text: str, spoken: bool) -> tuple[bool, bool, bool]:
         """One Prism call, two decisions: (speak the reply?, think before answering?).
 
@@ -205,7 +211,9 @@ class Agent:
         the model piles shapes on top of each other. Plain chat stays instant.
         """
         answers = await self.sarvam.decide(
-            {"user_message": text, "user_spoke": spoken},
+            {"user_message": text, "user_spoke": spoken,
+             # follow-ups like "what about now?" only make sense with the last request
+             "previous_user_message": self._last_request()},
             {
                 "voice": {"type": "noul", "instructions":
                     "Should the assistant answer out loud? Yes if the user spoke, unless they ask for text only. "
@@ -216,7 +224,8 @@ class Agent:
                 "pixels": {"type": "noul", "instructions":
                     "Does answering need to SEE what is drawn on the screen as an image: a game board, video, "
                     "picture, photo, chart, map, diagram, design, or 'what is this / here / on my screen'? "
-                    "No for opening apps or sites, typing, clicking named buttons, or general questions."},
+                    "No for opening apps or sites, typing, clicking named buttons, or general questions. "
+                    "A short follow-up ('what about now?', 'and this?') counts as yes if the previous message needed to see."},
                 "hard": {"type": "noul", "instructions":
                     "Is this a multi-step task, maths, or a question needing careful reasoning (not a greeting, "
                     "simple fact or simple edit)?"},
@@ -293,8 +302,10 @@ class Agent:
         reply, used_tools, nudged = "", False, 0
         for _ in range(MAX_STEPS):
             system = await look()
+            if self._looks and effort == "none":
+                effort = "low"  # it just looked: reasoning over what it saw needs thought
             msg = await self.sarvam.chat([system, *past, *turn], tools=tools, reasoning_effort=effort,
-                                         max_tokens=6000 if think else 2048)
+                                         max_tokens=6000 if effort != "none" else 2048)
             calls = msg.get("tool_calls") or []
             content = (msg.get("content") or "").strip()
             if not calls and not used_tools and not nudged and await self.claims_action(text, content):
