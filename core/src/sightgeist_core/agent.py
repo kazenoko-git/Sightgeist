@@ -89,7 +89,8 @@ TOOLS = [
     }},
 ]
 
-MAX_STEPS = 4
+MAX_STEPS = 5
+HISTORY_TURNS = 8  # past turns sent with each request
 NOTE_CHARS = 320  # a note longer than this is split into several cards
 
 
@@ -130,7 +131,10 @@ class Agent:
     def __init__(self, sarvam: Sarvam) -> None:
         self.sarvam = sarvam
         # Shared across both modes: one conversation, one memory.
-        self.history: list[dict] = []
+        # Each turn keeps ALL its messages, tool calls and tool results included.
+        # Keeping only the final text taught the model that "I drew a circle" is
+        # how drawing works, so it stopped calling the tool and just said it.
+        self.turns: list[list[dict]] = []
         self.prefs = prefs.load()
         self.screen_size = (1512, 982)
         self._seq = 0
@@ -145,6 +149,18 @@ class Agent:
                 "If the user typed, yes only if they explicitly ask to be spoken to."}},
         )
         return answers["voice"]["noul"] >= 0.5
+
+    async def claims_action(self, request: str, reply: str) -> bool:
+        """Prism: does a tool-less reply claim it drew, changed or removed something?"""
+        if not reply:
+            return False
+        answers = await self.sarvam.decide(
+            {"user_request": request, "assistant_reply": reply},
+            {"claims": {"type": "noul", "instructions":
+                "Does the assistant reply claim that it has already drawn, written, shown, moved, "
+                "changed, coloured or removed something on the screen?"}},
+        )
+        return answers["claims"]["noul"] >= 0.6
 
     def _system(self, mode: str, language: str, screen: str) -> str:
         on_screen = "\n".join(f"- {i}: {m.get('kind')} {m.get('text') or ''}"[:120] for i, m in self.marks.items())
@@ -162,24 +178,37 @@ class Agent:
         await emit({"type": "status", "state": "thinking"})
         voice = await self.wants_voice(text, spoken)
 
-        self.history.append({"role": "user", "content": text})
-        messages = [{"role": "system", "content": self._system(mode, language, screen)}, *self.history[-20:]]
+        turn: list[dict] = [{"role": "user", "content": text}]
+        past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
+        system = {"role": "system", "content": self._system(mode, language, screen)}
 
-        reply, used_tools = "", False
+        reply, used_tools, nudged = "", False, 0
         for _ in range(MAX_STEPS):
-            msg = await self.sarvam.chat(messages, tools=TOOLS)
+            msg = await self.sarvam.chat([system, *past, *turn], tools=TOOLS)
             calls = msg.get("tool_calls") or []
-            messages.append({"role": "assistant", "content": msg.get("content"), "tool_calls": calls or None})
+            content = (msg.get("content") or "").strip()
+            if not calls and not used_tools and not nudged and await self.claims_action(text, content):
+                # It said it drew/changed something but called no tool. Don't
+                # show the false claim; tell it to actually do it.
+                nudged = len(turn)  # index of the false claim (truthy: turn has the user msg)
+                turn.append({"role": "assistant", "content": content})
+                turn.append({"role": "user", "content":
+                    "(system) You did not call any tool, so nothing was drawn or changed. Call the tool now."})
+                continue
+            turn.append({"role": "assistant", "content": msg.get("content"), **({"tool_calls": calls} if calls else {})})
             if not calls:
-                reply = (msg.get("content") or "").strip()
+                reply = content
                 break
             used_tools = True
             for call in calls:
                 result = await self._run_tool(call, emit)
-                messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
+                turn.append({"role": "tool", "tool_call_id": call["id"], "content": result})
+
+        if nudged:  # keep history clean: drop the false claim and the nudge
+            del turn[nudged:nudged + 2]
+        self.turns.append(turn)
 
         if reply:
-            self.history.append({"role": "assistant", "content": reply})
             # The UI decides where this goes: a chat bubble, or a note in cv mode
             # (skipped there when it is only a recap of drawn marks, or spoken).
             await emit({"type": "reply", "text": reply, "after_tools": used_tools, "spoken": voice})
