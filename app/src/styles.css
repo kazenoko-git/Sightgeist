@@ -53,16 +53,3 @@ body[data-mode="persistent"] .icon-orb { display: block; }
 body[data-listening] .mic { color: #111; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 30%, transparent); } }
 
-.reply {
-  background: var(--glass);
-  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
-  border: 1px solid var(--edge); border-radius: 16px;
-  padding: 10px 14px; font-size: 14px; line-height: 1.45;
-  animation: rise .2s ease-out;
-}
-.reply-meta { display: flex; align-items: center; gap: 6px; font-size: 10.5px; color: var(--muted); margin-bottom: 4px; }
-.reply .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
-@keyframes rise { from { transform: translateY(6px); opacity: 0; } }
-
-/* Snapped to the top edge: bar first, reply opens below it. */
-body[data-edge="top"] .stage { flex-direction: column-reverse; justify-content: flex-end; }
