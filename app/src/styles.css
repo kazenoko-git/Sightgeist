@@ -47,6 +47,13 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 #prompt { flex: 1; min-width: 0; background: none; border: none; outline: none; color: var(--text); font-size: 15px; user-select: text; }
 #prompt::placeholder { color: var(--muted); }
 
+/* speaker: muted (default) or reading every reply aloud */
+.speaker { width: 30px; height: 30px; border-radius: 50%; color: var(--muted); transition: color .2s; }
+.speaker:hover { color: var(--text); }
+.speaker .on, body[data-speak] .speaker .off { display: none; }
+body[data-speak] .speaker .on { display: block; }
+body[data-speak] .speaker { color: var(--accent); }
+
 .mic { width: 30px; height: 30px; border-radius: 50%; color: var(--muted); transition: color .2s, background .2s; }
 .mic:hover { color: var(--text); }
 /* while listening the ring follows your voice (--level is set from the mic) */

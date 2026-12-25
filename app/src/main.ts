@@ -130,7 +130,7 @@ form.addEventListener("submit", (e) => {
   e.preventDefault();
   const text = input.value.trim();
   if (!text) return;
-  if (send({ type: "prompt", text, mode: mode() })) {
+  if (send({ type: "prompt", text, mode: mode(), speak: speaking() })) {
     input.value = "";
     bubble("user", text, mode());
   } else if (expanded()) {
@@ -145,6 +145,19 @@ form.addEventListener("submit", (e) => {
 $("#close").addEventListener("click", () => { emitTo("overlay", "clear"); win.hide(); });
 $("#mode").addEventListener("click", toggle);
 $("#collapse").addEventListener("click", collapse);
+/* ---------- speaker: read every reply aloud, or only when asked ---------- */
+
+const speakerBtn = $<HTMLButtonElement>("#speaker");
+const speaking = () => "speak" in body.dataset;
+function setSpeaking(on: boolean) {
+  if (on) body.dataset.speak = ""; else { delete body.dataset.speak; audio?.pause(); }
+  speakerBtn.setAttribute("aria-pressed", String(on));
+  speakerBtn.title = on ? "Reading replies aloud (click to mute)" : "Muted: replies are read aloud only when you ask";
+  localStorage.setItem("speak", on ? "1" : "");
+}
+setSpeaking(localStorage.getItem("speak") === "1");
+speakerBtn.addEventListener("click", () => setSpeaking(!speaking()));
+
 /* ---------- voice: tap the mic, speak, it stops on silence ---------- */
 
 let rec: Recording | null = null;
@@ -162,7 +175,7 @@ async function startListening() {
       delete body.dataset.listening;
       if (!wav.size) return; // tapped but said nothing
       input.placeholder = "Transcribing…";
-      if (!send({ type: "audio", audio: await toBase64(wav), filename: "speech.wav", mode: mode() }))
+      if (!send({ type: "audio", audio: await toBase64(wav), filename: "speech.wav", mode: mode(), speak: speaking() }))
         say("Core isn't running. Start it with `uv run sightgeist-core`");
     }, (rms) => body.style.setProperty("--level", String(Math.min(1, rms * 12))));
     body.dataset.listening = "";
