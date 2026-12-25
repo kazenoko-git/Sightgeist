@@ -15,9 +15,9 @@ body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Noto S
   background: #fff; color: #111;
   border-radius: 14px; box-shadow: 0 6px 24px rgba(0,0,0,.28);
   font-size: 22px; line-height: 1.35;
-  max-height: 70vh; overflow-y: auto; overscroll-behavior: contain;
 }
-.card::-webkit-scrollbar { width: 0; }
+.card > .content { max-height: 70vh; overflow-y: auto; overscroll-behavior: contain; }
+.card > .content::-webkit-scrollbar { width: 0; }
 .card.long { font-size: 17px; max-width: 420px; }
 .card p + p { margin-top: 4px; }
 .card ul { padding-left: 1.1em; }

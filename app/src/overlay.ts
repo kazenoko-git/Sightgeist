@@ -148,7 +148,12 @@ async function render(m: Mark) {
     }
   }
   applyStyle(el, m.style);
-  el.append(closeButton(m.id));
+  // Content scrolls inside its own box, so the card itself never clips:
+  // the ✕ badge hangs off the corner and was being cut in half.
+  const content = document.createElement("div");
+  content.className = "content";
+  content.append(...el.childNodes);
+  el.append(content, closeButton(m.id));
   canvas.append(el);
   const anchor = m.kind === "note" && m.near ? nodeFor(m.near) : null;
   if (anchor) {
