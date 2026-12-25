@@ -49,6 +49,7 @@ After each action you get a fresh list; ids change between lists, so always use 
 To point at something, draw a highlight or arrow with target="#id" (no coordinates needed), and put notes in empty space.
 Do one step at a time and check the new screen before the next. Clicking a text field only focuses it: next call type_text (with submit=true to press Return), do not click it again. The "Focused" line tells you where typing goes.
 The list only has UI elements and text. For what is drawn in pixels (video frames, images, chess boards, charts), call look_closer; it returns positions you can convert to screen pixels for click_point or a highlight.
+Read the user's question carefully: answer what they asked (e.g. "run a model WITH an app" means inference, not training). If unsure what they mean, ask one short question instead of guessing.
 Prefer keyboard shortcuts over hunting for elements. In browsers: cmd+t new tab, cmd+l focus the address bar (then type_text the URL or search with submit=true), cmd+f find in page, cmd+[ back. To look something up, use web_search and answer from the results (cite the site); only open the browser if the user wants to see the page.
 If the task is about another app, switch to it with open_app first; the list shows the app currently in front. Stop and reply when the task is done.
 Never type passwords, card numbers or other secrets, and ask before sending, buying or deleting anything."""
@@ -136,6 +137,12 @@ VISION_TOOLS = [
                        "required": ["x", "y"]}}},
 ]
 
+INFO_TOOLS = [
+    {"type": "function", "function": {"name": "system_info",
+        "description": "This Mac's chip, memory, macOS version and free disk. Use instead of opening System Settings.",
+        "parameters": {"type": "object", "properties": {}}}},
+]
+
 SEARCH_TOOLS = [
     {"type": "function", "function": {"name": "web_search",
         "description": "Search the web and get the top results as text (~1s). Use this to look things up "
@@ -187,6 +194,20 @@ def split_note(text: str, limit: int = NOTE_CHARS) -> list[str]:
         else:
             chunks.append(cur)
     return chunks
+
+
+def _system_info() -> str:
+    import shutil
+    import subprocess
+
+    def sh(*cmd: str) -> str:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=5).stdout.strip()
+
+    mem = int(sh("sysctl", "-n", "hw.memsize") or 0) / 2**30
+    disk = shutil.disk_usage("/")
+    return (f"Chip: {sh('sysctl', '-n', 'machdep.cpu.brand_string')}; "
+            f"CPU cores: {sh('sysctl', '-n', 'hw.ncpu')}; Memory: {mem:.0f} GB unified; "
+            f"macOS {sh('sw_vers', '-productVersion')}; Disk free: {disk.free / 2**30:.0f} of {disk.total / 2**30:.0f} GB")
 
 
 class Agent:
@@ -279,6 +300,7 @@ class Agent:
         self._request, self._recent, self._looks = text, [], 0
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
         tools = TOOLS + (ACTION_TOOLS + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
+        tools = tools + INFO_TOOLS
         if search.available():
             tools = tools + SEARCH_TOOLS
 
@@ -312,8 +334,10 @@ class Agent:
         reply, used_tools, nudged, drew = "", False, 0, False
         for _ in range(MAX_STEPS):
             system = await look()
-            if self._looks and effort == "none":
-                effort = "low"  # it just looked: reasoning over what it saw needs thought
+            steps = sum(1 for m in turn if m["role"] == "tool")
+            if effort == "none" and (self._looks or steps >= 2):
+                # It looked at the screen, or this is a multi-step task: plan with thought.
+                effort = "low"
             msg = await self.sarvam.chat([system, *past, *turn], tools=tools, reasoning_effort=effort,
                                          max_tokens=6000 if effort != "none" else 2048)
             calls = msg.get("tool_calls") or []
@@ -430,6 +454,8 @@ class Agent:
             self.prefs["style"] = {**self.prefs.get("style", {}), **args.get("style", {})}
             prefs.save(self.prefs)
             return "saved"
+        if name == "system_info":
+            return await asyncio.to_thread(_system_info)
         if name == "web_search":
             await emit({"type": "cursor", "label": f"Searching “{args.get('query', '')[:30]}”"})
             try:
@@ -480,8 +506,18 @@ class Agent:
             return result
         return f"error: unknown tool {name}"
 
+    PROTECTED = ("System Settings", "System Preferences", "Keychain Access", "Passwords",
+                 "1Password", "Bitwarden", "Dashlane", "LastPass")
+
     def _blocked(self, name: str, args: dict) -> str | None:
-        """Refuse shortcuts that close or quit things unless the user asked for it."""
+        """Refuse risky input: changing settings or password apps, quitting things."""
+        app = self.screen.app_name or ""
+        if name in ("click", "click_point", "type_text", "press_keys") and app in self.PROTECTED:
+            asked = any(w in self._request.lower() for w in ("setting", "turn on", "turn off", "enable",
+                                                              "disable", "change", "password", "toggle"))
+            if not asked:
+                return (f"blocked: {app} holds security settings or passwords and the user did not ask to "
+                        "change anything there. You may only read it. For hardware specs use the system_info tool.")
         if name != "press_keys":
             return None
         keys = args.get("keys", "").lower().replace(" ", "")
