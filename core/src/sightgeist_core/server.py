@@ -71,4 +71,6 @@ async def ws(socket: WebSocket) -> None:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
+    from .perception import start_front_tracking
+    start_front_tracking()
     uvicorn.run(app, host=HOST, port=PORT)

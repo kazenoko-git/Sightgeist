@@ -101,7 +101,46 @@ def _text(v) -> str:
     return s[:200]
 
 
+# The app the user was really using, as macOS (LaunchServices) sees it. Polled in
+# the background because once you click the pill, Sightgeist is "in front".
+# The window list alone got this wrong (it picked a Claude window over Télos).
+_last_used: dict = {"pid": None}
+
+
+def _poll_front() -> None:
+    import re
+    import subprocess
+    while True:
+        try:
+            asn = subprocess.run(["lsappinfo", "front"], capture_output=True, text=True, timeout=2).stdout.strip()
+            info = subprocess.run(["lsappinfo", "info", "-only", "pid", asn],
+                                  capture_output=True, text=True, timeout=2).stdout
+            m = re.search(r"pid\D*(\d+)", info)
+            if m:
+                app = NSRunningApplication.runningApplicationWithProcessIdentifier_(int(m.group(1)))
+                if app is not None and (app.localizedName() or "") not in OWN_APPS and app.activationPolicy() == 0:
+                    _last_used["pid"] = app.processIdentifier()
+        except Exception:
+            pass
+        time.sleep(0.4)
+
+
+def start_front_tracking() -> None:
+    import threading
+    threading.Thread(target=_poll_front, daemon=True, name="front-app").start()
+
+
 def frontmost_app():
+    """The app the user is using, skipping Sightgeist itself."""
+    pid = _last_used["pid"]
+    if pid is not None:
+        app = NSRunningApplication.runningApplicationWithProcessIdentifier_(pid)
+        if app is not None and not app.isTerminated():
+            return app
+    return _frontmost_from_windows()
+
+
+def _frontmost_from_windows():
     """The app the user is looking at, skipping Sightgeist itself.
 
     Uses the on-screen window list (ordered front to back) instead of
