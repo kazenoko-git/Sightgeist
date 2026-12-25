@@ -260,12 +260,20 @@ class Agent:
                 return str(t[0].get("content", ""))[:300]
         return ""
 
-    async def plan(self, text: str, spoken: bool) -> tuple[bool, bool, bool]:
+    async def plan(self, text: str, spoken: bool, facts: list[str] | None = None) -> tuple[bool, bool, bool]:
         """One Prism call, two decisions: (speak the reply?, think before answering?).
 
         Thinking (reasoning "low") costs ~3 s but fixes spatial work: without it
         the model piles shapes on top of each other. Plain chat stays instant.
+
+        Memory gate: each recalled fact gets its own yes/no question in the same
+        call. Only facts that really help this message are kept (self._known);
+        a barely related prompt runs with no memory at all.
         """
+        facts = facts or []
+        gate = {f"memory_{i}": {"type": "noul", "instructions":
+                    f"Does this remembered fact about the user help answer the user's message (directly "
+                    f"relevant, not just sharing a word)? Fact: {f}"} for i, f in enumerate(facts)}
         answers = await self.sarvam.decide(
             {"user_message": text, "user_spoke": spoken,
              # follow-ups like "what about now?" only make sense with the last request
@@ -289,8 +297,12 @@ class Agent:
                     "Will this take several actions on the computer or several lookups (switching apps, "
                     "navigating, searching then reading, filling things in), or combine information from the web, this "
                     "computer and other apps? No for a single action or plain chat."},
+                **gate,
             },
         )
+        self._known = [f for i, f in enumerate(facts) if answers[f"memory_{i}"]["noul"] >= 0.5]
+        if facts:
+            log.info("memory gate: kept %d of %d", len(self._known), len(facts))
         think = answers["visual"]["noul"] >= 0.5 or answers["hard"]["noul"] >= 0.6
         self._multistep = answers["multistep"]["noul"] >= 0.5
         return answers["voice"]["noul"] >= 0.5, think, answers["pixels"]["noul"] >= 0.5
@@ -365,11 +377,10 @@ class Agent:
         # Typed text: guess from its script. Speech: STT already told us.
         language = language or detect(text)
         await emit({"type": "status", "state": "thinking"})
-        # Elephant recall runs in parallel with Prism: no added latency.
-        (voice, think, pixels), known = await asyncio.gather(
-            self.plan(text, spoken),
-            asyncio.to_thread(memory.search, f"{text} {self._last_request()}", 6))
-        self._known = [t for _, t in known]
+        # Recall is local SQLite (milliseconds), so it runs first and Prism judges
+        # which facts actually matter, in the call it makes anyway: no added latency.
+        known = await asyncio.to_thread(memory.search, f"{text} {self._last_request()}", 6)
+        voice, think, pixels = await self.plan(text, spoken, [t for _, t in known])
         voice = voice or speak
         think = think or (pixels and mode == "cv")  # reasoning over what was seen (e.g. chess) needs thought
         effort = "low" if think else "none"
