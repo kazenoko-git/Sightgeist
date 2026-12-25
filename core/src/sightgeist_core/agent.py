@@ -7,6 +7,7 @@ A turn: (speech → text) → Prism decides how to reply → sarvam-105b with to
 from __future__ import annotations
 
 import json
+import time
 import logging
 from typing import Awaitable, Callable
 
@@ -307,7 +308,9 @@ class Agent:
                 "From this exchange, list lasting facts about the USER worth remembering in future sessions: "
                 "preferences, projects, tools, people, setup, plans with dates. Not one-off questions, not facts "
                 "about the world, not what the assistant did. One short fact per line, third person "
-                "('The user ...'). If none, reply NONE.\n\n"
+                "('The user ...'). Turn relative dates into absolute ones (today is "
+                + time.strftime("%A %d %B %Y") + "), e.g. 'this Sunday' -> 'Sunday 27 December 2026'. "
+                "If none, reply NONE.\n\n"
                 f"User: {request[:1500]}\nAssistant: {reply[:1500]}"}], max_tokens=300)
             text = (msg.get("content") or "").strip()
             if text and text.upper() != "NONE":
@@ -337,7 +340,7 @@ class Agent:
             screen_w=self.screen_size[0], screen_h=self.screen_size[1],
             default_style=json.dumps(self.prefs.get("style", {})),
             cv_help=CV_HELP if mode == "cv" else PERSIST_HELP,
-            screen=(screen or "(none)") + (f"\nMarks on screen:\n{on_screen}" if on_screen else "")
+            screen=f"Today is {time.strftime('%A %d %B %Y, %H:%M')}.\n" + (screen or "(none)") + (f"\nMarks on screen:\n{on_screen}" if on_screen else "")
                    + ("\nWhat you remember about the user (long-term memory; use recall for more):\n"
                       + "\n".join(f"- {k}" for k in self._known) if self._known else ""),
         )
