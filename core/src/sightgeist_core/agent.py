@@ -49,7 +49,7 @@ To act, call click / type_text / press_keys / scroll / open_app / open_url with 
 After each action you get a fresh list; ids change between lists, so always use the newest one.
 To point at something, draw a highlight or arrow with target="#id" (no coordinates needed), and put notes in empty space.
 Do one step at a time and check the new screen before the next. Clicking a text field only focuses it: next call type_text (with submit=true to press Return), do not click it again. The "Focused" line tells you where typing goes.
-The list only has UI elements and text. For what is drawn in pixels (video frames, images, chess boards, charts), call look_closer; it returns positions you can convert to screen pixels for click_point or a highlight.
+The list only has UI elements and text. For what is drawn in pixels (video frames, images, game boards, maps, charts), call look_closer: it answers with positions as (x, y) SCREEN points, ready to use. Act on pixels with click_point(x, y) or drag(x1, y1, x2, y2), copying those numbers exactly: never do arithmetic on them or guess. For small targets (e.g. pieces on a board), look_closer again with zoom set to the area (x, y, w, h in screen points) for a sharper, more precise look. To move something on a board or canvas, drag it, or click it and then click the destination.
 Read the user's question carefully: answer what they asked (e.g. "run a model WITH an app" means inference, not training). If unsure what they mean, ask one short question instead of guessing.
 Prefer keyboard shortcuts over hunting for elements. In browsers: cmd+t new tab, cmd+l focus the address bar (then type_text the URL or search with submit=true), cmd+f find in page, cmd+[ back. To look something up, use web_search and answer from the results (cite the site); only open the browser if the user wants to see the page.
 If the task is about another app, switch to it with open_app first; the list shows the app currently in front. Stop and reply when the task is done.
@@ -127,15 +127,26 @@ ACTION_TOOLS = [
 VISION_TOOLS = [
     {"type": "function", "function": {"name": "look_closer",
         "description": "Look at the actual pixels with a vision model (~2s). Use ONLY when the element list cannot "
-                       "answer: videos, images, canvases, games, charts, maps, or when the list is empty. "
-                       "Give target to look at just one element/region (faster, more detail).",
+                       "answer: videos, images, canvases, games, charts, maps, or when the list is empty. Positions "
+                       "in the answer are screen points. Give target to look at one element, or zoom (a screen area) "
+                       "for a sharper look at small things.",
         "parameters": {"type": "object", "properties": {
             "question": {"type": "string", "description": "what you need to know about the pixels"},
-            "target": TARGET}, "required": ["question"]}}},
+            "target": TARGET,
+            "zoom": {"type": "object", "description": "screen area to look at closely, in points",
+                     "properties": {"x": {"type": "number"}, "y": {"type": "number"},
+                                    "w": {"type": "number"}, "h": {"type": "number"}}}},
+            "required": ["question"]}}},
     {"type": "function", "function": {"name": "click_point",
-        "description": "Click a screen position (logical px). Only for things with no element id, e.g. found by look_closer.",
+        "description": "Click something that has no element id, at the screen point look_closer gave.",
         "parameters": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}},
                        "required": ["x", "y"]}}},
+    {"type": "function", "function": {"name": "drag",
+        "description": "Press, move and release the mouse: move a piece on a board, a slider, a card, a file. "
+                       "Use the screen points look_closer gave.",
+        "parameters": {"type": "object", "properties": {
+            "x1": {"type": "number"}, "y1": {"type": "number"}, "x2": {"type": "number"}, "y2": {"type": "number"}},
+            "required": ["x1", "y1", "x2", "y2"]}}},
 ]
 
 MEMORY_TOOLS = [
@@ -384,9 +395,10 @@ class Agent:
         if pixels and mode == "cv":
             try:
                 await self._hide_ink(emit)
-                seen = await vision.look(self.sarvam, f"The user asks: {text}\nDescribe what is relevant on screen "
-                                         "in detail (for a game board: every piece and its square).",
-                                         None, self.screen_size)
+                seen = await vision.look(
+                    self.sarvam, f"The user asks: {text}\nDescribe what is relevant on screen in detail "
+                    "(for a game board: its corners, and every piece with its square and position).",
+                    None, self.screen_size)
                 log.info("pre-look: %s", seen[:300].replace("\n", " "))
                 turn.append({"role": "user", "content": f"(system) A vision model looked at the screen for you:\n{seen}\n"
                              "Answer the user from this. Only call look_closer again if something specific is missing."})
@@ -568,12 +580,15 @@ class Agent:
             except Exception as e:
                 return f"error: search failed ({str(e)[:160]})"
         if name == "look_closer":
-            if self._looks >= 2:
+            if self._looks >= 3:
                 return ("skipped: you already looked at the screen this turn. Answer the user now with what you "
                         "know, and say what you could not make out.")
             self._looks += 1
             el = self.screen.get(args["target"]) if args.get("target") else None
             region = (el.x - 8, el.y - 8, el.w + 16, el.h + 16) if el else None
+            z = args.get("zoom") or {}
+            if all(k in z for k in ("x", "y", "w", "h")) and z["w"] > 4 and z["h"] > 4:
+                region = (z["x"], z["y"], z["w"], z["h"])
             try:
                 await self._hide_ink(emit)
                 seen = await vision.look(self.sarvam, args.get("question", "Describe what you see."),
@@ -589,7 +604,7 @@ class Agent:
                         "the user how to fix it is already on screen. Do not retry look_closer; reply briefly.")
             except Exception as e:  # model error, capture failure...
                 return f"error: could not look at the screen ({str(e)[:160]})."
-        if name in ("click", "click_point", "type_text", "press_keys", "scroll", "open_app", "open_url"):
+        if name in ("click", "click_point", "drag", "type_text", "press_keys", "scroll", "open_app", "open_url"):
             # Loop guard: the same action twice in a row is almost always the
             # model not noticing the first one worked (e.g. re-clicking a field).
             sig = (name, json.dumps(args, sort_keys=True))
@@ -605,7 +620,7 @@ class Agent:
             result = await asyncio.to_thread(self._act, name, args)
             await asyncio.sleep(0.5)  # let the app react before the next snapshot
             after = await asyncio.to_thread(self.screen.signature)
-            if before and before == after and name in ("click", "click_point"):
+            if before and before == after and name in ("click", "click_point", "drag"):
                 result += (" — but nothing visibly changed (same window, same focus). That element may be the "
                            "wrong one; pick a different element or use a keyboard shortcut.")
             return result
@@ -617,7 +632,7 @@ class Agent:
     def _blocked(self, name: str, args: dict) -> str | None:
         """Refuse risky input: changing settings or password apps, quitting things."""
         app = self.screen.app_name or ""
-        if name in ("click", "click_point", "type_text", "press_keys") and app in self.PROTECTED:
+        if name in ("click", "click_point", "drag", "type_text", "press_keys") and app in self.PROTECTED:
             asked = any(w in self._request.lower() for w in ("setting", "turn on", "turn off", "enable",
                                                               "disable", "change", "password", "toggle"))
             if not asked:
@@ -646,9 +661,14 @@ class Agent:
         pos = {"x": el.center[0], "y": el.center[1]} if el else {}
         if name == "click_point":
             pos = {"x": args.get("x", 0), "y": args.get("y", 0)}
+        if name == "drag":  # show where it grabs, then glide to where it drops
+            await emit({"type": "cursor", "x": args["x1"], "y": args["y1"], "label": "Grab", "click": True})
+            await asyncio.sleep(0.45)
+            pos = {"x": args["x2"], "y": args["y2"]}
         label = {
             "click": f"Click {(el.label or el.value)[:30] if el else ''}".strip(),
             "click_point": "Click here",
+            "drag": "Drop here",
             "type_text": f"Type “{args.get('text', '')[:28]}”",
             "press_keys": f"Press {args.get('keys', '')}",
             "scroll": f"Scroll {args.get('direction', '')}",
@@ -664,13 +684,16 @@ class Agent:
         if args.get("target") and el is None:
             return "error: no element with that id in the current screen list"
         log.info("action %s %s", name, {k: v for k, v in args.items() if k != "text"})
-        if name in ("type_text", "press_keys", "scroll", "click", "click_point"):
+        if name in ("type_text", "press_keys", "scroll", "click", "click_point", "drag"):
             self.screen.activate()  # input must go to the app, not the pill
         if name == "click":
             return actions.click(el)
         if name == "click_point":
             actions.click_at(float(args.get("x", 0)), float(args.get("y", 0)))
-            return f"clicked at ({args.get('x')}, {args.get('y')})"
+            return f"clicked at ({float(args.get('x', 0)):.0f}, {float(args.get('y', 0)):.0f})"
+        if name == "drag":
+            actions.drag(args["x1"], args["y1"], args["x2"], args["y2"])
+            return f"dragged from ({args['x1']:.0f}, {args['y1']:.0f}) to ({args['x2']:.0f}, {args['y2']:.0f})"
         if name == "type_text":
             if el:
                 actions.focus(el)
