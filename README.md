@@ -53,12 +53,13 @@ Speech is checked with a round trip: Bulbul speaks a sentence in each language a
 
 ## How Sarvam powers it
 
-| Sarvam product | Role |
-|---|---|
-| **Sarvam 105B** | The main agent (executor), the **planner**, and memory extraction |
-| **Sarvam Prism** | One call per turn routes everything: speak or write? draw? needs to see pixels? needs reasoning? multi-step? It also guards against replies that claim actions never taken |
-| **Token Factory** (GLM-5.3 Flash) | Vision, only when the Accessibility tree isn't enough |
-| **Saaras v4 / Bulbul v4** | Speech in and out: tap the mic, speak in any of 11 languages, hear the answer |
+| Sarvam product | Role | Where in the code |
+|---|---|---|
+| **Sarvam 105B** | The main agent (executor), the **planner**, and memory extraction | [`sarvam.py` chat()](core/src/sightgeist_core/sarvam.py#L62), used by [`agent.py`](core/src/sightgeist_core/agent.py) |
+| **Sarvam Prism** | One call per turn routes everything: speak or write? draw? needs to see pixels? needs reasoning? multi-step? It also guards against replies that claim actions never taken | [`sarvam.py` (/v2/systemone)](core/src/sightgeist_core/sarvam.py#L85), `plan()` in [`agent.py`](core/src/sightgeist_core/agent.py) |
+| **Token Factory** (GLM-5.3 Flash) | Vision, only when the Accessibility tree isn't enough | [`vision.py`](core/src/sightgeist_core/vision.py#L75) |
+| **Saaras v4** | Speech to text, with language detection: tap the mic and speak in any of 11 languages | [`sarvam.py` stt()](core/src/sightgeist_core/sarvam.py#L95), mic in [`voice.ts`](app/src/voice.ts) |
+| **Bulbul v4** | Text to speech: spoken replies in the language you used | [`sarvam.py` tts()](core/src/sightgeist_core/sarvam.py#L104) |
 
 ### big.LITTLE agents
 
