@@ -4,7 +4,16 @@ import mermaid from "mermaid";
 import { esc, md } from "./md";
 import type { ArrowMark, Mark, MarkPatch, Style } from "./marks";
 
-mermaid.initialize({ startOnLoad: false, theme: "neutral", securityLevel: "strict", fontFamily: "-apple-system, sans-serif" });
+// useMaxWidth:false = draw at natural size instead of shrinking to the card,
+// which made wide diagrams unreadably small. We cap the size ourselves below.
+const natural = { useMaxWidth: false };
+mermaid.initialize({
+  startOnLoad: false, theme: "neutral", securityLevel: "strict",
+  fontFamily: "-apple-system, sans-serif",
+  themeVariables: { fontSize: "18px" },
+  flowchart: natural, sequence: natural, mindmap: natural, timeline: natural,
+  class: natural, state: natural, er: natural, gantt: natural, pie: natural,
+} as any);
 
 const canvas = document.querySelector<HTMLElement>("#canvas")!;
 const svg = document.querySelector<SVGSVGElement>("#ink")!;
@@ -85,6 +94,7 @@ async function render(m: Mark) {
     try {
       const { svg: out } = await mermaid.render(`d-${m.id.replace(/\W/g, "")}-${Date.now()}`, m.code);
       el.innerHTML = out;
+      fitDiagram(el);
     } catch {
       el.innerHTML = `<pre>${esc(m.code)}</pre>`;
     }
@@ -96,6 +106,19 @@ async function render(m: Mark) {
   else autoPlace(el);
   syncHitAreas();
   redrawArrows();
+}
+
+/** Scale a too-big diagram down to fit 75% of the screen, never up. */
+function fitDiagram(el: HTMLElement) {
+  const svgEl = el.querySelector("svg");
+  if (!svgEl) return;
+  const vb = svgEl.viewBox.baseVal;
+  const w = vb?.width || svgEl.getBoundingClientRect().width;
+  const h = vb?.height || svgEl.getBoundingClientRect().height;
+  const k = Math.min(1, (innerWidth * 0.75) / w, (innerHeight * 0.75) / h);
+  svgEl.style.width = `${w * k}px`;
+  svgEl.style.height = `${h * k}px`;
+  svgEl.style.maxWidth = "none";
 }
 
 /** Arrow start: explicit point, or the edge of mark `from` nearest the target. */

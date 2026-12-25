@@ -21,8 +21,8 @@ body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Noto S
 .card code { font: .85em ui-monospace, Menlo, monospace; background: rgba(0,0,0,.07); padding: 1px 5px; border-radius: 5px; }
 
 /* Diagram: wider card, svg scales to fit. */
-.diagram { max-width: 560px; padding: 14px; }
-.diagram svg { display: block; max-width: 100%; height: auto; }
+.diagram { max-width: none; padding: 16px; }
+.diagram svg { display: block; }
 .diagram pre { font: 13px ui-monospace, Menlo, monospace; white-space: pre-wrap; }
 
 /* Bare label: no card, outlined so it reads on any background. */
