@@ -12,6 +12,7 @@ import base64
 import io
 import subprocess
 import tempfile
+import logging
 import time
 
 from PIL import Image
@@ -21,6 +22,7 @@ from Quartz import CGPreflightScreenCaptureAccess, CGRequestScreenCaptureAccess
 class NoScreenRecording(RuntimeError):
     pass
 
+log = logging.getLogger(__name__)
 VISION_MODEL = "glm5.3-flash"
 MAX_SIDE = 1280  # px; enough detail, few tokens
 
@@ -62,14 +64,21 @@ async def look(sarvam, question: str, region: tuple[float, float, float, float] 
         f"{question}\n\nAnswer briefly and precisely. If you mention where something is, give its "
         f"position as image pixel coordinates (x, y) of its centre."
     )
-    msg = await sarvam.chat(
-        [{"role": "user", "content": [
-            {"type": "text", "text": prompt},
-            {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
-        ]}],
-        model=VISION_MODEL, reasoning_effort=None, max_tokens=800,
-    )
-    answer = (msg.get("content") or "").strip()
+    messages = [{"role": "user", "content": [
+        {"type": "text", "text": prompt},
+        {"type": "image_url", "image_url": {"url": f"data:image/jpeg;base64,{b64}"}},
+    ]}]
+    answer = ""
+    # GLM sometimes spends its budget thinking and returns empty content: give it
+    # room, fall back to its reasoning, and retry once.
+    for _ in range(2):
+        msg = await sarvam.chat(messages, model=VISION_MODEL, reasoning_effort=None, max_tokens=3000)
+        answer = (msg.get("content") or "").strip() or (msg.get("reasoning_content") or "").strip()
+        if answer:
+            break
+        log.warning("vision returned nothing: %s", {k: str(v)[:200] for k, v in msg.items()})
+    if not answer:
+        answer = "(The vision model returned nothing. Tell the user you could not read the screen this time.)"
     note = (f"\n(Image pixels → screen: screen_x = {ox:.0f} + x*{scale:.3f}, "
             f"screen_y = {oy:.0f} + y*{scale:.3f}. Took {time.perf_counter() - t:.1f}s.)")
     return answer + note
