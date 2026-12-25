@@ -29,7 +29,7 @@ TTS_MODEL = "bulbul:v4-flash"
 TTS_LANGUAGES = {"bn-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN", "mr-IN", "od-IN", "pa-IN", "ta-IN", "te-IN"}
 # One voice for every language, so Sightgeist always sounds like the same person
 # (Bulbul v4 voices speak all 11 languages).
-SPEAKER = "simran_en_customer"
+SPEAKER = "shubh_enhi_ads"
 
 
 class SarvamError(RuntimeError):
