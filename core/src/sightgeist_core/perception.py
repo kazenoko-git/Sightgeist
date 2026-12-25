@@ -122,6 +122,18 @@ def frontmost_app():
     return NSWorkspace.sharedWorkspace().frontmostApplication()
 
 
+def other_apps(exclude: str = "") -> list[str]:
+    """Names of other apps with windows on screen, front to back."""
+    windows = CGWindowListCopyWindowInfo(
+        kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID) or []
+    names: list[str] = []
+    for w in windows:
+        name = w.get("kCGWindowOwnerName", "")
+        if w.get("kCGWindowLayer", 1) == 0 and name and name not in OWN_APPS and name != exclude and name not in names:
+            names.append(name)
+    return names[:10]
+
+
 class Screen:
     """The latest snapshot, so actions can find elements by id."""
 
@@ -188,12 +200,29 @@ class Screen:
                 if f and len(found) < MAX_ELEMENTS:
                     found.append(Element(len(found) + 1, "AXMenuBarItem", _text(_attr(item, "AXTitle")), "", *f, ref=item))
 
+        # Which element has keyboard focus? Lets the model see that a click on a
+        # field worked, instead of clicking it again and again.
+        focused = _attr(root, "AXFocusedUIElement")
+        focus_line = ""
+        if focused is not None:
+            hit = next((e for e in found if e.ref == focused), None)
+            if hit:
+                focus_line = f"\nFocused (typing goes here): #{hit.id}"
+            else:
+                role = _attr(focused, "AXRole") or ""
+                if role in EDITABLE:
+                    focus_line = f'\nFocused (typing goes here): {role.removeprefix("AX").lower()} ' \
+                                 f'"{_text(_attr(focused, "AXTitle") or _attr(focused, "AXDescription"))}"'
+
         self.elements = {e.id: e for e in found}
         self.taken_at = time.time()
         log.info("snapshot %s: %d elements from %d nodes in %.0f ms",
                  self.app_name, len(found), seen, (time.perf_counter() - start) * 1000)
 
-        head = f'App: {self.app_name} — window: "{self.window_title}"'
+        head = f'App: {self.app_name} — window: "{self.window_title}"{focus_line}'
+        others = other_apps(exclude=self.app_name)
+        if others:
+            head += "\nOther open apps (switch with open_app): " + ", ".join(others)
         if not found:
             return head + "\n(no readable elements: this app may not support Accessibility)"
         return head + "\n" + "\n".join(e.line() for e in found)
