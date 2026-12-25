@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sightgeist — sees your screen, acts on it, draws the answer</title>
+<meta name="description" content="A Mac assistant that sees your screen, uses your computer for you and draws answers right where you're looking. Built on Sarvam AI.">
+<meta property="og:title" content="Sightgeist">
+<meta property="og:description" content="Sees your screen, acts on it, draws the answer. Built on Sarvam AI.">
+<meta property="og:image" content="https://sightgeist.wingit.tech/poster.jpg">
+<style>
+  :root { --accent: #ff8a3d; --blue: #5b8cff; --ink: #16181d; --dim: #5d6370; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body {
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; color: #eceef3;
+    background:
+      radial-gradient(1200px 700px at 15% 85%, rgba(0, 210, 170, .35), transparent 60%),
+      radial-gradient(900px 600px at 85% 10%, rgba(40, 120, 255, .35), transparent 60%),
+      radial-gradient(700px 500px at 60% 70%, rgba(255, 138, 61, .12), transparent 60%),
+      #070a10;
+  }
+  a { color: var(--accent); }
+
+  /* fake macOS menu bar */
+  .menubar { position: fixed; inset: 0 0 auto; height: 28px; display: flex; align-items: center; gap: 18px; padding: 0 14px;
+    background: rgba(20, 22, 28, .55); backdrop-filter: blur(20px); font-size: 13px; z-index: 5; }
+  .menubar b { font-weight: 700; }
+  .menubar .right { margin-left: auto; opacity: .8; }
+
+  /* hero text sits on the "desktop" */
+  .desk { position: fixed; left: 6vw; top: 18vh; max-width: 520px; pointer-events: none; }
+  .desk h1 { font-size: clamp(44px, 7vw, 84px); letter-spacing: -.04em; margin: 0; line-height: 1; }
+  .desk p { font-size: clamp(17px, 2vw, 21px); color: #b8bfcd; margin: 14px 0 0; }
+  .desk small { display: block; margin-top: 18px; color: #7d8596; font-size: 13px; }
+
+  /* the pill, same as the app */
+  .pill { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); width: min(560px, calc(100vw - 32px));
+    display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 52px; border-radius: 26px;
+    background: rgba(24, 26, 32, .92); border: 1px solid rgba(255,255,255,.08); box-shadow: 0 12px 40px rgba(0,0,0,.5); z-index: 20; }
+  .pill .x { position: absolute; left: -6px; top: -6px; width: 20px; height: 20px; border-radius: 50%; background: #3a3d46; color: #ccc;
+    font-size: 11px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.1); }
+  .pill button { background: none; border: 0; padding: 4px; cursor: pointer; color: var(--accent); display: grid; place-items: center; }
+  .pill input { flex: 1; background: none; border: 0; outline: 0; color: #eceef3; font: inherit; font-size: 16px; }
+  .pill input::placeholder { color: #7d8596; }
+  .pill .mic { color: #7d8596; cursor: default; }
+  body.chat .pill .eye { color: var(--blue); }
+  .thinking .pill { box-shadow: 0 0 0 2px rgba(255,138,61,.5), 0 12px 40px rgba(0,0,0,.5); }
+
+  /* suggestion chips */
+  .chips { position: fixed; left: 50%; bottom: 92px; transform: translateX(-50%); width: min(680px, calc(100vw - 24px));
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; z-index: 19; transition: opacity .3s; }
+  .chip { padding: 7px 14px; border-radius: 999px; background: rgba(30, 33, 41, .85); border: 1px solid rgba(255,255,255,.08);
+    color: #d5d9e2; font-size: 14px; cursor: pointer; backdrop-filter: blur(10px); }
+  .chip:hover { border-color: var(--accent); color: #fff; }
+  body.chat .chips { opacity: 0; pointer-events: none; }
+
+  /* notes drawn on the "screen" */
+  #notes { position: fixed; inset: 40px 20px 170px auto; width: min(440px, calc(100vw - 40px)); display: flex; flex-direction: column;
+    gap: 14px; overflow-y: auto; z-index: 10; padding: 6px 6px 6px 16px; scrollbar-width: none; }
+  #notes::-webkit-scrollbar { display: none; }
+  .note { position: relative; background: #fff; color: var(--ink); border-radius: 18px; padding: 16px 20px; font-size: 16.5px;
+    box-shadow: 0 10px 30px rgba(0,0,0,.35); animation: pop .35s cubic-bezier(.3,1.4,.5,1) both; }
+  .note p { margin: 0 0 8px; } .note p:last-child { margin: 0; }
+  .note ol, .note ul { margin: 6px 0 8px; padding-left: 22px; }
+  .note b { font-weight: 700; }
+  .note .hot { color: #e8590c; font-weight: 700; }
+  .note mark { background: #ffe066; padding: 0 3px; border-radius: 3px; }
+  .note code { background: #f1f2f5; padding: 1px 6px; border-radius: 5px; font-size: 14px; }
+  .note pre { background: #16181d; color: #e6e8ee; padding: 12px 14px; border-radius: 10px; font-size: 13px; overflow-x: auto; margin: 8px 0; position: relative; }
+  .note pre button { position: absolute; top: 6px; right: 6px; font-size: 11px; padding: 3px 8px; border-radius: 6px; border: 0; background: #2d313b; color: #ccc; cursor: pointer; }
+  .note img, .note video { width: 100%; border-radius: 10px; display: block; margin-top: 6px; }
+  .note .close { position: absolute; left: -8px; top: -8px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: #3a3d46;
+    color: #fff; font-size: 12px; cursor: pointer; opacity: 0; transition: opacity .15s; }
+  .note:hover .close { opacity: 1; }
+  .note .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .note .btns a { padding: 7px 14px; border-radius: 999px; background: var(--accent); color: #1a0d03; text-decoration: none; font-weight: 600; font-size: 14px; }
+  .note .btns a.ghost { background: #f1f2f5; color: var(--ink); }
+  .note svg { width: 100%; height: auto; display: block; margin-top: 6px; }
+  @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.96); } }
+  body.chat #notes { display: none; }
+
+  /* persistent mode: the chat */
+  .chatbox { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); width: min(420px, calc(100vw - 24px)); height: min(600px, calc(100vh - 80px));
+    background: rgba(28, 30, 36, .96); border: 1px solid rgba(255,255,255,.08); border-radius: 22px; box-shadow: 0 20px 60px rgba(0,0,0,.55);
+    display: none; flex-direction: column; z-index: 18; padding: 14px 14px 64px; }
+  body.chat .chatbox { display: flex; }
+  .chatbox header { display: flex; justify-content: space-between; color: #8d94a3; font-size: 14px; padding: 2px 6px 10px; }
+  .chatbox header button { background: none; border: 0; color: #8d94a3; cursor: pointer; font-size: 16px; }
+  .log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 0 4px; }
+  .b { max-width: 82%; padding: 9px 13px; border-radius: 16px; font-size: 15px; }
+  .b.me { align-self: flex-end; background: var(--blue); color: #fff; }
+  .b.me.cv { background: var(--accent); color: #1a0d03; }
+  .b.ai { align-self: flex-start; background: #3a3d46; }
+  .b.ai p { margin: 0 0 6px; } .b.ai p:last-child { margin: 0; }
+  .b.ai img, .b.ai video, .b.ai svg { max-width: 100%; border-radius: 8px; }
+  .b.ai .btns a { color: var(--accent); margin-right: 10px; }
+  body.chat .pill { width: min(420px, calc(100vw - 24px)); background: transparent; border: 0; box-shadow: none; border-top: 1px solid rgba(255,255,255,.08); border-radius: 0 0 22px 22px; }
+  body.chat .pill .x { display: none; }
+
+  /* Sightgeist's cursor */
+  #cursor { position: fixed; left: 0; top: 0; z-index: 30; pointer-events: none; display: flex; gap: 4px; opacity: 0;
+    transition: transform .6s cubic-bezier(.3,.8,.3,1), opacity .3s; }
+  #cursor.on { opacity: 1; }
+  #cursor svg { width: 26px; height: 26px; fill: var(--accent); stroke: #fff; stroke-width: 1.6; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
+  #cursor span { margin-top: 18px; padding: 3px 9px; border-radius: 10px; background: var(--accent); color: #1a0d03; font: 600 13px -apple-system, sans-serif; white-space: nowrap; }
+  #cursor.press svg { animation: press .35s; }
+  @keyframes press { 40% { transform: scale(.75); } }
+
+  .dots span { display: inline-block; width: 6px; height: 6px; margin: 0 2px; border-radius: 50%; background: #999; animation: d 1s infinite; }
+  .dots span:nth-child(2) { animation-delay: .15s; } .dots span:nth-child(3) { animation-delay: .3s; }
+  @keyframes d { 50% { opacity: .2; } }
+
+  @media (max-width: 860px) {
+    .desk { top: 12vh; left: 20px; right: 20px; }
+    #notes { inset: auto 10px 170px 10px; width: auto; max-height: 52vh; }
+  }
+</style>
+</head>
+<body>
+  <div class="menubar"><span></span><b>Sightgeist</b><span>File</span><span>Edit</span><span>View</span><span class="right" id="clock"></span></div>
+
+  <div class="desk">
+    <h1>Sightgeist</h1>
+    <p>Sees your screen. Uses your computer for you. Draws the answer right where you're looking.</p>
+    <small>This page is a scripted demo of the pill (no AI connected). The real Sightgeist runs on your Mac, built on Sarvam AI.</small>
+  </div>
+
+  <div id="notes"></div>
+
+  <div class="chatbox" id="chatbox">
+    <header><span>Sightgeist</span><button id="collapse" title="Back to the pill">⌄</button></header>
+    <div class="log" id="log"></div>
+  </div>
+
+  <div class="chips" id="chips"></div>
+
+  <form class="pill" id="pill" autocomplete="off">
+    <span class="x">✕</span>
+    <button type="button" class="eye" id="eye" title="Open the chat (persistent mode)">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
+    </button>
+    <input id="prompt" placeholder="Ask Sightgeist…" aria-label="Ask Sightgeist">
+    <span class="mic" title="Voice works in the Mac app">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg>
+    </span>
+  </form>
+
+  <div id="cursor"><svg viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z"/></svg><span></span></div>
+
+<script>
+const REPO = "https://github.com/kazenoko-git/Sightgeist";
+
+const ARCH = `<svg viewBox="0 0 400 300" font-family="-apple-system,sans-serif" font-size="12">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#555"/></marker></defs>
+  <rect x="120" y="6" width="160" height="34" rx="8" fill="#fff4ec" stroke="#ff8a3d"/><text x="200" y="28" text-anchor="middle">You ask in the pill</text>
+  <rect x="120" y="66" width="160" height="34" rx="8" fill="#eef3ff" stroke="#5b8cff"/><text x="200" y="88" text-anchor="middle">Sarvam Prism routes</text>
+  <rect x="10" y="132" width="170" height="40" rx="8" fill="#f3f4f6" stroke="#888"/><text x="95" y="150" text-anchor="middle">Executor · Sarvam 105B</text><text x="95" y="165" text-anchor="middle" fill="#666" font-size="10.5">acts fast, no reasoning</text>
+  <rect x="220" y="132" width="170" height="40" rx="8" fill="#f3f4f6" stroke="#888"/><text x="305" y="150" text-anchor="middle">Planner · Sarvam 105B</text><text x="305" y="165" text-anchor="middle" fill="#666" font-size="10.5">thinks in parallel</text>
+  <rect x="10" y="204" width="120" height="34" rx="8" fill="#fff" stroke="#888"/><text x="70" y="225" text-anchor="middle">See (AX + vision)</text>
+  <rect x="140" y="204" width="120" height="34" rx="8" fill="#fff" stroke="#888"/><text x="200" y="225" text-anchor="middle">Act (click, type)</text>
+  <rect x="270" y="204" width="120" height="34" rx="8" fill="#fff" stroke="#888"/><text x="330" y="225" text-anchor="middle">Remember</text>
+  <rect x="120" y="260" width="160" height="34" rx="8" fill="#fff4ec" stroke="#ff8a3d"/><text x="200" y="282" text-anchor="middle">Answer drawn on screen</text>
+  <g stroke="#555" fill="none" marker-end="url(#a)"><path d="M200 40v24"/><path d="M180 100l-70 30"/><path d="M220 100l70 30"/><path d="M220 152h-38" stroke-dasharray="4 3"/>
+  <path d="M70 172v30"/><path d="M110 172l70 30"/><path d="M150 172l160 30"/><path d="M200 238v20"/></g></svg>`;
+
+// Scripted replies: [keywords, notes (each note is HTML), cursor action?]
+const SCRIPT = [
+  { id: "hi", chip: "👋 Who are you?", keys: ["who", "what are you", "hello", "hi", "hey", "introduce"],
+    notes: [`<p>Hi, I'm <b>Sightgeist</b> 👁️</p><p>On your Mac I live in a small pill like the one below. I can <b>see your screen</b>, <b>click and type for you</b>, and <b>draw my answers</b> right where you're looking, as notes like this one.</p><p>This page is a scripted demo, so I can't really see your screen here. Try the suggestions, or ask me how to install the real thing.</p>`] },
+  { id: "demo", chip: "▶️ Show me a demo", keys: ["demo", "show", "video", "watch", "example"],
+    cursor: { to: "#notes", label: "Play demo" },
+    notes: [`<p>Here I am on a real Mac: opening chess.com and finding the bots, then switching between my two modes.</p><video src="demo.mp4" poster="poster.jpg" controls autoplay muted loop playsinline></video>`] },
+  { id: "can", chip: "🧠 What can you do?", keys: ["can you", "do", "features", "able"],
+    notes: [`<p><b>See:</b> I read every button and text in the app you're using. For videos, images and games, I take one screenshot and look closer.</p>
+             <p><b>Act:</b> I click, type, press shortcuts and switch apps, with an <span class="hot">orange cursor</span> so you can follow every step. Each action is decided in about 0.3 s.</p>`,
+            `<p><b>Draw:</b> notes with <span class="hot">colour</span> and <mark>highlights</mark>, LaTeX, diagrams and arrows pointing at real buttons.</p>
+             <p><b>Search</b> the web, <b>remember</b> what matters to you between sessions, and reply in the language you write in.</p>
+             <p>I ask before sending, buying or deleting anything.</p>`] },
+  { id: "modes", chip: "🔁 Two modes?", keys: ["mode", "chat", "persistent", "computer mode", "pill"],
+    notes: [`<p>I have <b>two modes</b> and one memory:</p><ul><li><span class="hot">Computer mode</span>: this pill. I see your screen, act on it and draw answers on it.</li><li><b style="color:#3b6fe0">Persistent mode</b>: click the 👁️ and I open into a chat for talking things through.</li></ul><p>Try it: click the eye in the pill. Everything we said here is already in the chat.</p>`] },
+  { id: "draw", chip: "✍️ Draw me something", keys: ["draw", "diagram", "latex", "math", "equation", "explain"],
+    notes: [`<p>I can typeset maths and draw diagrams on top of whatever you're reading. Here's me explaining the Hartree–Fock equation on a real Mac:</p><img src="hartree.jpg" alt="Sightgeist explaining the Hartree-Fock equation">`] },
+  { id: "how", chip: "⚙️ How do you work?", keys: ["how do you work", "work", "architecture", "sarvam", "powered", "model", "prism", "planner"],
+    notes: [`<p>Every turn, <b>Sarvam Prism</b> decides what's needed. A fast <b>Sarvam 105B</b> executor acts, while a second 105B <b>plans in parallel</b> for longer tasks. You pay for thinking once per task, not once per step.</p>${ARCH}`,
+            `<p><b>Token Factory</b> (GLM-5.3 Flash) gives me eyes when the screen's text isn't enough. My memory stays on your Mac.</p>`] },
+  { id: "install", chip: "⬇️ How do I install it?", keys: ["install", "download", "get", "setup", "set up", "run", "try"],
+    cursor: { to: "#notes", label: "Open setup" },
+    notes: [`<p>You'll need <b>macOS</b>, plus <a href="https://nodejs.org" target="_blank">Node</a>, <a href="https://rustup.rs" target="_blank">Rust</a> and <a href="https://docs.astral.sh/uv/" target="_blank">uv</a>. Then:</p>
+<pre><button type="button" data-copy>Copy</button>git clone ${REPO}
+cd Sightgeist && cp .env.example .env
+(cd core && uv sync)
+(cd app && npm install && npm run tauri dev)</pre>
+<p>Put your <b>Sarvam API key</b> in <code>.env</code> as <code>SARVAM_A_KEY</code>. An <code>EXA_KEY</code> is optional and turns on web search.</p>`,
+            `<p>Last step: in <b>System Settings → Privacy & Security</b>, give the terminal you launch from these two permissions:</p><ol><li><b>Accessibility</b> (on macOS 27 it's under <i>System & App Protection Override</i>), so I can see and use apps</li><li><b>Screen & System Audio Recording</b>, so I can look closer</li></ol><p>Then I'll appear as the pill at the bottom of your screen.</p><div class="btns"><a href="${REPO}" target="_blank">Open on GitHub</a><a class="ghost" href="${REPO}#readme" target="_blank">Read the README</a></div>`] },
+  { id: "clear", keys: ["clear", "remove", "close", "delete"],
+    action: "clear" },
+];
+const FALLBACK = [`<p>I'm the <b>demo version</b> of Sightgeist, so I only know a few scripted answers here 😅</p><p>On your Mac, I'd answer that properly, using your screen. Try one of the suggestions, or ask <i>"how do I install it?"</i></p>`];
+
+const $ = (s) => document.querySelector(s);
+const notes = $("#notes"), log = $("#log"), input = $("#prompt"), cursor = $("#cursor");
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let busy = false;
+
+function chatBubble(html, who, fromPill) {
+  const b = document.createElement("div");
+  b.className = `b ${who}${fromPill ? " cv" : ""}`;
+  b.innerHTML = html;
+  log.appendChild(b);
+  log.scrollTop = log.scrollHeight;
+  return b;
+}
+
+function drawNote(html) {
+  const n = document.createElement("div");
+  n.className = "note";
+  n.innerHTML = `<button class="close" title="Close">✕</button>${html}`;
+  n.querySelector(".close").onclick = () => n.remove();
+  notes.appendChild(n);
+  notes.scrollTop = notes.scrollHeight;
+}
+
+async function moveCursor(sel, label) {
+  const el = $(sel), r = el.getBoundingClientRect(), p = $("#pill").getBoundingClientRect();
+  cursor.style.transition = "none";
+  cursor.style.transform = `translate(${p.left + p.width / 2}px, ${p.top}px)`;
+  cursor.querySelector("span").textContent = label;
+  void cursor.offsetWidth;
+  cursor.style.transition = "";
+  cursor.classList.add("on");
+  cursor.style.transform = `translate(${r.left + Math.min(r.width, 300) / 2}px, ${Math.max(r.top + 60, 80)}px)`;
+  await sleep(650);
+  cursor.classList.remove("press"); void cursor.offsetWidth; cursor.classList.add("press");
+  await sleep(350);
+  setTimeout(() => cursor.classList.remove("on"), 900);
+}
+
+function match(text) {
+  const t = text.toLowerCase();
+  let best = null, score = 0;
+  for (const s of SCRIPT) {
+    const hits = s.keys.filter((k) => t.includes(k)).reduce((a, k) => a + k.length, 0);
+    if (hits > score) { best = s; score = hits; }
+  }
+  return best;
+}
+
+async function ask(text, entry) {
+  if (busy || !text.trim()) return;
+  busy = true;
+  const chat = document.body.classList.contains("chat");
+  const s = entry || match(text);
+  chatBubble(text.replace(/</g, "&lt;"), "me", !chat);
+  document.body.classList.add("thinking");
+  const typing = chat ? chatBubble(`<span class="dots"><span></span><span></span><span></span></span>`, "ai") : null;
+  await sleep(450 + Math.random() * 300);
+  typing?.remove();
+  document.body.classList.remove("thinking");
+
+  if (s?.action === "clear") {
+    notes.innerHTML = "";
+    chatBubble("<p>Done, all notes cleared from the screen.</p>", "ai");
+    if (chat) {}
+    busy = false; return;
+  }
+  if (s?.cursor && !chat) await moveCursor(s.cursor.to, s.cursor.label);
+  const parts = s?.notes || FALLBACK;
+  for (const html of parts) {
+    chat ? chatBubble(html, "ai") : drawNote(html);
+    chat || chatBubble(html, "ai");   // the chat keeps everything: one brain, two modes
+    await sleep(260);
+  }
+  busy = false;
+}
+
+// chips
+const chips = $("#chips");
+for (const s of SCRIPT.filter((s) => s.chip)) {
+  const c = document.createElement("button");
+  c.className = "chip"; c.textContent = s.chip;
+  c.onclick = () => ask(s.chip.replace(/^\S+\s/, ""), s);
+  chips.appendChild(c);
+}
+
+$("#pill").onsubmit = (e) => { e.preventDefault(); const t = input.value; input.value = ""; ask(t); };
+$("#eye").onclick = () => { document.body.classList.toggle("chat"); input.placeholder = document.body.classList.contains("chat") ? "Message Sightgeist" : "Ask Sightgeist…"; input.focus(); log.scrollTop = log.scrollHeight; };
+$("#collapse").onclick = () => $("#eye").click();
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !document.body.classList.contains("chat")) notes.innerHTML = "";
+  if (e.key === "." && e.metaKey) $("#eye").click();
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-copy]");
+  if (!b) return;
+  navigator.clipboard.writeText(b.parentElement.textContent.replace(/^Copy/, "").trim());
+  b.textContent = "Copied";
+  setTimeout(() => (b.textContent = "Copy"), 1200);
+});
+
+// clock in the menu bar
+const tick = () => ($("#clock").textContent = new Date().toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }));
+tick(); setInterval(tick, 30000);
+
+// say hello like the app would
+setTimeout(() => ask("Who are you?", SCRIPT[0]), 900);
+</script>
+</body>
+</html>
