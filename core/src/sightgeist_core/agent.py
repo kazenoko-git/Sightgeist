@@ -25,10 +25,11 @@ Reply language: {language}.
 Mode right now: {mode}. In "cv" mode you can see and control the screen; in "persistent" mode you cannot see the screen and your plain replies appear in a chat window.
 
 You can draw on the user's screen with the draw tool:
-- note: a card with text. Supports **bold**, *italic*, `code`, "- " lists and LaTeX math: $...$ inline, $$...$$ for a displayed equation on its own line. Use LaTeX for any equation. For a big topic, use several short notes (one idea each) instead of one wall of text.
+- note: a card with text. Supports **bold**, *italic*, `code`, "- " lists, coloured words written as [WORD]{{COLOUR}}: the text inside [ ] is what is shown, the colour goes inside {{ }} and is not shown. To show "hot" in red and "cold" in blue write: [hot]{{red}} and [cold]{{blue}}. Use this for individual words; use style.color only to colour the whole note, ==highlighted words==, and LaTeX math: $...$ inline, $$...$$ for a displayed equation on its own line. Use LaTeX for any equation. For a big topic, use several short notes (one idea each) instead of one wall of text.
 - text: bare text with no card, for a label next to something.
 - highlight: a circle or box around a region (x, y, w, h).
 - arrow: from a mark (from=<mark id>) or a point (x1, y1) to a point (x2, y2).
+- drawing: a 2D drawing you write as SVG (svg field): shapes, paths, curves, text, gradients. Use it for sketches, geometry, physics setups, molecules, icons, simple illustrations. Always give a viewBox, use clear strokes (stroke-width 2-4) and readable text (font-size 14+). card=false draws it straight on the screen with no background (good for circling or sketching over something). w/h set its size on screen.
 - diagram: a Mermaid diagram (flowchart, sequence, mindmap, ...). Use it when a picture explains better than words. Prefer top-down (flowchart TD), at most ~8 nodes, labels of 1-3 words. Do not repeat the diagram as text in your reply.
 Every mark has an id. Use update_mark to change text, position or style ("make it red"), remove_mark or clear_marks to remove.
 Style: color, background (CSS colours), size (px), bold, italic. If the user states a lasting style preference, call set_default_style.
@@ -48,10 +49,12 @@ TOOLS = [
         "name": "draw",
         "description": "Draw a mark on the user's screen. Positions are logical screen pixels; omit x/y on notes and diagrams to place them automatically.",
         "parameters": {"type": "object", "properties": {
-            "kind": {"type": "string", "enum": ["note", "text", "highlight", "arrow", "diagram"]},
+            "kind": {"type": "string", "enum": ["note", "text", "highlight", "arrow", "diagram", "drawing"]},
             "id": {"type": "string", "description": "Optional; reuse an id to replace a mark"},
             "text": {"type": "string", "description": "note / text"},
             "code": {"type": "string", "description": "diagram: Mermaid source"},
+            "svg": {"type": "string", "description": "drawing: a complete <svg viewBox=...>...</svg>"},
+            "card": {"type": "boolean", "description": "drawing: false = no background card"},
             "shape": {"type": "string", "enum": ["circle", "box"], "description": "highlight"},
             "x": {"type": "number"}, "y": {"type": "number"},
             "w": {"type": "number"}, "h": {"type": "number"},
@@ -65,7 +68,7 @@ TOOLS = [
         "name": "update_mark",
         "description": "Change an existing mark: text, code, position or style. Only the fields given change.",
         "parameters": {"type": "object", "properties": {
-            "id": {"type": "string"}, "text": {"type": "string"}, "code": {"type": "string"},
+            "id": {"type": "string"}, "text": {"type": "string"}, "code": {"type": "string"}, "svg": {"type": "string"},
             "x": {"type": "number"}, "y": {"type": "number"}, "style": STYLE,
         }, "required": ["id"]},
     }},
@@ -197,7 +200,7 @@ class Agent:
 
         if name == "draw":
             kind = args.get("kind")
-            if kind not in ("note", "text", "highlight", "arrow", "diagram"):
+            if kind not in ("note", "text", "highlight", "arrow", "diagram", "drawing"):
                 return "error: unknown kind"
             mark = {k: v for k, v in args.items() if v is not None}
             mark["id"] = mark.get("id") or self._new_id(kind)
