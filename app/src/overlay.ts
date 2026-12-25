@@ -180,6 +180,62 @@ async function render(m: Mark) {
 }
 
 /**
+ * Pull apart shapes the model accidentally drew on top of each other.
+ *
+ * Shapes fully inside another (eyes in a face) are treated as one piece, so
+ * deliberate compositions survive. Only pieces that PARTLY overlap are taken
+ * as a mistake; then all pieces are re-laid side by side, left to right, with
+ * a gap. Labels (<text>) travel with the nearest piece.
+ */
+function separateShapes(art: SVGSVGElement) {
+  // Only plain closed shapes. Lines, paths and groups mean a real picture
+  // (a pendulum's string touches its bob on purpose), so leave those alone.
+  const SHAPES = new Set(["rect", "circle", "ellipse", "polygon"]);
+  const kids = [...art.children].filter((c): c is SVGGraphicsElement => c instanceof SVGGraphicsElement);
+  const texts = kids.filter((c) => c.tagName.toLowerCase() === "text");
+  const shapes = kids.filter((c) => !texts.includes(c));
+  if (shapes.some((c) => !SHAPES.has(c.tagName.toLowerCase()))) return;
+  if (shapes.length < 2 || shapes.length > 8) return;
+
+  type Piece = { els: SVGGraphicsElement[]; box: DOMRect };
+  const inside = (a: DOMRect, b: DOMRect) =>
+    a.x >= b.x - 1 && a.y >= b.y - 1 && a.right <= b.right + 1 && a.bottom <= b.bottom + 1;
+  const overlap = (a: DOMRect, b: DOMRect) =>
+    a.x < b.right && b.x < a.right && a.y < b.bottom && b.y < a.bottom;
+
+  // biggest first, so small shapes can join the piece that contains them
+  const sorted = shapes.map((el) => ({ el, box: el.getBBox() }))
+    .sort((p, q) => q.box.width * q.box.height - p.box.width * p.box.height);
+  const pieces: Piece[] = [];
+  for (const { el, box } of sorted) {
+    const host = pieces.find((p) => inside(box, p.box));
+    if (host) host.els.push(el); else pieces.push({ els: [el], box });
+  }
+  const mistake = pieces.some((p, i) => pieces.some((q, j) => i < j && overlap(p.box, q.box)));
+  if (!mistake) return;
+
+  for (const t of texts) {
+    const b = t.getBBox(), cx = b.x + b.width / 2, cy = b.y + b.height / 2;
+    const near = pieces.reduce((best, p) => {
+      const d = Math.hypot(cx - (p.box.x + p.box.width / 2), cy - (p.box.y + p.box.height / 2));
+      return d < best.d ? { p, d } : best;
+    }, { p: pieces[0], d: Infinity });
+    near.p.els.push(t);
+  }
+
+  const gap = Math.max(24, Math.max(...pieces.map((p) => p.box.width)) * 0.25);
+  const midY = pieces.reduce((s, p) => s + p.box.y + p.box.height / 2, 0) / pieces.length;
+  let x = Math.min(...pieces.map((p) => p.box.x));
+  for (const p of pieces.sort((a, b) => a.box.x - b.box.x)) {
+    const dx = x - p.box.x, dy = midY - (p.box.y + p.box.height / 2);
+    for (const el of p.els) {
+      el.setAttribute("transform", `translate(${dx} ${dy}) ${el.getAttribute("transform") ?? ""}`.trim());
+    }
+    x += p.box.width + gap;
+  }
+}
+
+/**
  * Shrink a drawing's viewBox to the bounds of its shapes (+ padding), so a
  * small sketch on a big canvas doesn't become a huge empty card.
  * Returns the screen position of the shapes when the canvas was screen-sized.
@@ -187,6 +243,7 @@ async function render(m: Mark) {
 function cropDrawing(el: HTMLElement): { x: number; y: number } | null {
   const art = el.querySelector("svg");
   if (!(art instanceof SVGSVGElement)) return null;
+  try { separateShapes(art); } catch { /* leave the drawing as drawn */ }
   let box: DOMRect;
   try { box = art.getBBox(); } catch { return null; }
   if (!box.width || !box.height) return null;
