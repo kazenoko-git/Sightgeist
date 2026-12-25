@@ -475,7 +475,8 @@ class Agent:
                 await emit({"type": "draw", "mark": note})
             await emit({"type": "reply", "text": reply, "after_tools": drew, "spoken": voice, "shown": shown})
         if voice and reply:
-            await emit({"type": "speak", "audio": await self.sarvam.tts(_speakable(reply), language), "format": "wav"})
+            # Voice follows the language of the REPLY: "answer in Tamil" asked in English is read in Tamil.
+            await emit({"type": "speak", "audio": await self.sarvam.tts(_speakable(reply), _reply_language(reply, language)), "format": "wav"})
         await emit({"type": "status", "state": "idle"})
 
     def _new_id(self, kind: str) -> str:
@@ -696,3 +697,25 @@ def _speakable(text: str) -> str:
     text = re.sub(r"https?://\S+", "", text)
     text = re.sub(r"[*_`#>|$\\]+", "", text)
     return re.sub(r"\s+", " ", text).strip()[:2500]
+
+
+# Unicode blocks of the scripts Bulbul speaks. Devanagari is shared by Hindi and
+# Marathi, so for it we keep the speaker's language if it was Marathi.
+_SCRIPTS = [((0x0980, 0x09FF), "bn-IN"), ((0x0A00, 0x0A7F), "pa-IN"), ((0x0A80, 0x0AFF), "gu-IN"),
+            ((0x0B00, 0x0B7F), "od-IN"), ((0x0B80, 0x0BFF), "ta-IN"), ((0x0C00, 0x0C7F), "te-IN"),
+            ((0x0C80, 0x0CFF), "kn-IN"), ((0x0D00, 0x0D7F), "ml-IN"), ((0x0900, 0x097F), "hi-IN")]
+
+
+def _reply_language(text: str, spoken: str) -> str:
+    """Pick Bulbul's language from the script the reply is mostly written in."""
+    counts = {}
+    for ch in text:
+        o = ord(ch)
+        for (lo, hi), lang in _SCRIPTS:
+            if lo <= o <= hi:
+                counts[lang] = counts.get(lang, 0) + 1
+    letters = sum(c.isalpha() for c in text) or 1
+    if not counts or max(counts.values()) < 0.3 * letters:
+        return "en-IN" if spoken not in ("hi-IN", "mr-IN") or not counts else spoken
+    lang = max(counts, key=counts.get)
+    return "mr-IN" if lang == "hi-IN" and spoken == "mr-IN" else lang
