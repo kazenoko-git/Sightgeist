@@ -47,7 +47,8 @@ CV_HELP = """You can SEE the front app as a list of elements: #id role "label" (
 To act, call click / type_text / press_keys / scroll / open_app / open_url with element ids from the CURRENT list.
 After each action you get a fresh list; ids change between lists, so always use the newest one.
 To point at something, draw a highlight or arrow with target="#id" (no coordinates needed), and put notes in empty space.
-Do one step at a time and check the new screen before the next. Stop and reply when the task is done.
+Do one step at a time and check the new screen before the next. Clicking a text field only focuses it: next call type_text (with submit=true to press Return), do not click it again. The "Focused" line tells you where typing goes.
+If the task is about another app, switch to it with open_app first; the list shows the app currently in front. Stop and reply when the task is done.
 Never type passwords, card numbers or other secrets, and ask before sending, buying or deleting anything."""
 
 PERSIST_HELP = """You cannot see the screen in this mode, but you can open apps and websites with open_app / open_url."""
@@ -177,6 +178,8 @@ class Agent:
         self._seq = 0
         self.marks: dict[str, dict] = {}  # what is on screen right now, by id
         self.screen = Screen()
+        self._last_action: tuple | None = None
+        self._request = ""
 
     async def plan(self, text: str, spoken: bool) -> tuple[bool, bool]:
         """One Prism call, two decisions: (speak the reply?, think before answering?).
@@ -233,6 +236,7 @@ class Agent:
         log.info("turn: voice=%s think=%s mode=%s lang=%s | %s", voice, think, mode, language, text[:80])
 
         turn: list[dict] = [{"role": "user", "content": text}]
+        self._request, self._last_action = text, None
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
         tools = TOOLS + (ACTION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
 
@@ -356,10 +360,48 @@ class Agent:
             prefs.save(self.prefs)
             return "saved"
         if name in ("click", "type_text", "press_keys", "scroll", "open_app", "open_url"):
+            # Loop guard: the same action twice in a row is almost always the
+            # model not noticing the first one worked (e.g. re-clicking a field).
+            sig = (name, json.dumps(args, sort_keys=True))
+            if sig == self._last_action:
+                return ("skipped: you just did exactly this and it already worked. "
+                        "Look at the new screen (Focused line) and do the NEXT step, or reply if done.")
+            self._last_action = sig
+            blocked = self._blocked(name, args)
+            if blocked:
+                return blocked
+            await self._show_cursor(name, args, emit)
             result = await asyncio.to_thread(self._act, name, args)
             await asyncio.sleep(0.5)  # let the app react before the next snapshot
             return result
         return f"error: unknown tool {name}"
+
+    def _blocked(self, name: str, args: dict) -> str | None:
+        """Refuse shortcuts that close or quit things unless the user asked for it."""
+        if name != "press_keys":
+            return None
+        keys = args.get("keys", "").lower().replace(" ", "")
+        risky = {"cmd+q": "quit an app", "command+q": "quit an app", "cmd+w": "close a window or tab",
+                 "cmd+option+esc": "force quit", "cmd+shift+q": "log out", "cmd+ctrl+q": "lock the screen"}
+        what = risky.get(keys)
+        if what and not any(w in self._request.lower() for w in ("quit", "close", "lock", "log out")):
+            return f"blocked: {keys} would {what}, and the user did not ask for that. Use open_app to switch apps instead."
+        return None
+
+    async def _show_cursor(self, name: str, args: dict, emit: Emit) -> None:
+        """Move Sightgeist's visible cursor to where it is about to act."""
+        el = self.screen.get(args["target"]) if args.get("target") else None
+        pos = {"x": el.center[0], "y": el.center[1]} if el else {}
+        label = {
+            "click": f"Click {(el.label or el.value)[:30] if el else ''}".strip(),
+            "type_text": f"Type “{args.get('text', '')[:28]}”",
+            "press_keys": f"Press {args.get('keys', '')}",
+            "scroll": f"Scroll {args.get('direction', '')}",
+            "open_app": f"Open {args.get('name', '')}",
+            "open_url": f"Open {args.get('url', '')[:30]}",
+        }[name]
+        await emit({"type": "cursor", **pos, "label": label, "click": name == "click"})
+        await asyncio.sleep(0.35)  # let the cursor arrive before acting, so it is followable
 
     def _act(self, name: str, args: dict) -> str:
         """Run a screen action (blocking: called in a thread)."""
