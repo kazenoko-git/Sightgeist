@@ -12,7 +12,7 @@ from typing import Awaitable, Callable
 
 import asyncio
 
-from . import actions, prefs, vision
+from . import actions, prefs, search, vision
 from .perception import Screen
 from .language import NAMES, detect
 from .sarvam import Sarvam
@@ -49,7 +49,7 @@ After each action you get a fresh list; ids change between lists, so always use 
 To point at something, draw a highlight or arrow with target="#id" (no coordinates needed), and put notes in empty space.
 Do one step at a time and check the new screen before the next. Clicking a text field only focuses it: next call type_text (with submit=true to press Return), do not click it again. The "Focused" line tells you where typing goes.
 The list only has UI elements and text. For what is drawn in pixels (video frames, images, chess boards, charts), call look_closer; it returns positions you can convert to screen pixels for click_point or a highlight.
-Prefer keyboard shortcuts over hunting for elements. In browsers: cmd+t new tab, cmd+l focus the address bar (then type_text the URL or search with submit=true), cmd+f find in page, cmd+[ back. To search the web, open_url with "https://www.google.com/search?q=..." is fastest.
+Prefer keyboard shortcuts over hunting for elements. In browsers: cmd+t new tab, cmd+l focus the address bar (then type_text the URL or search with submit=true), cmd+f find in page, cmd+[ back. To look something up, use web_search and answer from the results (cite the site); only open the browser if the user wants to see the page.
 If the task is about another app, switch to it with open_app first; the list shows the app currently in front. Stop and reply when the task is done.
 Never type passwords, card numbers or other secrets, and ask before sending, buying or deleting anything."""
 
@@ -134,6 +134,14 @@ VISION_TOOLS = [
         "description": "Click a screen position (logical px). Only for things with no element id, e.g. found by look_closer.",
         "parameters": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}},
                        "required": ["x", "y"]}}},
+]
+
+SEARCH_TOOLS = [
+    {"type": "function", "function": {"name": "web_search",
+        "description": "Search the web and get the top results as text (~1s). Use this to look things up "
+                       "(facts, dates, news, docs) instead of opening a browser. Open a page in the browser only "
+                       "if the user wants to see it or act on it.",
+        "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}},
 ]
 
 OPEN_TOOLS = [
@@ -271,6 +279,8 @@ class Agent:
         self._request, self._recent, self._looks = text, [], 0
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
         tools = TOOLS + (ACTION_TOOLS + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
+        if search.available():
+            tools = tools + SEARCH_TOOLS
 
         async def look() -> dict:
             """Fresh system prompt; in cv mode with a new screen snapshot (ids renumbered)."""
@@ -420,6 +430,12 @@ class Agent:
             self.prefs["style"] = {**self.prefs.get("style", {}), **args.get("style", {})}
             prefs.save(self.prefs)
             return "saved"
+        if name == "web_search":
+            await emit({"type": "cursor", "label": f"Searching “{args.get('query', '')[:30]}”"})
+            try:
+                return await search.search(args.get("query", ""))
+            except Exception as e:
+                return f"error: search failed ({str(e)[:160]})"
         if name == "look_closer":
             if self._looks >= 2:
                 return ("skipped: you already looked at the screen this turn. Answer the user now with what you "
