@@ -195,6 +195,7 @@ class Agent:
         self.marks: dict[str, dict] = {}  # what is on screen right now, by id
         self.screen = Screen()
         self._recent: list[tuple] = []  # actions taken in this task, for the loop guard
+        self._looks = 0  # vision calls this turn (capped: they are slow)
         self._request = ""
 
     async def plan(self, text: str, spoken: bool) -> tuple[bool, bool, bool]:
@@ -258,7 +259,7 @@ class Agent:
                  voice, think, pixels, mode, language, text[:80])
 
         turn: list[dict] = [{"role": "user", "content": text}]
-        self._request, self._recent = text, []
+        self._request, self._recent, self._looks = text, [], 0
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
         tools = TOOLS + (ACTION_TOOLS + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
 
@@ -278,7 +279,10 @@ class Agent:
                 seen = await vision.look(self.sarvam, f"The user asks: {text}\nDescribe what is relevant on screen "
                                          "in detail (for a game board: every piece and its square).",
                                          None, self.screen_size)
-                turn.append({"role": "user", "content": f"(system) A vision model looked at the screen for you:\n{seen}"})
+                log.info("pre-look: %s", seen[:300].replace("\n", " "))
+                turn.append({"role": "user", "content": f"(system) A vision model looked at the screen for you:\n{seen}\n"
+                             "Answer the user from this. Only call look_closer again if something specific is missing."})
+                self._looks += 1
             except vision.NoScreenRecording:
                 await emit({"type": "draw", "mark": {"kind": "note", "id": "perm-screen", "text":
                     "Sightgeist can't see pixels yet. Allow **Terminal** in System Settings → Privacy & Security → "
@@ -309,6 +313,11 @@ class Agent:
             for call in calls:
                 result = await self._run_tool(call, emit)
                 turn.append({"role": "tool", "tool_call_id": call["id"], "content": result})
+
+        if not reply and not used_tools:
+            reply = "Sorry, I got stuck on that one. Could you rephrase or break it into smaller steps?"
+        elif not reply and len([m for m in turn if m["role"] == "tool"]) >= MAX_STEPS:
+            reply = "I ran out of steps before finishing. Tell me to continue, or try a simpler request."
 
         if nudged:  # keep history clean: drop the false claim and the nudge
             del turn[nudged:nudged + 2]
@@ -398,13 +407,19 @@ class Agent:
             prefs.save(self.prefs)
             return "saved"
         if name == "look_closer":
+            if self._looks >= 2:
+                return ("skipped: you already looked at the screen this turn. Answer the user now with what you "
+                        "know, and say what you could not make out.")
+            self._looks += 1
             el = self.screen.get(args["target"]) if args.get("target") else None
             region = (el.x - 8, el.y - 8, el.w + 16, el.h + 16) if el else None
             await emit({"type": "cursor", **({"x": el.center[0], "y": el.center[1]} if el else {}),
                         "label": "Looking closer…"})
             try:
-                return await vision.look(self.sarvam, args.get("question", "Describe what you see."),
+                seen = await vision.look(self.sarvam, args.get("question", "Describe what you see."),
                                          region, self.screen_size)
+                log.info("look_closer: %s", seen[:300].replace("\n", " "))
+                return seen
             except vision.NoScreenRecording:
                 # Tell the user directly: the model tends to retry instead of explaining.
                 await emit({"type": "draw", "mark": {"kind": "note", "id": "perm-screen", "text":
