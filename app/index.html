@@ -2,42 +2,35 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="stylesheet" href="/src/styles.css" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Tauri App</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+    <title>Sightgeist</title>
     <script type="module" src="/src/main.ts" defer></script>
   </head>
-
   <body>
-    <main class="container">
-      <h1>Welcome to Tauri</h1>
+    <div class="stage">
+      <section class="reply" id="reply" hidden>
+        <div class="reply-meta"><span class="dot"></span><span id="reply-lang">हिन्दी</span></div>
+        <p id="reply-text"></p>
+      </section>
 
-      <div class="row">
-        <a href="https://vite.dev" target="_blank">
-          <img src="/src/assets/vite.svg" class="logo vite" alt="Vite logo" />
-        </a>
-        <a href="https://tauri.app" target="_blank">
-          <img
-            src="/src/assets/tauri.svg"
-            class="logo tauri"
-            alt="Tauri logo"
-          />
-        </a>
-        <a href="https://www.typescriptlang.org/docs" target="_blank">
-          <img
-            src="/src/assets/typescript.svg"
-            class="logo typescript"
-            alt="typescript logo"
-          />
-        </a>
-      </div>
-      <p>Click on the Tauri logo to learn more about the framework</p>
+      <form class="bar" id="bar" data-tauri-drag-region>
+        <button type="button" class="close" id="close" title="Hide (Esc)" aria-label="Hide">
+          <svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>
+        </button>
+        <button type="button" class="mode" id="mode" title="Switch mode (⌘.)" aria-label="Switch mode">
+          <svg class="icon-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+          <svg class="icon-orb" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a12 12 0 0 1 0 16M12 4a12 12 0 0 0 0 16"/></svg>
+        </button>
 
-      <form class="row" id="greet-form">
-        <input id="greet-input" placeholder="Enter a name..." />
-        <button type="submit">Greet</button>
+        <input id="prompt" autocomplete="off" spellcheck="false"
+               placeholder="Ask anything, in any language…" />
+
+
+        <button type="button" class="mic" id="mic" title="Hold to talk (⌥Space)" aria-label="Talk">
+          <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+        </button>
       </form>
-      <p id="greet-msg"></p>
-    </main>
+    </div>
   </body>
 </html>
