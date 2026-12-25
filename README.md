@@ -31,6 +31,26 @@ Switch between them whenever you like. Both modes share the same conversation an
 - **Remember:** long-term memory on your Mac (SQLite). Facts are saved in the background after a reply and recalled in parallel with routing, so memory adds no delay.
 - **Stay safe:** asks before sending, buying or deleting. It won't quit apps or touch System Settings and password managers unless you ask. It catches repeated actions and actions that changed nothing.
 
+## Indian languages
+
+These work out of the box, with no setting to change. Sightgeist detects the language from what you type or say, and answers in it.
+
+| Language | Typed | Spoken (mic → reply out loud) |
+|---|---|---|
+| Hindi · हिन्दी | ✅ | ✅ |
+| Bengali · বাংলা | ✅ | ✅ |
+| Tamil · தமிழ் | ✅ | ✅ |
+| Telugu · తెలుగు | ✅ | ✅ |
+| Kannada · ಕನ್ನಡ | ✅ | ✅ |
+| Malayalam · മലയാളം | ✅ | ✅ |
+| Marathi · मराठी | ✅ | ✅ |
+| Gujarati · ગુજરાતી | ✅ | ✅ |
+| Punjabi · ਪੰਜਾਬੀ | ✅ | ✅ |
+| Odia · ଓଡ଼ିଆ | ✅ | ✅ |
+| English (Indian) | ✅ | ✅ |
+
+Speech is checked with a round trip: Bulbul speaks a sentence in each language and Saaras transcribes it back word for word, detecting the right language every time.
+
 ## How Sarvam powers it
 
 | Sarvam product | Role |
@@ -38,7 +58,7 @@ Switch between them whenever you like. Both modes share the same conversation an
 | **Sarvam 105B** | The main agent (executor), the **planner**, and memory extraction |
 | **Sarvam Prism** | One call per turn routes everything: speak or write? draw? needs to see pixels? needs reasoning? multi-step? It also guards against replies that claim actions never taken |
 | **Token Factory** (GLM-5.3 Flash) | Vision, only when the Accessibility tree isn't enough |
-| **Saaras v4 / Bulbul v4** | Speech in and out (core ready, mic in progress) |
+| **Saaras v4 / Bulbul v4** | Speech in and out: tap the mic, speak in any of 11 languages, hear the answer |
 
 ### big.LITTLE agents
 
