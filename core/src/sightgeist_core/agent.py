@@ -49,7 +49,7 @@ To act, call click / type_text / press_keys / scroll / open_app / open_url with 
 After each action you get a fresh list; ids change between lists, so always use the newest one.
 To point at something, draw a highlight or arrow with target="#id" (no coordinates needed), and put notes in empty space.
 Do one step at a time and check the new screen before the next. Clicking a text field only focuses it: next call type_text (with submit=true to press Return), do not click it again. The "Focused" line tells you where typing goes.
-The list only has UI elements and text. For what is drawn in pixels (video frames, images, game boards, maps, charts), call look_closer: it answers with positions as (x, y) SCREEN points, ready to use. Act on pixels with click_point(x, y) or drag(x1, y1, x2, y2), copying those numbers exactly: never do arithmetic on them or guess. For small targets (e.g. pieces on a board), look_closer again with zoom set to the area (x, y, w, h in screen points) for a sharper, more precise look. To move something on a board or canvas, drag it, or click it and then click the destination; for a board game, ask look_closer ONCE for the board's top-left and bottom-right corners (and which side is at the bottom), call set_board with them, then move with drag(from_square="e2", to_square="e4") or two click_points with square: never locate squares or pieces by pixels. Vision is reliable for where the board is, less for naming pieces, so decide moves from the move list or your own reading and act by square names. Ask the vision model only what you need to act (where things are, what is there), not how the page is built. In a game, make ONE move per request, then reply with the move you made and let the user ask for the next.
+The list only has UI elements and text. For what is drawn in pixels (video frames, images, game boards, maps, charts), call look_closer: it answers with positions as (x, y) SCREEN points, ready to use. Act on pixels with click_point(x, y) or drag(x1, y1, x2, y2), copying those numbers exactly: never do arithmetic on them or guess. For small targets (e.g. pieces on a board), look_closer again with zoom set to the area (x, y, w, h in screen points) for a sharper, more precise look. To move something on a board or canvas, drag it, or click it and then click the destination; for a board game, ask look_closer ONCE for the board's top-left and bottom-right corners (and which side is at the bottom), call set_board with them, then move ONLY with drag(from_square="e2", to_square="e4"): never click single squares, never locate squares or pieces by pixels. Vision is reliable for where the board is, less for naming pieces, so decide moves from the move list or your own reading and act by square names. Ask the vision model only what you need to act (where things are, what is there), not how the page is built. Against a computer opponent, keep playing without waiting for the user: after your drag, look_closer to see the opponent's reply (the board is already set, do not set it again), then make your next move, and so on until the game ends or you run out of looks; then reply with one short line (e.g. "Played Bg3, Rd3, Qe4; your call."). Against a human, make one move and stop.
 Read the user's question carefully: answer what they asked (e.g. "run a model WITH an app" means inference, not training). If unsure what they mean, ask one short question instead of guessing.
 Prefer keyboard shortcuts over hunting for elements. In browsers: cmd+t new tab, cmd+l focus the address bar (then type_text the URL or search with submit=true), cmd+f find in page, cmd+[ back. To look something up, use web_search and answer from the results (cite the site); only open the browser if the user wants to see the page.
 If the task is about another app, switch to it with open_app first; the list shows the app currently in front. Stop and reply when the task is done.
@@ -148,8 +148,8 @@ VISION_TOOLS = [
             "flipped": {"type": "boolean", "description": "true if the board is seen from black's side (rank 8 at the bottom)"}},
             "required": ["x1", "y1", "x2", "y2"]}}},
     {"type": "function", "function": {"name": "click_point",
-        "description": "Click something that has no element id: a square of the board from set_board (square='e2'), "
-                       "or a screen point look_closer gave.",
+        "description": "Click something that has no element id, at a screen point look_closer gave. "
+                       "(On a board, move pieces with drag, not clicks.)",
         "parameters": {"type": "object", "properties": {"square": {"type": "string"},
                        "x": {"type": "number"}, "y": {"type": "number"}}}}},
     {"type": "function", "function": {"name": "drag",
@@ -261,6 +261,7 @@ class Agent:
         self.screen = Screen()
         self._recent: list[tuple] = []  # actions taken in this task, for the loop guard
         self._looks = 0  # vision calls this turn (capped: they are slow)
+        self._wants_answer = True
         self._points: list[tuple[float, float]] = []  # screen points vision gave (latest looks)
         self._board: dict | None = None  # grid from set_board: square names → exact centres
         self._multistep = False  # Prism: does this need a planner?
@@ -306,6 +307,9 @@ class Agent:
                 "hard": {"type": "noul", "instructions":
                     "Is this maths, or a question needing careful reasoning to ANSWER (not a greeting, "
                     "simple fact, simple edit, or a task of clicking/opening/typing)?"},
+                "answer": {"type": "noul", "instructions":
+                    "Does the user want information back in words (an answer, explanation, summary, list, result to "
+                    "read), rather than just having something done on the computer (open, click, play, move, type)?"},
                 "multistep": {"type": "noul", "instructions":
                     "Will this take several actions on the computer or several lookups (switching apps, "
                     "navigating, searching then reading, filling things in), or combine information from the web, this "
@@ -318,6 +322,7 @@ class Agent:
             log.info("memory gate: kept %d of %d", len(self._known), len(facts))
         think = answers["visual"]["noul"] >= 0.5 or answers["hard"]["noul"] >= 0.6
         self._multistep = answers["multistep"]["noul"] >= 0.5
+        self._wants_answer = answers["answer"]["noul"] >= 0.5
         return answers["voice"]["noul"] >= 0.5, think, answers["pixels"]["noul"] >= 0.5
 
     async def make_plan(self, request: str, screen: str, progress: str = "") -> str:
@@ -351,11 +356,25 @@ class Agent:
                 "If none, reply NONE.\n\n"
                 f"User: {request[:1500]}\nAssistant: {reply[:1500]}"}], max_tokens=300)
             text = (msg.get("content") or "").strip()
-            if text and text.upper() != "NONE":
-                for line in text.splitlines():
-                    fact = line.strip(" -*•\t")
-                    if len(fact) > 8 and fact.upper() != "NONE" and memory.remember(fact):
-                        log.info("memorised: %s", fact)
+            if not text or text.upper() == "NONE":
+                return
+            facts = [f for f in (line.strip(" -*•\t") for line in text.splitlines())
+                     if len(f) > 8 and f.upper() != "NONE"][:6]
+            if not facts:
+                return
+            # Second opinion, one Prism call: the extractor keeps saving the moment
+            # (game positions, "the user is playing…") as if it were a lasting fact.
+            verdict = await self.sarvam.decide({"candidate_facts": facts}, {
+                f"keep_{i}": {"type": "noul", "instructions":
+                    "Is this a LASTING fact about the user (a preference, project, tool, person, setup, or dated plan) "
+                    "that will still be true and useful in a week? No for what is happening right now (a game, its "
+                    "moves or position, what is on screen, the current task), one-off requests, or how the user "
+                    f"wants this one task done. Fact: {f}"} for i, f in enumerate(facts)})
+            for i, fact in enumerate(facts):
+                if verdict[f"keep_{i}"]["noul"] >= 0.75 and memory.remember(fact):
+                    log.info("memorised: %s", fact)
+                elif verdict[f"keep_{i}"]["noul"] < 0.75:
+                    log.info("not memorised (passing): %s", fact)
         except Exception as e:
             log.warning("memorise failed: %s", e)
 
@@ -437,7 +456,7 @@ class Agent:
             except Exception as e:
                 log.warning("pre-look failed: %s", e)
 
-        reply, used_tools, nudged, drew = "", False, 0, False
+        reply, used_tools, nudged, drew, acted = "", False, 0, False, False
         # big.LITTLE: for multi-step tasks the planner thinks while the executor
         # already acts. The plan is slipped in as soon as it is ready.
         planner: asyncio.Task | None = None
@@ -477,6 +496,7 @@ class Agent:
                 break
             used_tools = True
             drew = drew or any(c["function"]["name"] in ("draw", "update_mark") for c in calls)
+            acted = acted or any(c["function"]["name"] in ("click", "click_point", "drag", "type_text", "press_keys", "scroll", "open_app", "open_url", "set_board") for c in calls)
             for call in calls:
                 result = await self._run_tool(call, emit)
                 turn.append({"role": "tool", "tool_call_id": call["id"], "content": result})
@@ -510,7 +530,10 @@ class Agent:
             # itself so it is a tracked mark the model can later move or remove.
             # Hide the reply only when the turn drew marks (they ARE the answer and the
             # reply would just recap them). After actions, the reply is the result.
-            shown = mode == "cv" and not drew
+            # After actions, the screen itself shows the result (a moved piece, an opened app):
+            # a note only if the user wanted information back, or if something went wrong.
+            stuck = reply.startswith(("Sorry, I got stuck", "I couldn't finish"))
+            shown = mode == "cv" and not drew and (not acted or self._wants_answer or stuck)
             if shown:
                 note = {"kind": "note", "id": self._new_id("reply"), "text": reply}
                 self.marks[note["id"]] = note
@@ -607,7 +630,7 @@ class Agent:
             except Exception as e:
                 return f"error: search failed ({str(e)[:160]})"
         if name == "look_closer":
-            if self._looks >= 3:
+            if self._looks >= (12 if self._board else 3):  # in a game, each look is one opponent move
                 return ("skipped: you already looked at the screen this turn. Answer the user now with what you "
                         "know, and say what you could not make out.")
             self._looks += 1
@@ -643,6 +666,9 @@ class Agent:
             b = self._board
             return (f"board set: {b['cols']}x{b['rows']}, squares about {(b['x2'] - b['x1']) / b['cols']:.0f} pt. "
                     "Now use square names with click_point/drag.")
+        if name == "click_point" and args.get("square") and self._board:
+            return ("refused: on a board, a move is ONE drag(from_square, to_square). A lone square click "
+                    "selects nothing and moves nothing.")
         if name in ("click_point", "drag"):
             try:
                 self._squares_to_points(name, args)
@@ -746,6 +772,10 @@ class Agent:
             return f"clicked at ({float(args.get('x', 0)):.0f}, {float(args.get('y', 0)):.0f})"
         if name == "drag":
             actions.drag(args["x1"], args["y1"], args["x2"], args["y2"])
+            if args.get("_from_board"):
+                time.sleep(1.5)  # give the opponent (a bot) a moment to answer before the next look
+                return (f"moved {args.get('from_square')} → {args.get('to_square')}. The opponent has had 1.5 s to "
+                        "reply: look_closer to see the new position before your next move.")
             return f"dragged from ({args['x1']:.0f}, {args['y1']:.0f}) to ({args['x2']:.0f}, {args['y2']:.0f})"
         if name == "type_text":
             if el:
