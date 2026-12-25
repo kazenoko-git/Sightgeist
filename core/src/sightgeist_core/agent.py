@@ -29,7 +29,7 @@ You can draw on the user's screen with the draw tool:
 - text: bare text with no card, for a label next to something.
 - highlight: a circle or box around a region (x, y, w, h).
 - arrow: from a mark (from=<mark id>) or a point (x1, y1) to a point (x2, y2).
-- drawing: a 2D drawing you write as SVG (svg field): shapes, paths, curves, text, gradients. Use it for sketches, geometry, physics setups, molecules, icons, simple illustrations. Always include xmlns="http://www.w3.org/2000/svg" and a viewBox, lay separate shapes out side by side without overlapping (unless asked), use colour, clear strokes (stroke-width 2-4) and readable text (font-size 14+). card=false draws it straight on the screen with no background (good for circling or sketching over something). w/h set its size on screen.
+- drawing: a 2D drawing you write as SVG (svg field): shapes, paths, curves, text, gradients. Use it for sketches, geometry, physics setups, molecules, icons, simple illustrations. Always include xmlns="http://www.w3.org/2000/svg" and a viewBox, lay separate objects out side by side with clear gaps, never on top of each other unless asked. Plan coordinates first: e.g. three shapes in viewBox="0 0 460 160" go in slots centred at x=80, 230, 380, each fitting inside a 120x120 box (circle r=60 at cx=80 cy=80; square x=170 y=20 w=120 h=120; triangle points="380,20 440,140 320,140"). Use colour, clear strokes (stroke-width 2-4) and readable text (font-size 14+). card=false draws it straight on the screen with no background (good for circling or sketching over something). w/h set its size on screen.
 - diagram: a Mermaid diagram (flowchart, sequence, mindmap, ...). Use it when a picture explains better than words. Prefer top-down (flowchart TD), at most ~8 nodes, labels of 1-3 words. Do not repeat the diagram as text in your reply.
 Every mark has an id. Use update_mark to change text, position or style ("make it red"), remove_mark or clear_marks to remove.
 Style: color, background (CSS colours), size (px), bold, italic. If the user states a lasting style preference, call set_default_style.
@@ -140,15 +140,28 @@ class Agent:
         self._seq = 0
         self.marks: dict[str, dict] = {}  # what is on screen right now, by id
 
-    async def wants_voice(self, text: str, spoken: bool) -> bool:
-        """Prism: should this reply be spoken? Default follows how the user asked."""
+    async def plan(self, text: str, spoken: bool) -> tuple[bool, bool]:
+        """One Prism call, two decisions: (speak the reply?, think before answering?).
+
+        Thinking (reasoning "low") costs ~3 s but fixes spatial work: without it
+        the model piles shapes on top of each other. Plain chat stays instant.
+        """
         answers = await self.sarvam.decide(
             {"user_message": text, "user_spoke": spoken},
-            {"voice": {"type": "noul", "instructions":
-                "Should the assistant answer out loud? Yes if the user spoke, unless they ask for text only. "
-                "If the user typed, yes only if they explicitly ask to be spoken to."}},
+            {
+                "voice": {"type": "noul", "instructions":
+                    "Should the assistant answer out loud? Yes if the user spoke, unless they ask for text only. "
+                    "If the user typed, yes only if they explicitly ask to be spoken to."},
+                "visual": {"type": "noul", "instructions":
+                    "Is the user asking for something to be drawn, sketched, illustrated, diagrammed or laid out "
+                    "on the screen (shapes, pictures, charts, diagrams, positions)?"},
+                "hard": {"type": "noul", "instructions":
+                    "Is this a multi-step task, maths, or a question needing careful reasoning (not a greeting, "
+                    "simple fact or simple edit)?"},
+            },
         )
-        return answers["voice"]["noul"] >= 0.5
+        think = answers["visual"]["noul"] >= 0.5 or answers["hard"]["noul"] >= 0.6
+        return answers["voice"]["noul"] >= 0.5, think
 
     async def claims_action(self, request: str, reply: str) -> bool:
         """Prism: does a tool-less reply claim it drew, changed or removed something?"""
@@ -176,7 +189,8 @@ class Agent:
         # Typed text: guess from its script. Speech: STT already told us.
         language = language or detect(text)
         await emit({"type": "status", "state": "thinking"})
-        voice = await self.wants_voice(text, spoken)
+        voice, think = await self.plan(text, spoken)
+        effort = "low" if think else "none"
 
         turn: list[dict] = [{"role": "user", "content": text}]
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
@@ -184,7 +198,8 @@ class Agent:
 
         reply, used_tools, nudged = "", False, 0
         for _ in range(MAX_STEPS):
-            msg = await self.sarvam.chat([system, *past, *turn], tools=TOOLS)
+            msg = await self.sarvam.chat([system, *past, *turn], tools=TOOLS, reasoning_effort=effort,
+                                         max_tokens=6000 if think else 2048)
             calls = msg.get("tool_calls") or []
             content = (msg.get("content") or "").strip()
             if not calls and not used_tools and not nudged and await self.claims_action(text, content):
