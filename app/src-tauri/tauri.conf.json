@@ -15,8 +15,8 @@
       {
         "label": "bar",
         "title": "Sightgeist",
-        "width": 640,
-        "height": 76,
+        "width": 440,
+        "height": 64,
         "decorations": false,
         "transparent": true,
         "alwaysOnTop": true,
