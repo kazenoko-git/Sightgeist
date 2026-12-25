@@ -98,3 +98,7 @@ body[data-expanded] .close { display: none; }
 .typing i:nth-child(2) { animation-delay: .15s; }
 .typing i:nth-child(3) { animation-delay: .3s; }
 @keyframes dot { 50% { opacity: .25; transform: translateY(-2px); } }
+
+.msg .math { margin: 4px 0; overflow-x: auto; overflow-y: hidden; }
+.msg .math .katex-display { margin: 0; }
+.msg:has(.math) { max-width: 92%; }
