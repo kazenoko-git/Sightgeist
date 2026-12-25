@@ -63,3 +63,4 @@ window.addEventListener("keydown", (e) => {
 
 setMode("cv");
 input.focus();
+window.addEventListener("focus", () => input.focus());

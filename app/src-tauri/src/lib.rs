@@ -91,6 +91,24 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(HitAreas::default())
+        // ⌥Space shows/hides the pill from anywhere (✕ only hides it).
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_shortcuts(["alt+space"])
+                .expect("valid shortcut")
+                .with_handler(|app, _shortcut, event| {
+                    if event.state != tauri_plugin_global_shortcut::ShortcutState::Pressed { return; }
+                    if let Some(bar) = app.get_webview_window("bar") {
+                        if bar.is_visible().unwrap_or(false) {
+                            let _ = bar.hide();
+                        } else {
+                            let _ = bar.show();
+                            let _ = bar.set_focus();
+                        }
+                    }
+                })
+                .build(),
+        )
         .invoke_handler(tauri::generate_handler![set_hit_areas])
         .setup(|app| {
             let Some(bar) = app.get_webview_window("bar") else { return Ok(()) };
