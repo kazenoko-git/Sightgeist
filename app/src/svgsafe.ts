@@ -22,7 +22,13 @@ const ATTRS = new Set([
 const SAFE_URL = /^\s*url\(#[\w-]+\)\s*$/; // fill="url(#grad)" only
 
 export function sanitizeSvg(code: string): SVGSVGElement | null {
-  const doc = new DOMParser().parseFromString(code.trim(), "image/svg+xml");
+  // The model often leaves out xmlns. Parsed as XML without it, <svg> is just
+  // an unknown element: nothing renders, and SVG APIs like viewBox are missing.
+  let src = code.trim();
+  if (/^<svg\b/i.test(src) && !/^<svg\b[^>]*\sxmlns\s*=/i.test(src)) {
+    src = src.replace(/^<svg\b/i, '<svg xmlns="http://www.w3.org/2000/svg"');
+  }
+  const doc = new DOMParser().parseFromString(src, "image/svg+xml");
   const root = doc.documentElement;
   if (root.nodeName.toLowerCase() !== "svg" || doc.querySelector("parsererror")) return null;
 

@@ -131,7 +131,7 @@ async function render(m: Mark) {
       // explicit size wins; otherwise natural size, capped to the screen like diagrams
       if (m.w) art.setAttribute("width", String(m.w));
       if (m.h) art.setAttribute("height", String(m.h));
-      if (!art.getAttribute("width") && !art.viewBox.baseVal?.width) art.setAttribute("width", "400");
+      if (!art.getAttribute("width") && !art.viewBox?.baseVal?.width) art.setAttribute("width", "400");
       el.append(art);
       fitDiagram(el);
     } else {
@@ -169,8 +169,8 @@ async function render(m: Mark) {
 /** Scale a too-big diagram down to fit 75% of the screen, never up. */
 function fitDiagram(el: HTMLElement) {
   const svgEl = el.querySelector("svg");
-  if (!svgEl) return;
-  const vb = svgEl.viewBox.baseVal;
+  if (!(svgEl instanceof SVGSVGElement)) return;
+  const vb = svgEl.viewBox?.baseVal;
   const w = vb?.width || svgEl.getBoundingClientRect().width;
   const h = vb?.height || svgEl.getBoundingClientRect().height;
   const k = Math.min(1, (innerWidth * 0.75) / w, (innerHeight * 0.75) / h);
@@ -218,7 +218,14 @@ function redrawArrows() {
 
 /* ---------- operations ---------- */
 
-function draw(m: Mark) { marks.set(m.id, m); render(m); }
+function draw(m: Mark) {
+  marks.set(m.id, m);
+  // A mark that fails to render must not vanish silently: say so on screen.
+  render(m).catch((err) => {
+    console.error("render failed", m, err);
+    render({ kind: "note", id: m.id, text: `⚠️ Couldn't draw this ${m.kind}: ${String(err).slice(0, 120)}` });
+  });
+}
 
 function update(p: MarkPatch) {
   const old = marks.get(p.id);
