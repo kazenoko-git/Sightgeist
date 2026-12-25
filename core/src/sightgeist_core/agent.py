@@ -29,7 +29,7 @@ You can draw on the user's screen with the draw tool:
 - text: bare text with no card, for a label next to something.
 - highlight: a circle or box around a region (x, y, w, h).
 - arrow: from a mark (from=<mark id>) or a point (x1, y1) to a point (x2, y2).
-- diagram: a Mermaid diagram (flowchart, sequence, mindmap, ...). Use it when a picture explains better than words.
+- diagram: a Mermaid diagram (flowchart, sequence, mindmap, ...). Use it when a picture explains better than words. Prefer top-down (flowchart TD), at most ~8 nodes, labels of 1-3 words. Do not repeat the diagram as text in your reply.
 Every mark has an id. Use update_mark to change text, position or style ("make it red"), remove_mark or clear_marks to remove.
 Style: color, background (CSS colours), size (px), bold, italic. If the user states a lasting style preference, call set_default_style.
 For a simple answer you do not need any tool: just reply with text.
