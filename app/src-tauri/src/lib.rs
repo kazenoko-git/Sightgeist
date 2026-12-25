@@ -1,4 +1,5 @@
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::process::{Child, Command};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{Emitter, Manager, PhysicalPosition, WebviewWindow, WindowEvent};
@@ -86,13 +87,43 @@ fn watch_cursor(app: tauri::AppHandle, overlay: WebviewWindow) {
     });
 }
 
+/// The Python core, started by the app so one launch runs everything. macOS
+/// permissions (Accessibility) then belong to whatever launched the app.
+#[derive(Default)]
+struct Core(Mutex<Option<Child>>);
+
+fn start_core() -> Option<Child> {
+    // Already running (e.g. started by hand)? Leave it alone.
+    if std::net::TcpStream::connect("127.0.0.1:8765").is_ok() {
+        return None;
+    }
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../core");
+    // Run the venv's script directly (one process, so kill() really stops it);
+    // fall back to `uv run` if the venv isn't there yet.
+    let script = dir.join(".venv/bin/sightgeist-core");
+    let mut cmd = if script.exists() { Command::new(script) } else {
+        let mut c = Command::new("uv");
+        c.args(["run", "sightgeist-core"]);
+        c
+    };
+    match cmd.current_dir(&dir).spawn() {
+        Ok(child) => Some(child),
+        Err(e) => {
+            eprintln!("could not start the core in {}: {e}", dir.display());
+            None
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .manage(HitAreas::default())
+        .manage(Core::default())
         .invoke_handler(tauri::generate_handler![set_hit_areas])
         .setup(|app| {
+            *app.state::<Core>().0.lock().unwrap() = start_core();
             let Some(bar) = app.get_webview_window("bar") else { return Ok(()) };
             // Start at bottom-middle.
             if let Some((_, p)) = anchors(&bar)?.get(3).copied() {
@@ -133,6 +164,11 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building Sightgeist")
         .run(|app, event| {
+            if let tauri::RunEvent::Exit = event {
+                if let Some(mut child) = app.state::<Core>().0.lock().unwrap().take() {
+                    let _ = child.kill();
+                }
+            }
             // Clicking the Dock icon again brings the pill back after ✕ hid it.
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = event {
