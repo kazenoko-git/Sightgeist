@@ -261,6 +261,7 @@ class Agent:
         self.screen = Screen()
         self._recent: list[tuple] = []  # actions taken in this task, for the loop guard
         self._looks = 0  # vision calls this turn (capped: they are slow)
+        self._new_facts = 0  # since the last simplify()
         self._wants_answer = True
         self._points: list[tuple[float, float]] = []  # screen points vision gave (latest looks)
         self._board: dict | None = None  # grid from set_board: square names → exact centres
@@ -373,8 +374,12 @@ class Agent:
             for i, fact in enumerate(facts):
                 if verdict[f"keep_{i}"]["noul"] >= 0.75 and memory.remember(fact):
                     log.info("memorised: %s", fact)
+                    self._new_facts += 1
                 elif verdict[f"keep_{i}"]["noul"] < 0.75:
                     log.info("not memorised (passing): %s", fact)
+            if self._new_facts >= 5:
+                self._new_facts = 0
+                await self.simplify()
         except Exception as e:
             log.warning("memorise failed: %s", e)
 
@@ -543,6 +548,30 @@ class Agent:
             # Voice follows the language of the REPLY: "answer in Tamil" asked in English is read in Tamil.
             await emit({"type": "speak", "audio": await self.sarvam.tts(_speakable(reply), _reply_language(reply, language)), "format": "wav"})
         await emit({"type": "status", "state": "idle"})
+
+    async def simplify(self) -> None:
+        """Keep memory small: merge duplicates, drop expired dated plans, and rewrite every
+        fact to its shortest form. Fewer tokens in every prompt = faster answers.
+        Runs in the background (core start, every 5 new facts); old facts are archived."""
+        facts = await asyncio.to_thread(memory.all_facts)
+        if len(facts) < 2 and not any(len(f) > 60 for f in facts):
+            return
+        try:
+            msg = await self.sarvam.chat([{"role": "user", "content":
+                "Here is what an assistant remembers about its user. Rewrite it as the SHORTEST list that keeps "
+                "every lasting detail: merge duplicates, drop plans whose date is before today (today is "
+                + time.strftime("%A %d %B %Y") + "), and shorten each fact to a few words, without 'The user' "
+                "(e.g. 'The user mostly uses Zen as their browser.' -> 'Uses Zen browser.'). Keep names, dates "
+                "and numbers exact. One fact per line, nothing else.\n\n" + "\n".join(facts)}], max_tokens=400)
+            new = [l.strip(" -*•\t") for l in (msg.get("content") or "").splitlines()]
+            new = [l for l in new if len(l) > 3]
+            # sanity: never grow, never wipe everything at once
+            if new and len(new) <= len(facts) and sum(map(len, new)) < sum(map(len, facts)):
+                await asyncio.to_thread(memory.replace_all, new)
+                log.info("memory simplified: %d facts, %d -> %d chars", len(new),
+                         sum(map(len, facts)), sum(map(len, new)))
+        except Exception as e:
+            log.warning("simplify failed: %s", e)
 
     def _new_id(self, kind: str) -> str:
         self._seq += 1

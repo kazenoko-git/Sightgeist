@@ -21,6 +21,8 @@ def _db() -> sqlite3.Connection:
     STATE_DIR.mkdir(parents=True, exist_ok=True)
     con = sqlite3.connect(DB, check_same_thread=False)
     con.execute("CREATE VIRTUAL TABLE IF NOT EXISTS facts USING fts5(text, created UNINDEXED)")
+    # simplify() never destroys: replaced facts are kept here
+    con.execute("CREATE TABLE IF NOT EXISTS archive (text TEXT, created REAL, archived REAL)")
     return con
 
 
@@ -66,3 +68,19 @@ def search(query: str, k: int = 6, all_words: bool = False) -> list[tuple[int, s
 def recent(k: int = 30) -> list[str]:
     with _lock:
         return [r[0] for r in _con.execute("SELECT text FROM facts ORDER BY created DESC LIMIT ?", (k,))]
+
+
+def all_facts() -> list[str]:
+    with _lock:
+        return [r[0] for r in _con.execute("SELECT text FROM facts ORDER BY created")]
+
+
+def replace_all(new: list[str]) -> None:
+    """Swap the whole memory for a simplified set; the old facts go to the archive."""
+    now = time.time()
+    with _lock:
+        _con.execute("INSERT INTO archive SELECT text, created, ? FROM facts", (now,))
+        _con.execute("DELETE FROM facts")
+        for t in dict.fromkeys(x.strip() for x in new if x.strip()):
+            _con.execute("INSERT INTO facts(text, created) VALUES (?, ?)", (t, now))
+        _con.commit()

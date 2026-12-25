@@ -17,6 +17,7 @@ Core → client:
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import logging
 
@@ -31,6 +32,12 @@ log = logging.getLogger("sightgeist")
 app = FastAPI(title="Sightgeist core")
 sarvam = Sarvam()
 agent = Agent(sarvam)
+
+
+@app.on_event("startup")
+async def _simplify_memory() -> None:
+    # keep long-term memory short, in the background (never delays the first answer)
+    asyncio.create_task(agent.simplify())
 
 
 @app.get("/health")
