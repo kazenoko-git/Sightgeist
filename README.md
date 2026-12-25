@@ -67,7 +67,7 @@ For multi-step tasks, Prism starts a **planner** (Sarvam 105B *with* reasoning) 
 
 ### Elephant + goldfish memory
 
-The executor (goldfish) only sees the current task, the screen and recent turns. Long-term memory (elephant) runs beside it: recalled in parallel at the start of each turn, written in the background after each reply. Relative dates are stored as absolute ones.
+The executor (goldfish) only sees the current task, the screen and recent turns. Long-term memory (elephant) keeps everything, but only lends what matters: at the start of each turn the closest facts are recalled from a local SQLite index, then **Prism judges each one** ("does this fact help answer this message?") in the same call it already makes. A prompt that's barely related to anything remembered runs with **no memory at all**, so stale or unrelated facts never steer an answer. New facts are written in the background after each reply, only things still true next week, with relative dates stored as absolute ones.
 
 ## Architecture
 
