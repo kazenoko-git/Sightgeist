@@ -89,7 +89,7 @@ let audio: HTMLAudioElement | null = null;
 const send = connectCore((e) => {
   switch (e.type) {
     case "status":
-      if (e.state === "thinking") body.dataset.thinking = ""; else delete body.dataset.thinking;
+      if (e.state === "thinking") body.dataset.thinking = ""; else { delete body.dataset.thinking; emitTo("overlay", "cursor-hide"); }
       typing(e.state === "thinking");
       break;
     case "reply":
@@ -97,6 +97,7 @@ const send = connectCore((e) => {
       // (in the pill the core already drew it as a note: see "shown")
       break;
     case "draw": emitTo("overlay", "draw", e.mark); break;
+    case "cursor": emitTo("overlay", "cursor", e); break;
     case "update": emitTo("overlay", "update", e.patch); break;
     case "remove": emitTo("overlay", "remove", e.id); break;
     case "clear": emitTo("overlay", "clear"); break;

@@ -8,6 +8,7 @@ export type CoreEvent =
   | { type: "update"; patch: import("./marks").MarkPatch }
   | { type: "remove"; id: string }
   | { type: "clear" }
+  | { type: "cursor"; x?: number; y?: number; label: string; click?: boolean }
   | { type: "speak"; audio: string; format: string }
   | { type: "error"; message: string };
 

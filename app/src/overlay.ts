@@ -342,6 +342,28 @@ function remove(id: string) {
   setTimeout(() => el.remove(), 300);
 }
 
+/* ---------- Sightgeist's cursor ---------- */
+
+const cursor = document.querySelector<HTMLElement>("#cursor")!;
+let cursorTimer = 0;
+
+/** Glide to where the assistant is about to act, label it, ripple on click. */
+function moveCursor(c: { x?: number; y?: number; label: string; click?: boolean }) {
+  clearTimeout(cursorTimer);
+  if (c.x != null && c.y != null) cursor.style.transform = `translate(${c.x}px, ${c.y}px)`;
+  cursor.querySelector("span")!.textContent = c.label;
+  cursor.hidden = false;
+  if (c.click) {
+    cursor.classList.remove("press");
+    void cursor.offsetWidth; // restart the animation
+    setTimeout(() => cursor.classList.add("press"), 350);
+  }
+  cursorTimer = window.setTimeout(() => (cursor.hidden = true), 4000);
+}
+
+listen<{ x?: number; y?: number; label: string; click?: boolean }>("cursor", (e) => moveCursor(e.payload));
+listen("cursor-hide", () => { cursor.hidden = true; });
+
 // Cards change size after they are placed (KaTeX fonts, Mermaid, images): keep
 // the hit areas in step, or the ✕ sits outside the area that catches the mouse.
 const resized = new ResizeObserver(() => syncHitAreas());
