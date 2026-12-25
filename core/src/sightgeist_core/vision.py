@@ -15,6 +15,11 @@ import tempfile
 import time
 
 from PIL import Image
+from Quartz import CGPreflightScreenCaptureAccess, CGRequestScreenCaptureAccess
+
+
+class NoScreenRecording(RuntimeError):
+    pass
 
 VISION_MODEL = "glm5.3-flash"
 MAX_SIDE = 1280  # px; enough detail, few tokens
@@ -25,6 +30,9 @@ def capture(region: tuple[float, float, float, float] | None = None) -> tuple[st
 
     scale converts image pixels back to screen points: screen = image * scale.
     """
+    if not CGPreflightScreenCaptureAccess():
+        CGRequestScreenCaptureAccess()  # adds the app to the list / shows the prompt
+        raise NoScreenRecording("Screen Recording permission is off")
     with tempfile.NamedTemporaryFile(suffix=".png") as f:
         cmd = ["screencapture", "-x", "-m", "-t", "png"]
         if region:

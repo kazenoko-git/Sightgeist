@@ -383,8 +383,15 @@ class Agent:
             try:
                 return await vision.look(self.sarvam, args.get("question", "Describe what you see."),
                                          region, self.screen_size)
-            except Exception as e:  # permission missing, model error...
-                return f"error: could not look at the screen ({str(e)[:160]}). Screen Recording permission may be off."
+            except vision.NoScreenRecording:
+                # Tell the user directly: the model tends to retry instead of explaining.
+                await emit({"type": "draw", "mark": {"kind": "note", "id": "perm-screen", "text":
+                    "Sightgeist can't see pixels yet. Allow **Terminal** in System Settings → Privacy & Security → "
+                    "**Screen & System Audio Recording**, then restart Sightgeist."}})
+                return ("error: Screen Recording permission is off, so you cannot look at pixels. A note telling "
+                        "the user how to fix it is already on screen. Do not retry look_closer; reply briefly.")
+            except Exception as e:  # model error, capture failure...
+                return f"error: could not look at the screen ({str(e)[:160]})."
         if name in ("click", "click_point", "type_text", "press_keys", "scroll", "open_app", "open_url"):
             # Loop guard: the same action twice in a row is almost always the
             # model not noticing the first one worked (e.g. re-clicking a field).
