@@ -49,7 +49,7 @@ To act, call click / type_text / press_keys / scroll / open_app / open_url with 
 After each action you get a fresh list; ids change between lists, so always use the newest one.
 To point at something, draw a highlight or arrow with target="#id" (no coordinates needed), and put notes in empty space.
 Do one step at a time and check the new screen before the next. Clicking a text field only focuses it: next call type_text (with submit=true to press Return), do not click it again. The "Focused" line tells you where typing goes.
-The list only has UI elements and text. For what is drawn in pixels (video frames, images, game boards, maps, charts), call look_closer: it answers with positions as (x, y) SCREEN points, ready to use. Act on pixels with click_point(x, y) or drag(x1, y1, x2, y2), copying those numbers exactly: never do arithmetic on them or guess. For small targets (e.g. pieces on a board), look_closer again with zoom set to the area (x, y, w, h in screen points) for a sharper, more precise look. To move something on a board or canvas, drag it, or click it and then click the destination; before acting, ask look_closer for the exact centres of BOTH the piece and the destination square. Ask the vision model only what you need to act (where things are, what is there), not how the page is built. In a game, make ONE move per request, then reply with the move you made and let the user ask for the next.
+The list only has UI elements and text. For what is drawn in pixels (video frames, images, game boards, maps, charts), call look_closer: it answers with positions as (x, y) SCREEN points, ready to use. Act on pixels with click_point(x, y) or drag(x1, y1, x2, y2), copying those numbers exactly: never do arithmetic on them or guess. For small targets (e.g. pieces on a board), look_closer again with zoom set to the area (x, y, w, h in screen points) for a sharper, more precise look. To move something on a board or canvas, drag it, or click it and then click the destination; for a board game, ask look_closer ONCE for the board's top-left and bottom-right corners (and which side is at the bottom), call set_board with them, then move with drag(from_square="e2", to_square="e4") or two click_points with square: never locate squares or pieces by pixels. Vision is reliable for where the board is, less for naming pieces, so decide moves from the move list or your own reading and act by square names. Ask the vision model only what you need to act (where things are, what is there), not how the page is built. In a game, make ONE move per request, then reply with the move you made and let the user ask for the next.
 Read the user's question carefully: answer what they asked (e.g. "run a model WITH an app" means inference, not training). If unsure what they mean, ask one short question instead of guessing.
 Prefer keyboard shortcuts over hunting for elements. In browsers: cmd+t new tab, cmd+l focus the address bar (then type_text the URL or search with submit=true), cmd+f find in page, cmd+[ back. To look something up, use web_search and answer from the results (cite the site); only open the browser if the user wants to see the page.
 If the task is about another app, switch to it with open_app first; the list shows the app currently in front. Stop and reply when the task is done.
@@ -137,16 +137,28 @@ VISION_TOOLS = [
                      "properties": {"x": {"type": "number"}, "y": {"type": "number"},
                                     "w": {"type": "number"}, "h": {"type": "number"}}}},
             "required": ["question"]}}},
+    {"type": "function", "function": {"name": "set_board",
+        "description": "Mark a grid on screen (chess/checkers/any board game) from its top-left and bottom-right "
+                       "corners as look_closer gave them. Afterwards click_point/drag accept square='e2' and the "
+                       "exact square centre is computed for you, for every square, so you never need to locate "
+                       "pieces or empty squares one by one.",
+        "parameters": {"type": "object", "properties": {
+            "x1": {"type": "number"}, "y1": {"type": "number"}, "x2": {"type": "number"}, "y2": {"type": "number"},
+            "cols": {"type": "integer", "description": "default 8"}, "rows": {"type": "integer", "description": "default 8"},
+            "flipped": {"type": "boolean", "description": "true if the board is seen from black's side (rank 8 at the bottom)"}},
+            "required": ["x1", "y1", "x2", "y2"]}}},
     {"type": "function", "function": {"name": "click_point",
-        "description": "Click something that has no element id, at the screen point look_closer gave.",
-        "parameters": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}},
-                       "required": ["x", "y"]}}},
+        "description": "Click something that has no element id: a square of the board from set_board (square='e2'), "
+                       "or a screen point look_closer gave.",
+        "parameters": {"type": "object", "properties": {"square": {"type": "string"},
+                       "x": {"type": "number"}, "y": {"type": "number"}}}}},
     {"type": "function", "function": {"name": "drag",
         "description": "Press, move and release the mouse: move a piece on a board, a slider, a card, a file. "
-                       "Use the screen points look_closer gave.",
+                       "On a board from set_board use from_square/to_square ('e2' → 'e4'); otherwise the "
+                       "screen points look_closer gave.",
         "parameters": {"type": "object", "properties": {
-            "x1": {"type": "number"}, "y1": {"type": "number"}, "x2": {"type": "number"}, "y2": {"type": "number"}},
-            "required": ["x1", "y1", "x2", "y2"]}}},
+            "from_square": {"type": "string"}, "to_square": {"type": "string"},
+            "x1": {"type": "number"}, "y1": {"type": "number"}, "x2": {"type": "number"}, "y2": {"type": "number"}}}}},
 ]
 
 MEMORY_TOOLS = [
@@ -250,6 +262,7 @@ class Agent:
         self._recent: list[tuple] = []  # actions taken in this task, for the loop guard
         self._looks = 0  # vision calls this turn (capped: they are slow)
         self._points: list[tuple[float, float]] = []  # screen points vision gave (latest looks)
+        self._board: dict | None = None  # grid from set_board: square names → exact centres
         self._multistep = False  # Prism: does this need a planner?
         self._known: list[str] = []  # long-term memories recalled for this turn
         self._request = ""
@@ -619,7 +632,23 @@ class Agent:
                         "the user how to fix it is already on screen. Do not retry look_closer; reply briefly.")
             except Exception as e:  # model error, capture failure...
                 return f"error: could not look at the screen ({str(e)[:160]})."
+        if name == "set_board":
+            for x, y in ((args.get("x1"), args.get("y1")), (args.get("x2"), args.get("y2"))):
+                if x is None or y is None or not any(abs(float(x) - px) <= 25 and abs(float(y) - py) <= 25
+                                                     for px, py in self._points):
+                    return ("refused: board corners must be points look_closer gave. Ask it for the board's "
+                            "top-left and bottom-right corners first.")
+            self._board = {k: float(args[k]) for k in ("x1", "y1", "x2", "y2")} | {
+                "cols": int(args.get("cols") or 8), "rows": int(args.get("rows") or 8), "flipped": bool(args.get("flipped"))}
+            b = self._board
+            return (f"board set: {b['cols']}x{b['rows']}, squares about {(b['x2'] - b['x1']) / b['cols']:.0f} pt. "
+                    "Now use square names with click_point/drag.")
         if name in ("click_point", "drag"):
+            try:
+                self._squares_to_points(name, args)
+            except ValueError as e:
+                return f"error: {e}"
+        if name in ("click_point", "drag") and not args.get("_from_board"):
             ungrounded = self._ungrounded(name, args)
             if ungrounded:
                 return ungrounded
@@ -732,6 +761,31 @@ class Agent:
         if name == "open_app":
             return actions.open_app(args.get("name", ""))
         return actions.open_url(args.get("url", ""))
+
+    def _square(self, sq: str) -> tuple[float, float]:
+        """'e2' → centre of that square on the board from set_board (files a.., ranks 1.. from the bottom)."""
+        b = self._board
+        if not b:
+            raise ValueError("no board yet: call set_board with the board's corners first")
+        sq = (sq or "").strip().lower()
+        if len(sq) < 2 or not sq[0].isalpha() or not sq[1:].isdigit():
+            raise ValueError(f"'{sq}' is not a square like e2")
+        col, rank = ord(sq[0]) - ord("a"), int(sq[1:]) - 1
+        if not (0 <= col < b["cols"] and 0 <= rank < b["rows"]):
+            raise ValueError(f"{sq} is off the board")
+        if b["flipped"]:
+            col, rank = b["cols"] - 1 - col, b["rows"] - 1 - rank
+        w, h = (b["x2"] - b["x1"]) / b["cols"], (b["y2"] - b["y1"]) / b["rows"]
+        return b["x1"] + (col + 0.5) * w, b["y2"] - (rank + 0.5) * h
+
+    def _squares_to_points(self, name: str, args: dict) -> None:
+        if name == "click_point" and args.get("square"):
+            args["x"], args["y"] = self._square(args["square"])
+            args["_from_board"] = True
+        if name == "drag" and (args.get("from_square") or args.get("to_square")):
+            args["x1"], args["y1"] = self._square(args.get("from_square", ""))
+            args["x2"], args["y2"] = self._square(args.get("to_square", ""))
+            args["_from_board"] = True
 
     def _remember_points(self, seen: str) -> None:
         pts = [(float(a), float(b)) for a, b in vision._POINT.findall(seen)]
