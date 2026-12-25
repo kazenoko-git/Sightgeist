@@ -4,15 +4,23 @@
 One screenshot (whole screen or a region) → resized JPEG → GLM-5.3 Flash on
 Sarvam Token Factory, the cheapest image model there. Needs the Screen
 Recording permission for the app running the core.
+
+Precision: GLM is very good at pixel coordinates in its image (1-4 pt off in
+our chess-board test). What used to go wrong was the main model converting
+image pixels to screen points itself. So the core does that conversion here,
+in exact maths, and rewrites every "(x, y)" in the answer into screen points
+before the main model sees it. For small targets, zoom: a region is captured at
+full resolution, so a chess square is several times bigger in the image.
 """
 
 from __future__ import annotations
 
 import base64
 import io
+import logging
+import re
 import subprocess
 import tempfile
-import logging
 import time
 
 from PIL import Image
@@ -22,47 +30,48 @@ from Quartz import CGPreflightScreenCaptureAccess, CGRequestScreenCaptureAccess
 class NoScreenRecording(RuntimeError):
     pass
 
+
 log = logging.getLogger(__name__)
 VISION_MODEL = "glm5.3-flash"
 MAX_SIDE = 1280  # px; enough detail, few tokens
+_POINT = re.compile(r"\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*\)")
 
 
-def capture(region: tuple[float, float, float, float] | None = None) -> tuple[str, float]:
-    """Screenshot (logical px region or whole main screen) → (base64 JPEG, scale).
-
-    scale converts image pixels back to screen points: screen = image * scale.
-    """
+def capture(region: tuple[float, float, float, float] | None,
+            screen_size: tuple[float, float]) -> tuple[str, tuple[float, float, float]]:
+    """Screenshot (region in points, or the whole main screen) → (base64 JPEG, (origin_x, origin_y, points per pixel))."""
     if not CGPreflightScreenCaptureAccess():
         CGRequestScreenCaptureAccess()  # adds the app to the list / shows the prompt
         raise NoScreenRecording("Screen Recording permission is off")
     with tempfile.NamedTemporaryFile(suffix=".png") as f:
         cmd = ["screencapture", "-x", "-m", "-t", "png"]
         if region:
-            x, y, w, h = (int(round(v)) for v in region)
-            cmd += ["-R", f"{x},{y},{w},{h}"]
+            region = tuple(int(round(v)) for v in region)
+            cmd += ["-R", "{},{},{},{}".format(*region)]
         subprocess.run(cmd + [f.name], check=True, timeout=5)
         img = Image.open(f.name).convert("RGB")
-    # screencapture returns retina pixels; work out points per image pixel
-    points_w = region[2] if region else None
     img.thumbnail((MAX_SIDE, MAX_SIDE))
+    x, y, w, _ = region or (0, 0, screen_size[0], screen_size[1])
     buf = io.BytesIO()
-    img.save(buf, "JPEG", quality=82)
-    scale = (points_w / img.width) if points_w else 0.0
-    return base64.b64encode(buf.getvalue()).decode(), scale
+    img.save(buf, "JPEG", quality=85)
+    return base64.b64encode(buf.getvalue()).decode(), (x, y, w / img.width)
 
 
-async def look(sarvam, question: str, region: tuple[float, float, float, float] | None = None,
-               screen_size: tuple[float, float] | None = None) -> str:
-    """Ask the vision model about the screen. Returns its answer as text."""
+def to_screen(answer: str, frame: tuple[float, float, float]) -> str:
+    """Rewrite every '(x, y)' image pixel in the answer as screen points."""
+    ox, oy, k = frame
+    return _POINT.sub(lambda m: f"({ox + float(m[1]) * k:.0f}, {oy + float(m[2]) * k:.0f})", answer)
+
+
+async def look(sarvam, question: str, region: tuple[float, float, float, float] | None,
+               screen_size: tuple[float, float]) -> str:
+    """Ask the vision model about the screen. Positions in the answer are screen points."""
     t = time.perf_counter()
-    b64, scale = capture(region)
-    if not scale and screen_size:
-        img_w = Image.open(io.BytesIO(base64.b64decode(b64))).width
-        scale = screen_size[0] / img_w
-    ox, oy = (region[0], region[1]) if region else (0, 0)
+    b64, frame = capture(region, screen_size)
     prompt = (
-        f"{question}\n\nAnswer briefly and precisely. If you mention where something is, give its "
-        f"position as image pixel coordinates (x, y) of its centre."
+        f"{question}\n\nAnswer briefly and precisely. Whenever you say where something is, give the "
+        "pixel coordinates of its centre in this image as (x, y). For something large, also give its "
+        "top-left and bottom-right corners as (x, y) to (x, y)."
     )
     messages = [{"role": "user", "content": [
         {"type": "text", "text": prompt},
@@ -78,7 +87,7 @@ async def look(sarvam, question: str, region: tuple[float, float, float, float] 
             break
         log.warning("vision returned nothing: %s", {k: str(v)[:200] for k, v in msg.items()})
     if not answer:
-        answer = "(The vision model returned nothing. Tell the user you could not read the screen this time.)"
-    note = (f"\n(Image pixels → screen: screen_x = {ox:.0f} + x*{scale:.3f}, "
-            f"screen_y = {oy:.0f} + y*{scale:.3f}. Took {time.perf_counter() - t:.1f}s.)")
-    return answer + note
+        return "(The vision model returned nothing. Tell the user you could not read the screen this time.)"
+    return (to_screen(answer, frame) +
+            f"\n(All (x, y) above are already SCREEN points: pass them straight to click_point or drag. "
+            f"For small targets, look_closer again with zoom around the area. Took {time.perf_counter() - t:.1f}s.)")
