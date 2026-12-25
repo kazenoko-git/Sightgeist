@@ -260,8 +260,8 @@ class Agent:
              "previous_user_message": self._last_request()},
             {
                 "voice": {"type": "noul", "instructions":
-                    "Should the assistant answer out loud? Yes if the user spoke, unless they ask for text only. "
-                    "If the user typed, yes only if they explicitly ask to be spoken to."},
+                    "Should the assistant answer out loud? Yes only if the user explicitly asks to hear the answer "
+                    "(e.g. 'say it out loud', 'read this to me', 'tell me aloud')."},
                 "visual": {"type": "noul", "instructions":
                     "Is the user asking for something to be drawn, sketched, illustrated, diagrammed or laid out "
                     "on the screen (shapes, pictures, charts, diagrams, positions)?"},
@@ -346,7 +346,9 @@ class Agent:
         )
 
     async def turn(self, text: str, mode: str, emit: Emit, spoken: bool = False,
-                   language: str | None = None, screen: str = "") -> None:
+                   language: str | None = None, screen: str = "", speak: bool = False) -> None:
+        """speak: the pill's speaker button is on, so every reply is read aloud.
+        Muted, a reply is only spoken when the user explicitly asks for it (Prism decides)."""
         # Typed text: guess from its script. Speech: STT already told us.
         language = language or detect(text)
         await emit({"type": "status", "state": "thinking"})
@@ -355,6 +357,7 @@ class Agent:
             self.plan(text, spoken),
             asyncio.to_thread(memory.search, f"{text} {self._last_request()}", 6))
         self._known = [t for _, t in known]
+        voice = voice or speak
         think = think or (pixels and mode == "cv")  # reasoning over what was seen (e.g. chess) needs thought
         effort = "low" if think else "none"
         log.info("turn: voice=%s think=%s pixels=%s mode=%s lang=%s | %s",

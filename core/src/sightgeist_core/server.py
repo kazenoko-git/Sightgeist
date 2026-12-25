@@ -1,8 +1,8 @@
 """Local WebSocket server the Tauri app talks to (ws://127.0.0.1:8765/ws).
 
 Client → core:
-  {"type": "prompt", "text": "...", "mode": "cv" | "persistent"}
-  {"type": "audio",  "audio": "<base64>", "filename": "speech.webm", "mode": ...}
+  {"type": "prompt", "text": "...", "mode": "cv" | "persistent", "speak": bool}
+  {"type": "audio",  "audio": "<base64 wav>", "filename": "speech.wav", "mode": ..., "speak": bool}
   {"type": "hello",  "screen": [w, h]}        screen size in logical px
   {"type": "closed", "id": "..."}             the user closed a mark
 Core → client:
@@ -55,12 +55,12 @@ async def ws(socket: WebSocket) -> None:
                 elif msg["type"] == "closed":
                     agent.forget_mark(msg.get("id", ""))
                 elif msg["type"] == "prompt":
-                    await agent.turn(msg["text"], mode, emit)
+                    await agent.turn(msg["text"], mode, emit, speak=bool(msg.get("speak")))
                 elif msg["type"] == "audio":
                     text, lang = await sarvam.stt(base64.b64decode(msg["audio"]), msg.get("filename", "speech.webm"))
                     await emit({"type": "transcript", "text": text, "language": lang})
                     if text.strip():
-                        await agent.turn(text, mode, emit, spoken=True, language=lang)
+                        await agent.turn(text, mode, emit, spoken=True, language=lang, speak=bool(msg.get("speak")))
             except Exception as e:  # keep the socket alive, tell the UI
                 log.exception("turn failed")
                 await emit({"type": "error", "message": str(e)[:300]})
