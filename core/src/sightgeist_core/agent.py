@@ -299,7 +299,7 @@ class Agent:
             except Exception as e:
                 log.warning("pre-look failed: %s", e)
 
-        reply, used_tools, nudged = "", False, 0
+        reply, used_tools, nudged, drew = "", False, 0, False
         for _ in range(MAX_STEPS):
             system = await look()
             if self._looks and effort == "none":
@@ -321,6 +321,7 @@ class Agent:
                 reply = content
                 break
             used_tools = True
+            drew = drew or any(c["function"]["name"] in ("draw", "update_mark") for c in calls)
             for call in calls:
                 result = await self._run_tool(call, emit)
                 turn.append({"role": "tool", "tool_call_id": call["id"], "content": result})
@@ -339,12 +340,14 @@ class Agent:
             # (skipped there when it is only a recap of drawn marks, or spoken).
             # In the pill (cv mode) a plain reply becomes a note. The core draws it
             # itself so it is a tracked mark the model can later move or remove.
-            shown = mode == "cv" and not used_tools and not voice
+            # Hide the reply only when the turn drew marks (they ARE the answer and the
+            # reply would just recap them). After actions, the reply is the result.
+            shown = mode == "cv" and not drew and not voice
             if shown:
                 note = {"kind": "note", "id": self._new_id("reply"), "text": reply}
                 self.marks[note["id"]] = note
                 await emit({"type": "draw", "mark": note})
-            await emit({"type": "reply", "text": reply, "after_tools": used_tools, "spoken": voice, "shown": shown})
+            await emit({"type": "reply", "text": reply, "after_tools": drew, "spoken": voice, "shown": shown})
         if voice and reply:
             await emit({"type": "speak", "audio": await self.sarvam.tts(reply, language), "format": "wav"})
         await emit({"type": "status", "state": "idle"})
