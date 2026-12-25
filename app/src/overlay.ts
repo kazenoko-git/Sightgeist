@@ -168,8 +168,7 @@ async function render(m: Mark) {
   if (at) {
     // put the svg's top-left (not the card's) at the drawn position
     const svgBox = el.querySelector("svg")!.getBoundingClientRect(), elBox = el.getBoundingClientRect();
-    el.style.left = `${at.x - (svgBox.left - elBox.left)}px`;
-    el.style.top = `${at.y - (svgBox.top - elBox.top)}px`;
+    placeOnScreen(el, at.x - (svgBox.left - elBox.left), at.y - (svgBox.top - elBox.top));
   } else if (anchor) {
     // follow-on card of a split note: right next to the previous one
     const a = boxOf(anchor);
@@ -191,7 +190,9 @@ function cropDrawing(el: HTMLElement): { x: number; y: number } | null {
   let box: DOMRect;
   try { box = art.getBBox(); } catch { return null; }
   if (!box.width || !box.height) return null;
-  const vb = art.viewBox?.baseVal;
+  // Copy the numbers: baseVal is live, and we overwrite the viewBox below.
+  const live = art.viewBox?.baseVal;
+  const vb = live && live.width ? { x: live.x, y: live.y, width: live.width, height: live.height } : null;
   const screenCanvas = !!vb && vb.width >= innerWidth * 0.8 && vb.height >= innerHeight * 0.8;
   const pad = 12;
   art.setAttribute("viewBox", `${box.x - pad} ${box.y - pad} ${box.width + pad * 2} ${box.height + pad * 2}`);
@@ -199,7 +200,7 @@ function cropDrawing(el: HTMLElement): { x: number; y: number } | null {
   art.removeAttribute("height");
   art.style.width = `${box.width + pad * 2}px`;
   art.style.height = `${box.height + pad * 2}px`;
-  if (!screenCanvas) return null;
+  if (!screenCanvas || !vb) return null;
   // map canvas units to screen pixels (viewBox may not be exactly the screen)
   const sx = innerWidth / vb.width, sy = innerHeight / vb.height;
   return { x: (box.x - pad - vb.x) * sx, y: (box.y - pad - vb.y) * sy };
