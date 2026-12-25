@@ -342,6 +342,14 @@ function remove(id: string) {
   setTimeout(() => el.remove(), 300);
 }
 
+// Cards change size after they are placed (KaTeX fonts, Mermaid, images): keep
+// the hit areas in step, or the ✕ sits outside the area that catches the mouse.
+const resized = new ResizeObserver(() => syncHitAreas());
+new MutationObserver((records) => {
+  for (const r of records) r.addedNodes.forEach((n) => n instanceof HTMLElement && resized.observe(n));
+}).observe(canvas, { childList: true });
+document.fonts?.ready.then(syncHitAreas);
+
 // Marks never expire on their own: only the user (✕) or the assistant removes them.
 listen<Mark>("draw", (e) => draw(e.payload));
 listen<{ x: number; y: number; w: number; h: number }>("pill", (e) => { pill = e.payload; });

@@ -24,7 +24,8 @@
         "skipTaskbar": true,
         "shadow": false,
         "visible": false,
-        "visibleOnAllWorkspaces": true
+        "visibleOnAllWorkspaces": true,
+        "acceptFirstMouse": true
       },
       {
         "label": "overlay",
@@ -40,7 +41,8 @@
         "visible": false,
         "visibleOnAllWorkspaces": true,
         "width": 800,
-        "height": 600
+        "height": 600,
+        "acceptFirstMouse": true
       }
     ],
     "security": {
