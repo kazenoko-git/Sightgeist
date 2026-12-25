@@ -10,7 +10,10 @@ import json
 import logging
 from typing import Awaitable, Callable
 
-from . import prefs
+import asyncio
+
+from . import actions, prefs
+from .perception import Screen
 from .language import NAMES, detect
 from .sarvam import Sarvam
 
@@ -36,8 +39,18 @@ Style: color, background (CSS colours), size (px), bold, italic. If the user sta
 For a simple answer you do not need any tool: just reply with text.
 Screen size: {screen_w}x{screen_h} logical pixels. Place marks where they will not cover what the user is working on.
 Default style: {default_style}
-Screen state (cv mode only, may be empty):
+{cv_help}
+Screen state:
 {screen}"""
+
+CV_HELP = """You can SEE the front app as a list of elements: #id role "label" (x,y,w,h) in screen pixels.
+To act, call click / type_text / press_keys / scroll / open_app / open_url with element ids from the CURRENT list.
+After each action you get a fresh list; ids change between lists, so always use the newest one.
+To point at something, draw a highlight or arrow with target="#id" (no coordinates needed), and put notes in empty space.
+Do one step at a time and check the new screen before the next. Stop and reply when the task is done.
+Never type passwords, card numbers or other secrets, and ask before sending, buying or deleting anything."""
+
+PERSIST_HELP = """You cannot see the screen in this mode, but you can open apps and websites with open_app / open_url."""
 
 STYLE = {"type": "object", "properties": {
     "color": {"type": "string"}, "background": {"type": "string"},
@@ -59,6 +72,7 @@ TOOLS = [
             "x": {"type": "number"}, "y": {"type": "number"},
             "w": {"type": "number"}, "h": {"type": "number"},
             "from": {"type": "string", "description": "arrow: id of the mark it starts from"},
+            "target": {"type": "string", "description": "cv mode: screen element id (#12) to highlight, point the arrow at, or place the note/text next to"},
             "x1": {"type": "number"}, "y1": {"type": "number"},
             "x2": {"type": "number"}, "y2": {"type": "number"},
             "style": STYLE,
@@ -89,7 +103,30 @@ TOOLS = [
     }},
 ]
 
-MAX_STEPS = 5
+TARGET = {"type": "string", "description": "element id from the screen list, e.g. #12"}
+
+ACTION_TOOLS = [
+    {"type": "function", "function": {"name": "click", "description": "Click/press an element.",
+        "parameters": {"type": "object", "properties": {"target": TARGET}, "required": ["target"]}}},
+    {"type": "function", "function": {"name": "type_text",
+        "description": "Type text. Give target to focus that field first; otherwise types into the focused field.",
+        "parameters": {"type": "object", "properties": {"text": {"type": "string"}, "target": TARGET,
+                                                         "submit": {"type": "boolean", "description": "press Return after"}},
+                       "required": ["text"]}}},
+    {"type": "function", "function": {"name": "press_keys", "description": 'Press a key or shortcut, e.g. "return", "cmd+t", "cmd+shift+n".',
+        "parameters": {"type": "object", "properties": {"keys": {"type": "string"}}, "required": ["keys"]}}},
+    {"type": "function", "function": {"name": "scroll", "description": "Scroll the page, optionally over an element.",
+        "parameters": {"type": "object", "properties": {"direction": {"type": "string", "enum": ["up", "down", "left", "right"]},
+                                                         "target": TARGET}, "required": ["direction"]}}},
+]
+OPEN_TOOLS = [
+    {"type": "function", "function": {"name": "open_app", "description": "Open or switch to an app by name.",
+        "parameters": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}}},
+    {"type": "function", "function": {"name": "open_url", "description": "Open a website in the default browser.",
+        "parameters": {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}}},
+]
+
+MAX_STEPS = 12
 HISTORY_TURNS = 8  # past turns sent with each request
 NOTE_CHARS = 320  # a note longer than this is split into several cards
 
@@ -139,6 +176,7 @@ class Agent:
         self.screen_size = (1512, 982)
         self._seq = 0
         self.marks: dict[str, dict] = {}  # what is on screen right now, by id
+        self.screen = Screen()
 
     async def plan(self, text: str, spoken: bool) -> tuple[bool, bool]:
         """One Prism call, two decisions: (speak the reply?, think before answering?).
@@ -181,6 +219,7 @@ class Agent:
             language=NAMES.get(language, language), mode=mode,
             screen_w=self.screen_size[0], screen_h=self.screen_size[1],
             default_style=json.dumps(self.prefs.get("style", {})),
+            cv_help=CV_HELP if mode == "cv" else PERSIST_HELP,
             screen=(screen or "(none)") + (f"\nMarks on screen:\n{on_screen}" if on_screen else ""),
         )
 
@@ -195,11 +234,20 @@ class Agent:
 
         turn: list[dict] = [{"role": "user", "content": text}]
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
-        system = {"role": "system", "content": self._system(mode, language, screen)}
+        tools = TOOLS + (ACTION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
+
+        async def look() -> dict:
+            """Fresh system prompt; in cv mode with a new screen snapshot (ids renumbered)."""
+            seen = screen
+            if mode == "cv":
+                w, h = self.screen_size
+                seen = await asyncio.to_thread(self.screen.snapshot, w, h)
+            return {"role": "system", "content": self._system(mode, language, seen)}
 
         reply, used_tools, nudged = "", False, 0
         for _ in range(MAX_STEPS):
-            msg = await self.sarvam.chat([system, *past, *turn], tools=TOOLS, reasoning_effort=effort,
+            system = await look()
+            msg = await self.sarvam.chat([system, *past, *turn], tools=tools, reasoning_effort=effort,
                                          max_tokens=6000 if think else 2048)
             calls = msg.get("tool_calls") or []
             content = (msg.get("content") or "").strip()
@@ -248,6 +296,21 @@ class Agent:
             if kind not in ("note", "text", "highlight", "arrow", "diagram", "drawing"):
                 return "error: unknown kind"
             mark = {k: v for k, v in args.items() if v is not None}
+            if mark.get("target"):
+                el = self.screen.get(mark.pop("target"))
+                if el is None:
+                    return "error: no element with that id in the current screen list"
+                pad = 6
+                if kind == "highlight":
+                    mark.update(x=el.x - pad, y=el.y - pad, w=el.w + 2 * pad, h=el.h + 2 * pad)
+                    mark.setdefault("shape", "box" if el.w > el.h * 2.5 else "circle")
+                elif kind == "arrow":
+                    mark.update(x2=el.x - 4, y2=el.y + el.h / 2)
+                    if "from" not in mark:
+                        mark.setdefault("x1", max(10, el.x - 160))
+                        mark.setdefault("y1", el.y + el.h / 2 - 90)
+                else:  # note / text / drawing: just to the right of it
+                    mark.update(x=el.x + el.w + 16, y=el.y)
             mark["id"] = mark.get("id") or self._new_id(kind)
             if kind in ("note", "text") and "style" not in mark and self.prefs.get("style"):
                 mark["style"] = self.prefs["style"]
@@ -285,7 +348,36 @@ class Agent:
             self.prefs["style"] = {**self.prefs.get("style", {}), **args.get("style", {})}
             prefs.save(self.prefs)
             return "saved"
+        if name in ("click", "type_text", "press_keys", "scroll", "open_app", "open_url"):
+            result = await asyncio.to_thread(self._act, name, args)
+            await asyncio.sleep(0.5)  # let the app react before the next snapshot
+            return result
         return f"error: unknown tool {name}"
+
+    def _act(self, name: str, args: dict) -> str:
+        """Run a screen action (blocking: called in a thread)."""
+        el = self.screen.get(args["target"]) if args.get("target") else None
+        if args.get("target") and el is None:
+            return "error: no element with that id in the current screen list"
+        log.info("action %s %s", name, {k: v for k, v in args.items() if k != "text"})
+        if name in ("type_text", "press_keys", "scroll", "click"):
+            self.screen.activate()  # input must go to the app, not the pill
+        if name == "click":
+            return actions.click(el)
+        if name == "type_text":
+            if el:
+                actions.focus(el)
+            out = actions.type_text(args.get("text", ""))
+            if args.get("submit"):
+                actions.press("return")
+            return out
+        if name == "press_keys":
+            return actions.press(args.get("keys", ""))
+        if name == "scroll":
+            return actions.scroll(args.get("direction", "down"), at=el.center if el else None)
+        if name == "open_app":
+            return actions.open_app(args.get("name", ""))
+        return actions.open_url(args.get("url", ""))
 
     def forget_mark(self, mark_id: str) -> None:
         """The user closed a mark with its ✕."""

@@ -15,7 +15,8 @@ import os
 import time
 from dataclasses import dataclass
 
-from AppKit import NSWorkspace
+from AppKit import NSApplicationActivateIgnoringOtherApps, NSRunningApplication, NSWorkspace
+from Quartz import CGWindowListCopyWindowInfo, kCGNullWindowID, kCGWindowListExcludeDesktopElements, kCGWindowListOptionOnScreenOnly
 from ApplicationServices import (
     AXIsProcessTrusted,
     AXIsProcessTrustedWithOptions,
@@ -99,18 +100,24 @@ def _text(v) -> str:
 
 
 def frontmost_app():
-    """The app the user is looking at, skipping Sightgeist itself."""
-    ws = NSWorkspace.sharedWorkspace()
-    app = ws.frontmostApplication()
-    if app is not None and app.localizedName() in OWN_APPS:
-        # we took focus (the pill): use the most recent other app instead
-        for other in ws.runningApplications():
-            if other.isActive():
-                continue
-            if other.activationPolicy() == 0 and other.localizedName() not in OWN_APPS and not other.isHidden():
-                app = other
-                break
-    return app
+    """The app the user is looking at, skipping Sightgeist itself.
+
+    Uses the on-screen window list (ordered front to back) instead of
+    NSWorkspace.frontmostApplication: when you type in the pill, Sightgeist is
+    "frontmost", but the app you mean is the top window underneath it.
+    """
+    windows = CGWindowListCopyWindowInfo(
+        kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID) or []
+    for w in windows:
+        if w.get("kCGWindowLayer", 1) != 0:  # 0 = normal app windows (not menu bar, dock, overlays)
+            continue
+        owner = w.get("kCGWindowOwnerName", "")
+        if owner in OWN_APPS:
+            continue
+        app = NSRunningApplication.runningApplicationWithProcessIdentifier_(w.get("kCGWindowOwnerPID"))
+        if app is not None and app.activationPolicy() == 0:
+            return app
+    return NSWorkspace.sharedWorkspace().frontmostApplication()
 
 
 class Screen:
@@ -121,6 +128,7 @@ class Screen:
         self.app_name = ""
         self.window_title = ""
         self.taken_at = 0.0
+        self.app = None  # NSRunningApplication of the last snapshot
 
     def snapshot(self, screen_w: float = 99999, screen_h: float = 99999) -> str:
         """Read the frontmost app and return the text the model sees."""
@@ -132,6 +140,7 @@ class Screen:
         app = frontmost_app()
         if app is None:
             return "(no app in front)"
+        self.app = app
         self.app_name = app.localizedName() or "?"
         root = AXUIElementCreateApplication(app.processIdentifier())
         window = _attr(root, "AXFocusedWindow") or _attr(root, "AXMainWindow")
@@ -185,6 +194,12 @@ class Screen:
         if not found:
             return head + "\n(no readable elements: this app may not support Accessibility)"
         return head + "\n" + "\n".join(e.line() for e in found)
+
+    def activate(self) -> None:
+        """Bring the app we are looking at to the front, so keystrokes go to it, not the pill."""
+        if self.app is not None and not self.app.isActive():
+            self.app.activateWithOptions_(NSApplicationActivateIgnoringOtherApps)
+            time.sleep(0.15)
 
     def get(self, ref: str | int) -> Element | None:
         try:
