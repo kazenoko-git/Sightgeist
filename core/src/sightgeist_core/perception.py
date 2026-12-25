@@ -227,6 +227,23 @@ class Screen:
             return head + "\n(no readable elements: this app may not support Accessibility)"
         return head + "\n" + "\n".join(e.line() for e in found)
 
+    def signature(self) -> tuple:
+        """Cheap fingerprint of what the user sees: app, window title, focused element.
+
+        Compared before/after an action to tell the model when nothing changed.
+        """
+        app = frontmost_app()
+        if app is None or not trusted():
+            return ()
+        root = AXUIElementCreateApplication(app.processIdentifier())
+        window = _attr(root, "AXFocusedWindow") or _attr(root, "AXMainWindow")
+        focused = _attr(root, "AXFocusedUIElement")
+        f = _frame(focused) if focused is not None else None
+        return (app.localizedName(), _text(_attr(window, "AXTitle")) if window is not None else "",
+                _attr(focused, "AXRole") if focused is not None else None,
+                _text(_attr(focused, "AXValue")) if focused is not None else "",
+                tuple(int(v) for v in f) if f else None)
+
     def activate(self) -> None:
         """Bring the app we are looking at to the front, so keystrokes go to it, not the pill."""
         if self.app is not None and not self.app.isActive():
