@@ -468,14 +468,14 @@ class Agent:
             # itself so it is a tracked mark the model can later move or remove.
             # Hide the reply only when the turn drew marks (they ARE the answer and the
             # reply would just recap them). After actions, the reply is the result.
-            shown = mode == "cv" and not drew and not voice
+            shown = mode == "cv" and not drew
             if shown:
                 note = {"kind": "note", "id": self._new_id("reply"), "text": reply}
                 self.marks[note["id"]] = note
                 await emit({"type": "draw", "mark": note})
             await emit({"type": "reply", "text": reply, "after_tools": drew, "spoken": voice, "shown": shown})
         if voice and reply:
-            await emit({"type": "speak", "audio": await self.sarvam.tts(reply, language), "format": "wav"})
+            await emit({"type": "speak", "audio": await self.sarvam.tts(_speakable(reply), language), "format": "wav"})
         await emit({"type": "status", "state": "idle"})
 
     def _new_id(self, kind: str) -> str:
@@ -685,3 +685,14 @@ class Agent:
     def forget_mark(self, mark_id: str) -> None:
         """The user closed a mark with its ✕."""
         self.marks.pop(mark_id, None)
+
+
+def _speakable(text: str) -> str:
+    """What Bulbul should read: no markdown symbols, code or LaTeX."""
+    import re
+    text = re.sub(r"```.*?```", " (code on screen) ", text, flags=re.S)
+    text = re.sub(r"\$\$.*?\$\$|\\\[.*?\\\]", " (formula on screen) ", text, flags=re.S)
+    text = re.sub(r"\[([^\]]+)\]\([^)]+\)", r"\1", text)        # [label](url) -> label
+    text = re.sub(r"https?://\S+", "", text)
+    text = re.sub(r"[*_`#>|$\\]+", "", text)
+    return re.sub(r"\s+", " ", text).strip()[:2500]
