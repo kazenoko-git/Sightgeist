@@ -53,3 +53,9 @@ body[data-mode="persistent"] .icon-orb { display: block; }
 body[data-listening] .mic { color: #111; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 30%, transparent); } }
 
+
+/* Core is working on a reply: the mode icon breathes. */
+body[data-thinking] .mode { animation: breathe 1s ease-in-out infinite; }
+@keyframes breathe { 50% { opacity: .35; } }
+/* Core not connected: dim the mode icon. */
+body[data-offline] .mode { color: var(--muted); }

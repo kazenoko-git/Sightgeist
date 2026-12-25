@@ -1,6 +1,7 @@
 import { emitTo } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { Note } from "./notes";
+import { connectCore } from "./core";
 
 type Mode = "cv" | "persistent";
 
@@ -28,13 +29,31 @@ micBtn.addEventListener("click", () => {
   else body.dataset.listening = "";
 });
 
+let audio: HTMLAudioElement | null = null;
+
+const send = connectCore((e) => {
+  switch (e.type) {
+    case "status":
+      if (e.state === "thinking") body.dataset.thinking = ""; else delete body.dataset.thinking;
+      break;
+    case "note": note(e.note); break;
+    case "remove": emitTo("overlay", "remove", e.id); break;
+    case "clear": clearNotes(); break;
+    case "speak":
+      audio?.pause();
+      audio = new Audio(`data:audio/${e.format};base64,${e.audio}`);
+      audio.play();
+      break;
+    case "error": note({ id: "error", text: `⚠️ ${e.message}` }); break;
+  }
+}, (up) => { if (up) delete body.dataset.offline; else body.dataset.offline = ""; });
+
 form.addEventListener("submit", (e) => {
   e.preventDefault();
   const text = input.value.trim();
   if (!text) return;
-  input.value = "";
-  // Placeholder until the Python core is wired in: echo the prompt as a note.
-  note({ text });
+  if (send({ type: "prompt", text, mode: body.dataset.mode })) input.value = "";
+  else note({ id: "error", text: "Core isn't running. Start it with: uv run sightgeist-core" });
 });
 
 window.addEventListener("keydown", (e) => {
