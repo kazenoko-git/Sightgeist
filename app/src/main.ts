@@ -1,33 +1,87 @@
-import { emitTo } from "@tauri-apps/api/event";
-import { getCurrentWindow } from "@tauri-apps/api/window";
-import type { Note } from "./notes";
+import { emitTo, listen } from "@tauri-apps/api/event";
+import { getCurrentWindow, LogicalSize, PhysicalPosition } from "@tauri-apps/api/window";
 import { connectCore } from "./core";
+import { md } from "./md";
 
-type Mode = "cv" | "persistent";
+/**
+ * One window, two shapes:
+ * - pill  = CV mode: replies are drawn on the overlay
+ * - chat  = persistent mode: replies are bubbles in an iMessage-style log
+ * Both share one conversation in the core.
+ */
 
 const win = getCurrentWindow();
 const body = document.body;
-const form = document.querySelector<HTMLFormElement>("#bar")!;
-const input = document.querySelector<HTMLInputElement>("#prompt")!;
-const modeBtn = document.querySelector<HTMLButtonElement>("#mode")!;
-const micBtn = document.querySelector<HTMLButtonElement>("#mic")!;
-const closeBtn = document.querySelector<HTMLButtonElement>("#close")!;
+const $ = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
+const form = $<HTMLFormElement>("#bar");
+const input = $<HTMLInputElement>("#prompt");
+const log = $<HTMLElement>("#log");
 
-/** Replies are not part of the pill: they are drawn on the full-screen overlay. */
-const note = (n: Note) => emitTo("overlay", "note", n);
-const clearNotes = () => emitTo("overlay", "clear");
+const PILL = { w: 440, h: 64 };
+let chatSize = { w: 400, h: 560 }; // remembered when the user resizes the chat
 
-function setMode(mode: Mode) {
-  body.dataset.mode = mode;
-  input.placeholder = mode === "cv" ? "Control computer" : "Ask anything";
+const expanded = () => "expanded" in body.dataset;
+const mode = () => (expanded() ? "persistent" : "cv");
+
+/* ---------- window shape ---------- */
+
+/** Resize, keeping the edge we are snapped to fixed (grow up from the bottom, down from the top). */
+async function resizeTo(w: number, h: number) {
+  const pos = await win.outerPosition();
+  const old = await win.outerSize();
+  const k = await win.scaleFactor();
+  await win.setSize(new LogicalSize(w, h));
+  const dx = Math.round((w * k - old.width) / 2);
+  const dy = body.dataset.edge === "top" ? 0 : Math.round(h * k) - old.height;
+  await win.setPosition(new PhysicalPosition(pos.x - dx, pos.y - dy));
 }
 
-closeBtn.addEventListener("click", () => { clearNotes(); win.hide(); });
-modeBtn.addEventListener("click", () => setMode(body.dataset.mode === "cv" ? "persistent" : "cv"));
-micBtn.addEventListener("click", () => {
-  if ("listening" in body.dataset) delete body.dataset.listening;
-  else body.dataset.listening = "";
-});
+async function expand() {
+  body.dataset.expanded = "";
+  input.placeholder = "Message Sightgeist";
+  await win.setResizable(true);
+  await win.setMinSize(new LogicalSize(320, 300));
+  await resizeTo(chatSize.w, chatSize.h);
+  log.scrollTop = log.scrollHeight;
+  input.focus();
+}
+
+async function collapse() {
+  const s = await win.innerSize(), k = await win.scaleFactor();
+  chatSize = { w: Math.round(s.width / k), h: Math.round(s.height / k) };
+  delete body.dataset.expanded;
+  input.placeholder = "Control computer";
+  await win.setMinSize(null);
+  await win.setResizable(false);
+  await resizeTo(PILL.w, PILL.h);
+  input.focus();
+}
+
+const toggle = () => (expanded() ? collapse() : expand());
+
+/* ---------- chat log ---------- */
+
+function bubble(role: "user" | "assistant", text: string, via?: string) {
+  const el = document.createElement("div");
+  el.className = `msg ${role}`;
+  if (role === "assistant") el.innerHTML = md(text); else el.textContent = text;
+  if (via) { el.dataset.via = via; el.title = via === "cv" ? "From the pill" : ""; }
+  log.querySelector(".typing")?.remove();
+  log.append(el);
+  log.scrollTop = log.scrollHeight;
+}
+
+function typing(on: boolean) {
+  log.querySelector(".typing")?.remove();
+  if (!on) return;
+  const el = document.createElement("div");
+  el.className = "msg assistant typing";
+  el.innerHTML = "<i></i><i></i><i></i>";
+  log.append(el);
+  log.scrollTop = log.scrollHeight;
+}
+
+/* ---------- core ---------- */
 
 let audio: HTMLAudioElement | null = null;
 
@@ -35,32 +89,69 @@ const send = connectCore((e) => {
   switch (e.type) {
     case "status":
       if (e.state === "thinking") body.dataset.thinking = ""; else delete body.dataset.thinking;
+      typing(e.state === "thinking");
       break;
-    case "note": note(e.note); break;
+    case "reply":
+      bubble("assistant", e.text);
+      // In the pill there is no log: show the reply on screen, unless it was
+      // only a recap of marks just drawn, or it is being spoken.
+      if (!expanded() && !e.after_tools && !e.spoken) {
+        emitTo("overlay", "draw", { kind: "note", id: `r${Date.now()}`, text: e.text });
+      }
+      break;
+    case "draw": emitTo("overlay", "draw", e.mark); break;
+    case "update": emitTo("overlay", "update", e.patch); break;
     case "remove": emitTo("overlay", "remove", e.id); break;
-    case "clear": clearNotes(); break;
+    case "clear": emitTo("overlay", "clear"); break;
     case "speak":
       audio?.pause();
       audio = new Audio(`data:audio/${e.format};base64,${e.audio}`);
       audio.play();
       break;
-    case "error": note({ id: "error", text: `⚠️ ${e.message}` }); break;
+    case "error":
+      if (expanded()) bubble("assistant", `⚠️ ${e.message}`);
+      else emitTo("overlay", "draw", { kind: "note", id: "error", text: `⚠️ ${e.message}` });
+      break;
   }
-}, (up) => { if (up) delete body.dataset.offline; else body.dataset.offline = ""; });
+}, (up, sendNow) => {
+  if (up) {
+    delete body.dataset.offline;
+    sendNow({ type: "hello", screen: [screen.width, screen.height] });
+  } else body.dataset.offline = "";
+});
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
   const text = input.value.trim();
   if (!text) return;
-  if (send({ type: "prompt", text, mode: body.dataset.mode })) input.value = "";
-  else note({ id: "error", text: "Core isn't running. Start it with: uv run sightgeist-core" });
+  if (send({ type: "prompt", text, mode: mode() })) {
+    input.value = "";
+    bubble("user", text, mode());
+  } else if (expanded()) {
+    bubble("assistant", "Core isn't running. Start it with `uv run sightgeist-core`");
+  } else {
+    emitTo("overlay", "draw", { kind: "note", id: "error", text: "Core isn't running. Start it with `uv run sightgeist-core`" });
+  }
+});
+
+/* ---------- controls ---------- */
+
+$("#close").addEventListener("click", () => { emitTo("overlay", "clear"); win.hide(); });
+$("#mode").addEventListener("click", toggle);
+$("#collapse").addEventListener("click", collapse);
+$("#mic").addEventListener("click", () => {
+  if ("listening" in body.dataset) delete body.dataset.listening;
+  else body.dataset.listening = "";
 });
 
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") clearNotes();
-  if (e.key === "." && e.metaKey) modeBtn.click();
+  if (e.key === "Escape" && !expanded()) emitTo("overlay", "clear");
+  if (e.key === "." && e.metaKey) toggle();
 });
-
-setMode("cv");
-input.focus();
 window.addEventListener("focus", () => input.focus());
+
+listen<"top" | "bottom">("edge", (e) => { body.dataset.edge = e.payload; });
+// The user closed a mark with its ✕: let the core forget it.
+listen<string>("closed", (e) => send({ type: "closed", id: e.payload }));
+
+input.focus();

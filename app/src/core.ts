@@ -3,7 +3,9 @@
 export type CoreEvent =
   | { type: "status"; state: "thinking" | "idle" }
   | { type: "transcript"; text: string; language: string }
-  | { type: "note"; note: import("./notes").Note }
+  | { type: "reply"; text: string; after_tools: boolean; spoken: boolean }
+  | { type: "draw"; mark: import("./marks").Mark }
+  | { type: "update"; patch: import("./marks").MarkPatch }
   | { type: "remove"; id: string }
   | { type: "clear" }
   | { type: "speak"; audio: string; format: string }
@@ -11,19 +13,19 @@ export type CoreEvent =
 
 const URL = "ws://127.0.0.1:8765/ws";
 
-export function connectCore(onEvent: (e: CoreEvent) => void, onLink: (up: boolean) => void) {
+export function connectCore(onEvent: (e: CoreEvent) => void, onLink: (up: boolean, send: (m: object) => boolean) => void) {
   let socket: WebSocket | null = null;
 
   const open = () => {
     socket = new WebSocket(URL);
-    socket.onopen = () => onLink(true);
+    socket.onopen = () => onLink(true, send);
     socket.onmessage = (m) => onEvent(JSON.parse(m.data));
-    socket.onclose = () => { onLink(false); setTimeout(open, 1500); };
+    socket.onclose = () => { onLink(false, send); setTimeout(open, 1500); };
   };
-  open();
-
-  return (msg: object) => {
+  const send = (msg: object) => {
     if (socket?.readyState === WebSocket.OPEN) { socket.send(JSON.stringify(msg)); return true; }
     return false;
   };
+  open();
+  return send;
 }
