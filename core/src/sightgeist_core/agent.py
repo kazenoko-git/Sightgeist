@@ -12,7 +12,7 @@ from typing import Awaitable, Callable
 
 import asyncio
 
-from . import actions, prefs, search, vision
+from . import actions, memory, prefs, search, vision
 from .perception import Screen
 from .language import NAMES, detect
 from .sarvam import Sarvam
@@ -137,6 +137,18 @@ VISION_TOOLS = [
                        "required": ["x", "y"]}}},
 ]
 
+MEMORY_TOOLS = [
+    {"type": "function", "function": {"name": "remember",
+        "description": "Save a lasting fact about the user (preference, project, setup, person) to long-term memory.",
+        "parameters": {"type": "object", "properties": {"fact": {"type": "string"}}, "required": ["fact"]}}},
+    {"type": "function", "function": {"name": "recall",
+        "description": "Search long-term memory (past sessions). Empty query lists recent memories.",
+        "parameters": {"type": "object", "properties": {"query": {"type": "string"}}}}},
+    {"type": "function", "function": {"name": "forget",
+        "description": "Delete memories containing all these words.",
+        "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}},
+]
+
 INFO_TOOLS = [
     {"type": "function", "function": {"name": "system_info",
         "description": "This Mac's chip, memory, macOS version and free disk. Use instead of opening System Settings.",
@@ -226,6 +238,7 @@ class Agent:
         self._recent: list[tuple] = []  # actions taken in this task, for the loop guard
         self._looks = 0  # vision calls this turn (capped: they are slow)
         self._multistep = False  # Prism: does this need a planner?
+        self._known: list[str] = []  # long-term memories recalled for this turn
         self._request = ""
 
     def _last_request(self) -> str:
@@ -287,6 +300,24 @@ class Agent:
         msg = await self.sarvam.chat([{"role": "user", "content": prompt}], reasoning_effort="low", max_tokens=8000)
         return (msg.get("content") or "").strip()
 
+    async def memorise(self, request: str, reply: str) -> None:
+        """Elephant write: after the reply is shown, keep lasting facts. Never blocks a turn."""
+        try:
+            msg = await self.sarvam.chat([{"role": "user", "content":
+                "From this exchange, list lasting facts about the USER worth remembering in future sessions: "
+                "preferences, projects, tools, people, setup, plans with dates. Not one-off questions, not facts "
+                "about the world, not what the assistant did. One short fact per line, third person "
+                "('The user ...'). If none, reply NONE.\n\n"
+                f"User: {request[:1500]}\nAssistant: {reply[:1500]}"}], max_tokens=300)
+            text = (msg.get("content") or "").strip()
+            if text and text.upper() != "NONE":
+                for line in text.splitlines():
+                    fact = line.strip(" -*•\t")
+                    if len(fact) > 8 and fact.upper() != "NONE" and memory.remember(fact):
+                        log.info("memorised: %s", fact)
+        except Exception as e:
+            log.warning("memorise failed: %s", e)
+
     async def claims_action(self, request: str, reply: str) -> bool:
         """Prism: does a tool-less reply claim it drew, changed or removed something?"""
         if not reply:
@@ -306,7 +337,9 @@ class Agent:
             screen_w=self.screen_size[0], screen_h=self.screen_size[1],
             default_style=json.dumps(self.prefs.get("style", {})),
             cv_help=CV_HELP if mode == "cv" else PERSIST_HELP,
-            screen=(screen or "(none)") + (f"\nMarks on screen:\n{on_screen}" if on_screen else ""),
+            screen=(screen or "(none)") + (f"\nMarks on screen:\n{on_screen}" if on_screen else "")
+                   + ("\nWhat you remember about the user (long-term memory; use recall for more):\n"
+                      + "\n".join(f"- {k}" for k in self._known) if self._known else ""),
         )
 
     async def turn(self, text: str, mode: str, emit: Emit, spoken: bool = False,
@@ -314,7 +347,11 @@ class Agent:
         # Typed text: guess from its script. Speech: STT already told us.
         language = language or detect(text)
         await emit({"type": "status", "state": "thinking"})
-        voice, think, pixels = await self.plan(text, spoken)
+        # Elephant recall runs in parallel with Prism: no added latency.
+        (voice, think, pixels), known = await asyncio.gather(
+            self.plan(text, spoken),
+            asyncio.to_thread(memory.search, f"{text} {self._last_request()}", 6))
+        self._known = [t for _, t in known]
         think = think or (pixels and mode == "cv")  # reasoning over what was seen (e.g. chess) needs thought
         effort = "low" if think else "none"
         log.info("turn: voice=%s think=%s pixels=%s mode=%s lang=%s | %s",
@@ -324,7 +361,7 @@ class Agent:
         self._request, self._recent, self._looks = text, [], 0
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
         tools = TOOLS + (ACTION_TOOLS + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
-        tools = tools + INFO_TOOLS
+        tools = tools + INFO_TOOLS + MEMORY_TOOLS
         if search.available():
             tools = tools + SEARCH_TOOLS
 
@@ -418,6 +455,8 @@ class Agent:
         if nudged:  # keep history clean: drop the false claim and the nudge
             del turn[nudged:nudged + 2]
         self.turns.append(turn)
+        if reply:
+            asyncio.create_task(self.memorise(text, reply))
 
         if reply:
             # The UI decides where this goes: a chat bubble, or a note in cv mode
@@ -504,6 +543,15 @@ class Agent:
             self.prefs["style"] = {**self.prefs.get("style", {}), **args.get("style", {})}
             prefs.save(self.prefs)
             return "saved"
+        if name == "remember":
+            return "remembered" if memory.remember(args.get("fact", "")) else "already known"
+        if name == "recall":
+            q = args.get("query", "")
+            found = [t for _, t in memory.search(q, 15)] if q else memory.recent(20)
+            return "\n".join(f"- {t}" for t in found) or "nothing remembered about that"
+        if name == "forget":
+            gone = memory.forget(args.get("query", ""))
+            return ("forgot:\n" + "\n".join(f"- {t}" for t in gone)) if gone else "no matching memory"
         if name == "system_info":
             return await asyncio.to_thread(_system_info)
         if name == "web_search":
