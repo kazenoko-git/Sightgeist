@@ -225,6 +225,7 @@ class Agent:
         self.screen = Screen()
         self._recent: list[tuple] = []  # actions taken in this task, for the loop guard
         self._looks = 0  # vision calls this turn (capped: they are slow)
+        self._multistep = False  # Prism: does this need a planner?
         self._request = ""
 
     def _last_request(self) -> str:
@@ -256,12 +257,35 @@ class Agent:
                     "No for opening apps or sites, typing, clicking named buttons, or general questions. "
                     "A short follow-up ('what about now?', 'and this?') counts as yes if the previous message needed to see."},
                 "hard": {"type": "noul", "instructions":
-                    "Is this a multi-step task, maths, or a question needing careful reasoning (not a greeting, "
-                    "simple fact or simple edit)?"},
+                    "Is this maths, or a question needing careful reasoning to ANSWER (not a greeting, "
+                    "simple fact, simple edit, or a task of clicking/opening/typing)?"},
+                "multistep": {"type": "noul", "instructions":
+                    "Will this take several actions on the computer or several lookups (switching apps, "
+                    "navigating, searching then reading, filling things in), or combine information from the web, this "
+                    "computer and other apps? No for a single action or plain chat."},
             },
         )
         think = answers["visual"]["noul"] >= 0.5 or answers["hard"]["noul"] >= 0.6
+        self._multistep = answers["multistep"]["noul"] >= 0.5
         return answers["voice"]["noul"] >= 0.5, think, answers["pixels"]["noul"] >= 0.5
+
+    async def make_plan(self, request: str, screen: str, progress: str = "") -> str:
+        """The planner: sarvam-105b WITH reasoning, no tools, runs in parallel with
+        the fast executor. Called once per task, again only when the executor is stuck."""
+        prompt = (
+            f"You plan computer tasks for a fast assistant that controls this Mac (click, type, keys, scroll, "
+            f"open_app, open_url, web_search, system_info, look_closer).\n\nUser request: {request}\n\n"
+            f"Screen now:\n{screen[:6000]}\n"
+            + (f"\nWhat happened so far (it got stuck):\n{progress}\n" if progress else "")
+            + "\nFirst restate in one line what the user actually wants. Then give at most 6 short numbered steps, "
+              "each one action. Prefer direct routes: open_url with a search URL (e.g. youtube.com/results?search_query=...) "
+              "over typing into pages, web_search for lookups, system_info for specs, open_app to switch apps "
+              "(never cmd+tab). "
+              "Never open System Settings or password apps unless the request is about them. "
+              "End with 'Done when: ...'. No other text."
+        )
+        msg = await self.sarvam.chat([{"role": "user", "content": prompt}], reasoning_effort="low", max_tokens=8000)
+        return (msg.get("content") or "").strip()
 
     async def claims_action(self, request: str, reply: str) -> bool:
         """Prism: does a tool-less reply claim it drew, changed or removed something?"""
@@ -332,12 +356,27 @@ class Agent:
                 log.warning("pre-look failed: %s", e)
 
         reply, used_tools, nudged, drew = "", False, 0, False
-        for _ in range(MAX_STEPS):
-            system = await look()
-            steps = sum(1 for m in turn if m["role"] == "tool")
-            if effort == "none" and (self._looks or steps >= 2):
-                # It looked at the screen, or this is a multi-step task: plan with thought.
-                effort = "low"
+        # big.LITTLE: for multi-step tasks the planner thinks while the executor
+        # already acts. The plan is slipped in as soon as it is ready.
+        planner: asyncio.Task | None = None
+        replans = 0
+        first = await look()
+        if self._multistep and effort == "none":
+            planner = asyncio.create_task(self.make_plan(text, first["content"]))
+            log.info("planner started")
+        for step in range(MAX_STEPS):
+            system = first if step == 0 else await look()
+            if planner is not None and planner.done():
+                try:
+                    plan = planner.result()
+                    log.info("plan: %s", plan[:400].replace("\n", " | "))
+                    turn.append({"role": "user", "content": f"(system) Plan from the planner:\n{plan}\n"
+                                 "Follow it from where you are now; adapt if the screen differs."})
+                except Exception as e:
+                    log.warning("planner failed: %s", e)
+                planner = None
+            if self._looks and effort == "none":
+                effort = "low"  # it looked at the screen: reasoning over what it saw needs thought
             msg = await self.sarvam.chat([system, *past, *turn], tools=tools, reasoning_effort=effort,
                                          max_tokens=6000 if effort != "none" else 2048)
             calls = msg.get("tool_calls") or []
@@ -359,7 +398,18 @@ class Agent:
             for call in calls:
                 result = await self._run_tool(call, emit)
                 turn.append({"role": "tool", "tool_call_id": call["id"], "content": result})
+                stuck = result.startswith(("skipped", "blocked", "error")) or "nothing visibly changed" in result
+                if stuck and planner is None and replans < 2:  # Prism may miss a task: getting stuck calls the planner too
+                    replans += 1
+                    progress = "\n".join(
+                        f"{c['function']['name']} {c['function']['arguments'][:80]} -> {r['content'][:120]}"
+                        for m, r in zip(turn, turn[1:]) if m.get("tool_calls")
+                        for c in m["tool_calls"] if r.get("tool_call_id") == c["id"])[-1500:]
+                    planner = asyncio.create_task(self.make_plan(text, system["content"], progress))
+                    log.info("replanning (%d)", replans)
 
+        if planner is not None:
+            planner.cancel()
         if not reply and not used_tools:
             reply = "Sorry, I got stuck on that one. Could you rephrase or break it into smaller steps?"
         elif not reply:
