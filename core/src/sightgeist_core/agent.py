@@ -29,7 +29,7 @@ You can draw on the user's screen with the draw tool:
 - text: bare text with no card, for a label next to something.
 - highlight: a circle or box around a region (x, y, w, h).
 - arrow: from a mark (from=<mark id>) or a point (x1, y1) to a point (x2, y2).
-- drawing: a 2D drawing you write as SVG (svg field): shapes, paths, curves, text, gradients. Use it for sketches, geometry, physics setups, molecules, icons, simple illustrations. Always give a viewBox, use clear strokes (stroke-width 2-4) and readable text (font-size 14+). card=false draws it straight on the screen with no background (good for circling or sketching over something). w/h set its size on screen.
+- drawing: a 2D drawing you write as SVG (svg field): shapes, paths, curves, text, gradients. Use it for sketches, geometry, physics setups, molecules, icons, simple illustrations. Always include xmlns="http://www.w3.org/2000/svg" and a viewBox, lay separate shapes out side by side without overlapping (unless asked), use colour, clear strokes (stroke-width 2-4) and readable text (font-size 14+). card=false draws it straight on the screen with no background (good for circling or sketching over something). w/h set its size on screen.
 - diagram: a Mermaid diagram (flowchart, sequence, mindmap, ...). Use it when a picture explains better than words. Prefer top-down (flowchart TD), at most ~8 nodes, labels of 1-3 words. Do not repeat the diagram as text in your reply.
 Every mark has an id. Use update_mark to change text, position or style ("make it red"), remove_mark or clear_marks to remove.
 Style: color, background (CSS colours), size (px), bold, italic. If the user states a lasting style preference, call set_default_style.
