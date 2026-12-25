@@ -275,7 +275,14 @@ class Agent:
         if reply:
             # The UI decides where this goes: a chat bubble, or a note in cv mode
             # (skipped there when it is only a recap of drawn marks, or spoken).
-            await emit({"type": "reply", "text": reply, "after_tools": used_tools, "spoken": voice})
+            # In the pill (cv mode) a plain reply becomes a note. The core draws it
+            # itself so it is a tracked mark the model can later move or remove.
+            shown = mode == "cv" and not used_tools and not voice
+            if shown:
+                note = {"kind": "note", "id": self._new_id("reply"), "text": reply}
+                self.marks[note["id"]] = note
+                await emit({"type": "draw", "mark": note})
+            await emit({"type": "reply", "text": reply, "after_tools": used_tools, "spoken": voice, "shown": shown})
         if voice and reply:
             await emit({"type": "speak", "audio": await self.sarvam.tts(reply, language), "format": "wav"})
         await emit({"type": "status", "state": "idle"})

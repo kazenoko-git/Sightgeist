@@ -94,11 +94,7 @@ const send = connectCore((e) => {
       break;
     case "reply":
       bubble("assistant", e.text);
-      // In the pill there is no log: show the reply on screen, unless it was
-      // only a recap of marks just drawn, or it is being spoken.
-      if (!expanded() && !e.after_tools && !e.spoken) {
-        emitTo("overlay", "draw", { kind: "note", id: `r${Date.now()}`, text: e.text });
-      }
+      // (in the pill the core already drew it as a note: see "shown")
       break;
     case "draw": emitTo("overlay", "draw", e.mark); break;
     case "update": emitTo("overlay", "update", e.patch); break;
