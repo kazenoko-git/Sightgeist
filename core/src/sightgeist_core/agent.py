@@ -12,7 +12,7 @@ from typing import Awaitable, Callable
 
 import asyncio
 
-from . import actions, prefs
+from . import actions, prefs, vision
 from .perception import Screen
 from .language import NAMES, detect
 from .sarvam import Sarvam
@@ -48,6 +48,7 @@ To act, call click / type_text / press_keys / scroll / open_app / open_url with 
 After each action you get a fresh list; ids change between lists, so always use the newest one.
 To point at something, draw a highlight or arrow with target="#id" (no coordinates needed), and put notes in empty space.
 Do one step at a time and check the new screen before the next. Clicking a text field only focuses it: next call type_text (with submit=true to press Return), do not click it again. The "Focused" line tells you where typing goes.
+The list only has UI elements and text. For what is drawn in pixels (video frames, images, chess boards, charts), call look_closer; it returns positions you can convert to screen pixels for click_point or a highlight.
 If the task is about another app, switch to it with open_app first; the list shows the app currently in front. Stop and reply when the task is done.
 Never type passwords, card numbers or other secrets, and ask before sending, buying or deleting anything."""
 
@@ -120,6 +121,20 @@ ACTION_TOOLS = [
         "parameters": {"type": "object", "properties": {"direction": {"type": "string", "enum": ["up", "down", "left", "right"]},
                                                          "target": TARGET}, "required": ["direction"]}}},
 ]
+VISION_TOOLS = [
+    {"type": "function", "function": {"name": "look_closer",
+        "description": "Look at the actual pixels with a vision model (~2s). Use ONLY when the element list cannot "
+                       "answer: videos, images, canvases, games, charts, maps, or when the list is empty. "
+                       "Give target to look at just one element/region (faster, more detail).",
+        "parameters": {"type": "object", "properties": {
+            "question": {"type": "string", "description": "what you need to know about the pixels"},
+            "target": TARGET}, "required": ["question"]}}},
+    {"type": "function", "function": {"name": "click_point",
+        "description": "Click a screen position (logical px). Only for things with no element id, e.g. found by look_closer.",
+        "parameters": {"type": "object", "properties": {"x": {"type": "number"}, "y": {"type": "number"}},
+                       "required": ["x", "y"]}}},
+]
+
 OPEN_TOOLS = [
     {"type": "function", "function": {"name": "open_app", "description": "Open or switch to an app by name.",
         "parameters": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}}},
@@ -238,7 +253,7 @@ class Agent:
         turn: list[dict] = [{"role": "user", "content": text}]
         self._request, self._last_action = text, None
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
-        tools = TOOLS + (ACTION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
+        tools = TOOLS + (ACTION_TOOLS + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
 
         async def look() -> dict:
             """Fresh system prompt; in cv mode with a new screen snapshot (ids renumbered)."""
@@ -359,7 +374,17 @@ class Agent:
             self.prefs["style"] = {**self.prefs.get("style", {}), **args.get("style", {})}
             prefs.save(self.prefs)
             return "saved"
-        if name in ("click", "type_text", "press_keys", "scroll", "open_app", "open_url"):
+        if name == "look_closer":
+            el = self.screen.get(args["target"]) if args.get("target") else None
+            region = (el.x - 8, el.y - 8, el.w + 16, el.h + 16) if el else None
+            await emit({"type": "cursor", **({"x": el.center[0], "y": el.center[1]} if el else {}),
+                        "label": "Looking closer…"})
+            try:
+                return await vision.look(self.sarvam, args.get("question", "Describe what you see."),
+                                         region, self.screen_size)
+            except Exception as e:  # permission missing, model error...
+                return f"error: could not look at the screen ({str(e)[:160]}). Screen Recording permission may be off."
+        if name in ("click", "click_point", "type_text", "press_keys", "scroll", "open_app", "open_url"):
             # Loop guard: the same action twice in a row is almost always the
             # model not noticing the first one worked (e.g. re-clicking a field).
             sig = (name, json.dumps(args, sort_keys=True))
@@ -392,15 +417,18 @@ class Agent:
         """Move Sightgeist's visible cursor to where it is about to act."""
         el = self.screen.get(args["target"]) if args.get("target") else None
         pos = {"x": el.center[0], "y": el.center[1]} if el else {}
+        if name == "click_point":
+            pos = {"x": args.get("x", 0), "y": args.get("y", 0)}
         label = {
             "click": f"Click {(el.label or el.value)[:30] if el else ''}".strip(),
+            "click_point": "Click here",
             "type_text": f"Type “{args.get('text', '')[:28]}”",
             "press_keys": f"Press {args.get('keys', '')}",
             "scroll": f"Scroll {args.get('direction', '')}",
             "open_app": f"Open {args.get('name', '')}",
             "open_url": f"Open {args.get('url', '')[:30]}",
         }[name]
-        await emit({"type": "cursor", **pos, "label": label, "click": name == "click"})
+        await emit({"type": "cursor", **pos, "label": label, "click": name in ("click", "click_point")})
         await asyncio.sleep(0.35)  # let the cursor arrive before acting, so it is followable
 
     def _act(self, name: str, args: dict) -> str:
@@ -409,10 +437,13 @@ class Agent:
         if args.get("target") and el is None:
             return "error: no element with that id in the current screen list"
         log.info("action %s %s", name, {k: v for k, v in args.items() if k != "text"})
-        if name in ("type_text", "press_keys", "scroll", "click"):
+        if name in ("type_text", "press_keys", "scroll", "click", "click_point"):
             self.screen.activate()  # input must go to the app, not the pill
         if name == "click":
             return actions.click(el)
+        if name == "click_point":
+            actions.click_at(float(args.get("x", 0)), float(args.get("y", 0)))
+            return f"clicked at ({args.get('x')}, {args.get('y')})"
         if name == "type_text":
             if el:
                 actions.focus(el)
