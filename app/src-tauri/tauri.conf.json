@@ -25,6 +25,22 @@
         "shadow": false,
         "visible": false,
         "visibleOnAllWorkspaces": true
+      },
+      {
+        "label": "overlay",
+        "title": "Sightgeist Overlay",
+        "url": "overlay.html",
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "resizable": false,
+        "skipTaskbar": true,
+        "shadow": false,
+        "focus": false,
+        "visible": false,
+        "visibleOnAllWorkspaces": true,
+        "width": 800,
+        "height": 600
       }
     ],
     "security": {

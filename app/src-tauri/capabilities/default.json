@@ -3,7 +3,8 @@
   "identifier": "default",
   "description": "Capability for the main window",
   "windows": [
-    "bar"
+    "bar",
+    "overlay"
   ],
   "permissions": [
     "core:default",

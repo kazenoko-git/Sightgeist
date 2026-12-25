@@ -65,6 +65,17 @@ pub fn run() {
             }
             bar.show()?;
 
+            // Full-screen, click-through canvas the assistant draws notes on.
+            if let Some(overlay) = app.get_webview_window("overlay") {
+                if let Some(m) = overlay.primary_monitor()? {
+                    overlay.set_position(*m.position())?;
+                    overlay.set_size(*m.size())?;
+                }
+                overlay.set_ignore_cursor_events(true)?;
+                overlay.show()?;
+                bar.set_focus()?;
+            }
+
             // Debounced snap: every move bumps a counter; a move that is still the
             // latest after SETTLE_MS means the drag ended.
             let generation = Arc::new(AtomicU64::new(0));
