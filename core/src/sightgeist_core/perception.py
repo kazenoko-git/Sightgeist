@@ -4,8 +4,10 @@ Every useful element (buttons, fields, links, text, ...) gets a short id like
 #12 with its exact frame in logical screen pixels. The model reads a compact
 text list and answers "click #12"; we already know where #12 is.
 
-Needs the Accessibility permission (System Settings → Privacy & Security →
-Accessibility) for the app that runs the core.
+Needs screen-control permission for the app that runs the core. On macOS
+27.3+ that is System Settings → Privacy & Security → System & App Protection
+Override (the Accessibility pane only lists designated assistive apps, and
+the prompt option no longer shows a dialog, so add the app with +).
 """
 
 from __future__ import annotations
@@ -134,8 +136,9 @@ class Screen:
         """Read the frontmost app and return the text the model sees."""
         if not trusted():
             self.elements = {}
-            return ("(Screen access is OFF: Sightgeist needs the Accessibility permission. "
-                    "Tell the user to allow it in System Settings → Privacy & Security → Accessibility.)")
+            return ("(Screen access is OFF: Sightgeist needs permission to read and control apps. "
+                    "Tell the user to add the app running Sightgeist (e.g. Terminal) under System Settings → "
+                    "Privacy & Security → System & App Protection Override, then restart Sightgeist.)")
 
         app = frontmost_app()
         if app is None:
