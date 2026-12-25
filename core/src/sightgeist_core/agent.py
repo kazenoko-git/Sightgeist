@@ -191,6 +191,7 @@ class Agent:
         await emit({"type": "status", "state": "thinking"})
         voice, think = await self.plan(text, spoken)
         effort = "low" if think else "none"
+        log.info("turn: voice=%s think=%s mode=%s lang=%s | %s", voice, think, mode, language, text[:80])
 
         turn: list[dict] = [{"role": "user", "content": text}]
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
