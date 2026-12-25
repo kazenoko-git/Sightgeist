@@ -49,6 +49,7 @@ After each action you get a fresh list; ids change between lists, so always use 
 To point at something, draw a highlight or arrow with target="#id" (no coordinates needed), and put notes in empty space.
 Do one step at a time and check the new screen before the next. Clicking a text field only focuses it: next call type_text (with submit=true to press Return), do not click it again. The "Focused" line tells you where typing goes.
 The list only has UI elements and text. For what is drawn in pixels (video frames, images, chess boards, charts), call look_closer; it returns positions you can convert to screen pixels for click_point or a highlight.
+Prefer keyboard shortcuts over hunting for elements. In browsers: cmd+t new tab, cmd+l focus the address bar (then type_text the URL or search with submit=true), cmd+f find in page, cmd+[ back. To search the web, open_url with "https://www.google.com/search?q=..." is fastest.
 If the task is about another app, switch to it with open_app first; the list shows the app currently in front. Stop and reply when the task is done.
 Never type passwords, card numbers or other secrets, and ask before sending, buying or deleting anything."""
 
@@ -193,7 +194,7 @@ class Agent:
         self._seq = 0
         self.marks: dict[str, dict] = {}  # what is on screen right now, by id
         self.screen = Screen()
-        self._last_action: tuple | None = None
+        self._recent: list[tuple] = []  # actions taken in this task, for the loop guard
         self._request = ""
 
     async def plan(self, text: str, spoken: bool) -> tuple[bool, bool]:
@@ -251,7 +252,7 @@ class Agent:
         log.info("turn: voice=%s think=%s mode=%s lang=%s | %s", voice, think, mode, language, text[:80])
 
         turn: list[dict] = [{"role": "user", "content": text}]
-        self._request, self._last_action = text, None
+        self._request, self._recent = text, []
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
         tools = TOOLS + (ACTION_TOOLS + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
 
@@ -388,16 +389,21 @@ class Agent:
             # Loop guard: the same action twice in a row is almost always the
             # model not noticing the first one worked (e.g. re-clicking a field).
             sig = (name, json.dumps(args, sort_keys=True))
-            if sig == self._last_action:
-                return ("skipped: you just did exactly this and it already worked. "
-                        "Look at the new screen (Focused line) and do the NEXT step, or reply if done.")
-            self._last_action = sig
+            if self._recent.count(sig) >= 1 and name not in ("scroll", "press_keys"):
+                return ("skipped: you already did exactly this in this task. Doing it again will not help. "
+                        "Try a different way (e.g. a keyboard shortcut), or reply to the user if it is done.")
+            self._recent = (self._recent + [sig])[-6:]
             blocked = self._blocked(name, args)
             if blocked:
                 return blocked
             await self._show_cursor(name, args, emit)
+            before = await asyncio.to_thread(self.screen.signature)
             result = await asyncio.to_thread(self._act, name, args)
             await asyncio.sleep(0.5)  # let the app react before the next snapshot
+            after = await asyncio.to_thread(self.screen.signature)
+            if before and before == after and name in ("click", "click_point"):
+                result += (" — but nothing visibly changed (same window, same focus). That element may be the "
+                           "wrong one; pick a different element or use a keyboard shortcut.")
             return result
         return f"error: unknown tool {name}"
 
