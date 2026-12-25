@@ -181,7 +181,8 @@ async function startListening() {
     body.dataset.listening = "";
   } catch (err) {
     rec = null;
-    say("I can't hear you: allow the **microphone** for Sightgeist in System Settings → Privacy & Security → Microphone.");
+    // macOS only lists an app under Microphone after it has asked once, so point to the reset, not to Settings.
+    say("I can't use the microphone. macOS didn't let me ask. If you launch me from a terminal, run `tccutil reset Microphone` for that terminal, restart me and tap the mic again: macOS will ask you to allow it.");
     console.error(err);
   }
 }
