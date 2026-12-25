@@ -10,13 +10,13 @@ EXA_URL = "https://api.exa.ai/search"
 
 
 def available() -> bool:
-    return bool(os.getenv("EXA_API_KEY"))
+    return bool((os.getenv("EXA_KEY") or os.getenv("EXA_API_KEY")))
 
 
 async def search(query: str, n: int = 5) -> str:
     """Top results with title, URL and the most relevant text from each page."""
     async with httpx.AsyncClient(timeout=20) as client:
-        r = await client.post(EXA_URL, headers={"x-api-key": os.environ["EXA_API_KEY"]}, json={
+        r = await client.post(EXA_URL, headers={"x-api-key": os.getenv("EXA_KEY") or os.environ["EXA_API_KEY"]}, json={
             "query": query, "type": "auto", "numResults": n,
             "contents": {"text": {"maxCharacters": 1200}},
         })
