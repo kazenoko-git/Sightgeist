@@ -34,12 +34,42 @@ const placeOnScreen = (el: HTMLElement, x: number, y: number) => {
   el.style.top = `${Math.max(8, Math.min(y, innerHeight - el.offsetHeight - 8))}px`;
 };
 
-/** No position given: stack down the right side. */
-function autoPlace(el: HTMLElement) {
-  const bottom = [...canvas.querySelectorAll<HTMLElement>(".card:not(.out)")].filter((c) => c !== el)
-    .reduce((y, c) => Math.max(y, c.offsetTop + c.offsetHeight), 120);
-  placeOnScreen(el, innerWidth - el.offsetWidth - 40, bottom + 16);
+const GAP = 14;
+type Box = { x: number; y: number; w: number; h: number };
+const boxOf = (el: HTMLElement): Box => ({ x: el.offsetLeft, y: el.offsetTop, w: el.offsetWidth, h: el.offsetHeight });
+const hits = (a: Box, b: Box) =>
+  a.x < b.x + b.w + GAP && b.x < a.x + a.w + GAP && a.y < b.y + b.h + GAP && b.y < a.y + a.h + GAP;
+
+/**
+ * Put `el` at (x, y), or the nearest free spot to it: cards never cover each
+ * other. Tries sliding down first, then neighbouring columns left and right.
+ */
+function placeFree(el: HTMLElement, x: number, y: number) {
+  const others = [...canvas.querySelectorAll<HTMLElement>(".card:not(.out), .label:not(.out)")]
+    .filter((c) => c !== el).map(boxOf);
+  const w = el.offsetWidth, h = el.offsetHeight;
+  const clampX = (v: number) => Math.max(8, Math.min(v, innerWidth - w - 8));
+  const clampY = (v: number) => Math.max(8, Math.min(v, innerHeight - h - 8));
+  const free = (b: Box) => !others.some((o) => hits(b, o));
+
+  const step = Math.max(40, w * 0.5);
+  const columns = [0];
+  for (let i = 1; i < 12; i++) columns.push(-i * step, i * step);
+  for (const dx of columns) {
+    const cx = clampX(x + dx);
+    // slide down from the wanted y, and if that runs off screen, from the top
+    for (const startY of [clampY(y), 8]) {
+      for (let cy = startY; cy + h <= innerHeight - 8; cy += 12) {
+        const b = { x: cx, y: cy, w, h };
+        if (free(b)) { el.style.left = `${cx}px`; el.style.top = `${cy}px`; return; }
+      }
+    }
+  }
+  placeOnScreen(el, x, y); // screen is full: overlap rather than vanish
 }
+
+/** No position given: start at the top right. */
+const autoPlace = (el: HTMLElement) => placeFree(el, innerWidth - el.offsetWidth - 40, 120);
 
 /* ---------- hit areas: only cards/text catch the mouse (for the ✕) ---------- */
 
@@ -102,7 +132,7 @@ async function render(m: Mark) {
   applyStyle(el, m.style);
   el.append(closeButton(m.id));
   canvas.append(el);
-  if ("x" in m && m.x != null && m.y != null) placeOnScreen(el, m.x, m.y);
+  if ("x" in m && m.x != null && m.y != null) placeFree(el, m.x, m.y);
   else autoPlace(el);
   syncHitAreas();
   redrawArrows();
