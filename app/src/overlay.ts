@@ -362,6 +362,8 @@ function moveCursor(c: { x?: number; y?: number; label: string; click?: boolean 
 }
 
 listen<{ x?: number; y?: number; label: string; click?: boolean }>("cursor", (e) => moveCursor(e.payload));
+// Hidden briefly while the core takes a screenshot, so vision sees only the user's screen.
+listen<boolean>("ink", (e) => { document.body.style.visibility = e.payload ? "" : "hidden"; });
 listen("cursor-hide", () => { cursor.hidden = true; });
 
 // Cards change size after they are placed (KaTeX fonts, Mermaid, images): keep

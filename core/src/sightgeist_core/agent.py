@@ -274,8 +274,8 @@ class Agent:
         # Prism says this needs eyes: look BEFORE the model answers. Left to itself
         # the model reads the element list, finds no "chess board" and says so.
         if pixels and mode == "cv":
-            await emit({"type": "cursor", "label": "Looking at your screen…"})
             try:
+                await self._hide_ink(emit)
                 seen = await vision.look(self.sarvam, f"The user asks: {text}\nDescribe what is relevant on screen "
                                          "in detail (for a game board: every piece and its square).",
                                          None, self.screen_size)
@@ -316,8 +316,8 @@ class Agent:
 
         if not reply and not used_tools:
             reply = "Sorry, I got stuck on that one. Could you rephrase or break it into smaller steps?"
-        elif not reply and len([m for m in turn if m["role"] == "tool"]) >= MAX_STEPS:
-            reply = "I ran out of steps before finishing. Tell me to continue, or try a simpler request."
+        elif not reply:
+            reply = "I couldn't finish that one. Tell me to continue, or try a simpler request."
 
         if nudged:  # keep history clean: drop the false claim and the nudge
             del turn[nudged:nudged + 2]
@@ -413,9 +413,8 @@ class Agent:
             self._looks += 1
             el = self.screen.get(args["target"]) if args.get("target") else None
             region = (el.x - 8, el.y - 8, el.w + 16, el.h + 16) if el else None
-            await emit({"type": "cursor", **({"x": el.center[0], "y": el.center[1]} if el else {}),
-                        "label": "Looking closer…"})
             try:
+                await self._hide_ink(emit)
                 seen = await vision.look(self.sarvam, args.get("question", "Describe what you see."),
                                          region, self.screen_size)
                 log.info("look_closer: %s", seen[:300].replace("\n", " "))
@@ -462,6 +461,13 @@ class Agent:
         if what and not any(w in self._request.lower() for w in ("quit", "close", "lock", "log out")):
             return f"blocked: {keys} would {what}, and the user did not ask for that. Use open_app to switch apps instead."
         return None
+
+    async def _hide_ink(self, emit: Emit) -> None:
+        """Hide Sightgeist's own notes and cursor for a moment so screenshots show only
+        the user's screen (vision kept reading our notes as part of the page)."""
+        await emit({"type": "ink", "visible": False})
+        await asyncio.sleep(0.25)
+        asyncio.get_running_loop().call_later(1.2, lambda: asyncio.ensure_future(emit({"type": "ink", "visible": True})))
 
     async def _show_cursor(self, name: str, args: dict, emit: Emit) -> None:
         """Move Sightgeist's visible cursor to where it is about to act."""

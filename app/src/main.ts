@@ -98,6 +98,7 @@ const send = connectCore((e) => {
       break;
     case "draw": emitTo("overlay", "draw", e.mark); break;
     case "cursor": emitTo("overlay", "cursor", e); break;
+    case "ink": emitTo("overlay", "ink", e.visible); break;
     case "update": emitTo("overlay", "update", e.patch); break;
     case "remove": emitTo("overlay", "remove", e.id); break;
     case "clear": emitTo("overlay", "clear"); break;
