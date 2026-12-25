@@ -2,6 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { emitTo, listen } from "@tauri-apps/api/event";
 import mermaid from "mermaid";
 import { esc, md } from "./md";
+import { sanitizeSvg } from "./svgsafe";
 import type { ArrowMark, Mark, MarkPatch, Style } from "./marks";
 
 // useMaxWidth:false = draw at natural size instead of shrinking to the card,
@@ -47,7 +48,7 @@ const hits = (a: Box, b: Box) =>
  * other. Tries sliding down first, then neighbouring columns left and right.
  */
 function placeFree(el: HTMLElement, x: number, y: number) {
-  const others = [...canvas.querySelectorAll<HTMLElement>(".card:not(.out), .label:not(.out)")]
+  const others = [...canvas.querySelectorAll<HTMLElement>(".card:not(.out), .label:not(.out), .drawing:not(.out)")]
     .filter((c) => c !== el).map(boxOf);
   if (pill) others.push(pill);
   const w = el.offsetWidth, h = el.offsetHeight;
@@ -123,6 +124,19 @@ async function render(m: Mark) {
     el.className = "card note hit";
     if (m.text.length > 180) el.classList.add("long"); // smaller type for long notes
     el.innerHTML = md(m.text);
+  } else if (m.kind === "drawing") {
+    el.className = m.card === false ? "drawing bare hit" : "card drawing hit";
+    const art = sanitizeSvg(m.svg);
+    if (art) {
+      // explicit size wins; otherwise natural size, capped to the screen like diagrams
+      if (m.w) art.setAttribute("width", String(m.w));
+      if (m.h) art.setAttribute("height", String(m.h));
+      if (!art.getAttribute("width") && !art.viewBox.baseVal?.width) art.setAttribute("width", "400");
+      el.append(art);
+      fitDiagram(el);
+    } else {
+      el.innerHTML = `<pre>could not draw: invalid SVG</pre>`;
+    }
   } else {
     el.className = "card diagram hit";
     try {

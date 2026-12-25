@@ -24,7 +24,13 @@ export interface ArrowMark extends Base { kind: "arrow"; from?: string; x1?: num
 /** A Mermaid diagram rendered in a card. */
 export interface DiagramMark extends Base { kind: "diagram"; code: string; x?: number; y?: number }
 
-export type Mark = NoteMark | TextMark | HighlightMark | ArrowMark | DiagramMark;
+/**
+ * A 2D drawing: SVG the model writes (shapes, paths, text). With card=false it
+ * is drawn straight on the screen with no background.
+ */
+export interface DrawingMark extends Base { kind: "drawing"; svg: string; x?: number; y?: number; w?: number; h?: number; card?: boolean }
+
+export type Mark = NoteMark | TextMark | HighlightMark | ArrowMark | DiagramMark | DrawingMark;
 
 /** Change an existing mark: any fields given replace the old ones. */
 export type MarkPatch = { id: string } & Partial<Omit<NoteMark, "kind">> & Partial<Omit<DiagramMark, "kind">> & { style?: Style };
