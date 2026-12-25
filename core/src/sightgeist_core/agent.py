@@ -87,6 +87,40 @@ TOOLS = [
 ]
 
 MAX_STEPS = 4
+NOTE_CHARS = 320  # a note longer than this is split into several cards
+
+
+def split_note(text: str, limit: int = NOTE_CHARS) -> list[str]:
+    """Split long note text at paragraph breaks, keeping display maths ($$...$$) whole.
+
+    The model is asked for short notes but sometimes writes an essay; one giant
+    card runs off the screen, several cards can be laid out side by side.
+    """
+    if len(text) <= limit:
+        return [text]
+    paras, buf, in_math = [], [], False
+    for line in text.split("\n"):
+        if line.count("$$") % 2:
+            in_math = not in_math
+        buf.append(line)
+        if not line.strip() and not in_math:
+            paras.append("\n".join(buf).strip())
+            buf = []
+    if buf:
+        paras.append("\n".join(buf).strip())
+    chunks, cur = [], ""
+    for p in filter(None, paras):
+        if cur and len(cur) + len(p) > limit:
+            chunks.append(cur)
+            cur = p
+        else:
+            cur = f"{cur}\n\n{p}" if cur else p
+    if cur:
+        if chunks and len(cur) < 80:  # don't leave a tiny card at the end
+            chunks[-1] += f"\n\n{cur}"
+        else:
+            chunks.append(cur)
+    return chunks
 
 
 class Agent:
@@ -169,6 +203,19 @@ class Agent:
             mark["id"] = mark.get("id") or self._new_id(kind)
             if kind in ("note", "text") and "style" not in mark and self.prefs.get("style"):
                 mark["style"] = self.prefs["style"]
+            if kind == "note" and len(mark.get("text", "")) > NOTE_CHARS:
+                parts = split_note(mark["text"])
+                ids = []
+                for i, part in enumerate(parts):
+                    piece = {**mark, "text": part, "id": mark["id"] if i == 0 else f"{mark['id']}-{i + 1}"}
+                    if i:  # let the overlay place the follow-on cards next to the first
+                        piece.pop("x", None)
+                        piece.pop("y", None)
+                        piece["near"] = mark["id"]
+                    self.marks[piece["id"]] = piece
+                    await emit({"type": "draw", "mark": piece})
+                    ids.append(piece["id"])
+                return f"drawn as {len(ids)} cards (too long for one), ids={','.join(ids)}. Keep future notes shorter."
             self.marks[mark["id"]] = mark
             await emit({"type": "draw", "mark": mark})
             return f"drawn, id={mark['id']}"
