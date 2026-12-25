@@ -10,6 +10,7 @@ import json
 import logging
 from typing import Awaitable, Callable
 
+from .language import NAMES, detect
 from .sarvam import Sarvam
 
 log = logging.getLogger(__name__)
@@ -17,9 +18,10 @@ log = logging.getLogger(__name__)
 Emit = Callable[[dict], Awaitable[None]]
 
 SYSTEM = """You are Sightgeist, a fast, friendly desktop assistant.
-Always reply in the language and script of the user's LATEST message (Hindi, Tamil, English, Hinglish, ...), even if earlier messages used another language.
+Reply in the language given as "Reply language" below. Earlier messages in other languages do not matter. If the user writes Hindi in Latin letters (Hinglish), reply in Hinglish.
 Keep replies short: a note on screen should be 1-3 lines.
 You show text by calling show_note. You can remove notes with remove_note or clear_notes when asked.
+Reply language: {language}.
 Mode right now: {mode}. In "cv" mode you can see and control the screen; in "persistent" mode you cannot see the screen.
 Screen state (cv mode only, may be empty):
 {screen}"""
@@ -66,12 +68,14 @@ class Agent:
         return answers["voice"]["noul"] >= 0.5
 
     async def turn(self, text: str, mode: str, emit: Emit, spoken: bool = False,
-                   language: str = "en-IN", screen: str = "") -> None:
+                   language: str | None = None, screen: str = "") -> None:
+        # Typed text: guess from its script. Speech: STT already told us.
+        language = language or detect(text)
         await emit({"type": "status", "state": "thinking"})
         voice = await self.wants_voice(text, spoken)
 
         self.history.append({"role": "user", "content": text})
-        messages = [{"role": "system", "content": SYSTEM.format(mode=mode, screen=screen or "(none)")},
+        messages = [{"role": "system", "content": SYSTEM.format(language=NAMES.get(language, language), mode=mode, screen=screen or "(none)")},
                     *self.history[-20:]]
 
         said: list[str] = []
