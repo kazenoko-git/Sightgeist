@@ -2,6 +2,7 @@ import { emitTo, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow, LogicalSize, PhysicalPosition } from "@tauri-apps/api/window";
 import { connectCore } from "./core";
 import { md } from "./md";
+import { record, toBase64, type Recording } from "./voice";
 
 /**
  * One window, two shapes:
@@ -102,6 +103,11 @@ const send = connectCore((e) => {
     case "update": emitTo("overlay", "update", e.patch); break;
     case "remove": emitTo("overlay", "remove", e.id); break;
     case "clear": emitTo("overlay", "clear"); break;
+    case "transcript":
+      input.placeholder = expanded() ? "Message Sightgeist" : "Control computer";
+      if (e.text.trim()) bubble("user", e.text, mode());
+      else say("I didn't catch that. Try again?");
+      break;
     case "speak":
       audio?.pause();
       audio = new Audio(`data:audio/${e.format};base64,${e.audio}`);
@@ -139,12 +145,39 @@ form.addEventListener("submit", (e) => {
 $("#close").addEventListener("click", () => { emitTo("overlay", "clear"); win.hide(); });
 $("#mode").addEventListener("click", toggle);
 $("#collapse").addEventListener("click", collapse);
-$("#mic").addEventListener("click", () => {
-  if ("listening" in body.dataset) delete body.dataset.listening;
-  else body.dataset.listening = "";
-});
+/* ---------- voice: tap the mic, speak, it stops on silence ---------- */
+
+let rec: Recording | null = null;
+
+function say(text: string) {
+  if (expanded()) bubble("assistant", text);
+  else emitTo("overlay", "draw", { kind: "note", id: "error", text });
+}
+
+async function startListening() {
+  audio?.pause(); // talking over Sightgeist interrupts it
+  try {
+    rec = await record(async (wav) => {
+      rec = null;
+      delete body.dataset.listening;
+      if (!wav.size) return; // tapped but said nothing
+      input.placeholder = "Transcribing…";
+      if (!send({ type: "audio", audio: await toBase64(wav), filename: "speech.wav", mode: mode() }))
+        say("Core isn't running. Start it with `uv run sightgeist-core`");
+    }, (rms) => body.style.setProperty("--level", String(Math.min(1, rms * 12))));
+    body.dataset.listening = "";
+  } catch (err) {
+    rec = null;
+    say("I can't hear you: allow the **microphone** for Sightgeist in System Settings → Privacy & Security → Microphone.");
+    console.error(err);
+  }
+}
+
+$("#mic").addEventListener("click", () => (rec ? rec.stop() : startListening()));
 
 window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && rec) { rec.cancel(); rec = null; delete body.dataset.listening; return; }
+  if (e.key === "Escape" && audio && !audio.paused) { audio.pause(); return; }
   if (e.key === "Escape" && !expanded()) emitTo("overlay", "clear");
   if (e.key === "." && e.metaKey) toggle();
 });

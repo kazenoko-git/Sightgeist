@@ -49,7 +49,9 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 
 .mic { width: 30px; height: 30px; border-radius: 50%; color: var(--muted); transition: color .2s, background .2s; }
 .mic:hover { color: var(--text); }
-body[data-listening] .mic { color: #111; background: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+/* while listening the ring follows your voice (--level is set from the mic) */
+body[data-listening] .mic { color: #111; background: var(--accent);
+  box-shadow: 0 0 0 calc(2px + var(--level, 0) * 7px) color-mix(in srgb, var(--accent) 35%, transparent); transition: box-shadow .08s; }
 @keyframes pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 30%, transparent); } }
 
 body[data-thinking] .mode { animation: breathe 1s ease-in-out infinite; }

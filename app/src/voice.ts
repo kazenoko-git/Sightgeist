@@ -1,0 +1,90 @@
+/**
+ * Mic → 16 kHz mono WAV, recorded with Web Audio.
+ *
+ * Why not MediaRecorder: in the macOS webview it records AAC/MP4, which Saaras
+ * rejects. Raw PCM wrapped in a WAV header works everywhere, needs no ffmpeg,
+ * and at 16 kHz a 10 s clip is only ~320 KB.
+ *
+ * Stops by itself after ~1.3 s of silence once you've spoken, or at 30 s.
+ */
+
+const RATE = 16000;
+const SILENCE_MS = 1300;
+const MAX_MS = 30000;
+const LOUD = 0.02; // RMS above this counts as speech
+
+export type Recording = { stop: () => void; cancel: () => void };
+
+export async function record(onDone: (wav: Blob) => void, onLevel?: (rms: number) => void): Promise<Recording> {
+  const stream = await navigator.mediaDevices.getUserMedia({
+    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+  });
+  const ctx = new AudioContext();
+  const src = ctx.createMediaStreamSource(stream);
+  const proc = ctx.createScriptProcessor(4096, 1, 1);
+  const chunks: Float32Array[] = [];
+  const started = performance.now();
+  let spoke = false, lastLoud = started, finished = false;
+
+  proc.onaudioprocess = (ev) => {
+    const data = new Float32Array(ev.inputBuffer.getChannelData(0));
+    chunks.push(data);
+    let sum = 0;
+    for (const v of data) sum += v * v;
+    const rms = Math.sqrt(sum / data.length);
+    onLevel?.(rms);
+    const now = performance.now();
+    if (rms > LOUD) { spoke = true; lastLoud = now; }
+    if ((spoke && now - lastLoud > SILENCE_MS) || now - started > MAX_MS) finish(true);
+  };
+  src.connect(proc);
+  proc.connect(ctx.destination); // WebKit only runs the processor when it's connected
+
+  function finish(keep: boolean) {
+    if (finished) return;
+    finished = true;
+    proc.disconnect(); src.disconnect();
+    stream.getTracks().forEach((t) => t.stop());
+    const rate = ctx.sampleRate;
+    ctx.close();
+    if (keep && spoke) onDone(toWav(resample(join(chunks), rate, RATE), RATE));
+    else if (keep) onDone(new Blob()); // nothing said
+  }
+  return { stop: () => finish(true), cancel: () => finish(false) };
+}
+
+function join(parts: Float32Array[]) {
+  const out = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
+  let o = 0;
+  for (const p of parts) { out.set(p, o); o += p.length; }
+  return out;
+}
+
+/** Linear resample; fine for speech going to an STT model. */
+function resample(x: Float32Array, from: number, to: number) {
+  if (from === to) return x;
+  const n = Math.floor(x.length * to / from), out = new Float32Array(n), k = from / to;
+  for (let i = 0; i < n; i++) {
+    const p = i * k, j = Math.floor(p), f = p - j;
+    out[i] = x[j] * (1 - f) + (x[j + 1] ?? x[j]) * f;
+  }
+  return out;
+}
+
+function toWav(x: Float32Array, rate: number) {
+  const buf = new ArrayBuffer(44 + x.length * 2), v = new DataView(buf);
+  const str = (o: number, s: string) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+  str(0, "RIFF"); v.setUint32(4, 36 + x.length * 2, true); str(8, "WAVE");
+  str(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+  str(36, "data"); v.setUint32(40, x.length * 2, true);
+  for (let i = 0; i < x.length; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, x[i])) * 0x7fff, true);
+  return new Blob([buf], { type: "audio/wav" });
+}
+
+export async function toBase64(b: Blob) {
+  const bytes = new Uint8Array(await b.arrayBuffer());
+  let s = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(s);
+}
