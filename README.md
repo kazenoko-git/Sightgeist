@@ -1,21 +1,26 @@
-# Sightgeist 👁️
+# Sightgeist 
 
-**An assistant for your Mac that sees your screen, acts on it, and draws its answers right where you're looking.**
+![Sightgeist navigating Chess.com](assets/open-chess.gif)
+
+**It's like ChatGPT Skydive and Dots, but combined. Your personal assistant that actually uses your computer for you instantly, with each action taking ~0.3s.**
 
 Built for the [Sarvam Year-End Hackathon 2026](https://www.sarvam.ai/year-end-hackathon) (Open Initiative track).
 
-Sightgeist is a small pill at the edge of your screen. Ask it something and it answers with notes, highlights, arrows, LaTeX and diagrams drawn directly over your screen. Ask it to do something and it clicks, types and switches apps for you, with a visible cursor so you can follow along. It remembers what matters about you between sessions, and replies in the language you write in.
+Sightgeist is an AI assistant at the edge of your screen. Ask it something and it answers with notes, highlights, arrows, LaTeX and diagrams drawn directly over your screen. Ask it to do something and it clicks, types and switches apps for you, with a visible cursor so you can follow along. It remembers what matters about you between sessions, and replies in the language you write in.
 
-## Two modes, one brain
+![An example showing Sightgeist explaining the Hartree Fock Equation](assets/hartree-fock-explanation.png)
 
-| | **CV mode** (the pill) | **Persistent mode** (the chat) |
-|---|---|---|
-| Looks like | A small pill: text box + mic | An iMessage-style chat box (click the 👁️) |
-| Sees your screen | ✅ Accessibility tree + vision on demand | ❌ |
-| Acts on your Mac | ✅ Click, type, keys, scroll, open apps | Open apps and URLs only |
-| Answers | Drawn anywhere on screen, placed so they don't cover what matters | Chat bubbles |
+## Two modes, single memory
 
-Both modes share one conversation and one long-term memory.
+![Switching between Computer mode and persistent mode, and clearing notes](assets/two-modes.gif)
+
+### Computer mode
+A small pill at the edge of your screen, with a text box and a mic. This is Sightgeist with instant computer use. It reads whatever app you're using and can click, type, scroll and switch apps for you, with an orange cursor showing each step. Answers aren't stuck inside the pill: they're drawn straight onto your screen as notes, highlights, arrows, diagrams or LaTeX, placed where they won't cover what you're working on. They stay until you close them or ask it to. 
+
+### Persistent mode
+Click the 👁️ and the pill opens into a chat window, like iMessage. This is for talking things through: questions, explanations, planning, follow-ups. It can't see your screen here, but it can still search the web, open apps and links, and remember things for you. Replies arrive as chat bubbles you can scroll back through.
+
+Switch between them whenever you like. Both modes share the same conversation and the same long-term memory, so you can ask something in the pill and pick it up in the chat, or the other way round.
 
 ## What it can do
 
@@ -76,7 +81,7 @@ cp .env.example .env        # add your keys
 `.env`:
 
 ```
-SARVAM_A_KEY=...     # a Sarvam API key (SARVAM_B_KEY, if set, is used first until its credit runs out)
+SARVAM_A_KEY=...     
 EXA_KEY=...          # optional: enables web search
 ```
 
