@@ -197,7 +197,7 @@ class Agent:
         self._recent: list[tuple] = []  # actions taken in this task, for the loop guard
         self._request = ""
 
-    async def plan(self, text: str, spoken: bool) -> tuple[bool, bool]:
+    async def plan(self, text: str, spoken: bool) -> tuple[bool, bool, bool]:
         """One Prism call, two decisions: (speak the reply?, think before answering?).
 
         Thinking (reasoning "low") costs ~3 s but fixes spatial work: without it
@@ -212,13 +212,17 @@ class Agent:
                 "visual": {"type": "noul", "instructions":
                     "Is the user asking for something to be drawn, sketched, illustrated, diagrammed or laid out "
                     "on the screen (shapes, pictures, charts, diagrams, positions)?"},
+                "pixels": {"type": "noul", "instructions":
+                    "Does answering need to SEE what is drawn on the screen as an image: a game board, video, "
+                    "picture, photo, chart, map, diagram, design, or 'what is this / here / on my screen'? "
+                    "No for opening apps or sites, typing, clicking named buttons, or general questions."},
                 "hard": {"type": "noul", "instructions":
                     "Is this a multi-step task, maths, or a question needing careful reasoning (not a greeting, "
                     "simple fact or simple edit)?"},
             },
         )
         think = answers["visual"]["noul"] >= 0.5 or answers["hard"]["noul"] >= 0.6
-        return answers["voice"]["noul"] >= 0.5, think
+        return answers["voice"]["noul"] >= 0.5, think, answers["pixels"]["noul"] >= 0.5
 
     async def claims_action(self, request: str, reply: str) -> bool:
         """Prism: does a tool-less reply claim it drew, changed or removed something?"""
@@ -247,9 +251,11 @@ class Agent:
         # Typed text: guess from its script. Speech: STT already told us.
         language = language or detect(text)
         await emit({"type": "status", "state": "thinking"})
-        voice, think = await self.plan(text, spoken)
+        voice, think, pixels = await self.plan(text, spoken)
+        think = think or (pixels and mode == "cv")  # reasoning over what was seen (e.g. chess) needs thought
         effort = "low" if think else "none"
-        log.info("turn: voice=%s think=%s mode=%s lang=%s | %s", voice, think, mode, language, text[:80])
+        log.info("turn: voice=%s think=%s pixels=%s mode=%s lang=%s | %s",
+                 voice, think, pixels, mode, language, text[:80])
 
         turn: list[dict] = [{"role": "user", "content": text}]
         self._request, self._recent = text, []
@@ -263,6 +269,22 @@ class Agent:
                 w, h = self.screen_size
                 seen = await asyncio.to_thread(self.screen.snapshot, w, h)
             return {"role": "system", "content": self._system(mode, language, seen)}
+
+        # Prism says this needs eyes: look BEFORE the model answers. Left to itself
+        # the model reads the element list, finds no "chess board" and says so.
+        if pixels and mode == "cv":
+            await emit({"type": "cursor", "label": "Looking at your screen…"})
+            try:
+                seen = await vision.look(self.sarvam, f"The user asks: {text}\nDescribe what is relevant on screen "
+                                         "in detail (for a game board: every piece and its square).",
+                                         None, self.screen_size)
+                turn.append({"role": "user", "content": f"(system) A vision model looked at the screen for you:\n{seen}"})
+            except vision.NoScreenRecording:
+                await emit({"type": "draw", "mark": {"kind": "note", "id": "perm-screen", "text":
+                    "Sightgeist can't see pixels yet. Allow **Terminal** in System Settings → Privacy & Security → "
+                    "**Screen & System Audio Recording**, then restart Sightgeist."}})
+            except Exception as e:
+                log.warning("pre-look failed: %s", e)
 
         reply, used_tools, nudged = "", False, 0
         for _ in range(MAX_STEPS):
