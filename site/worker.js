@@ -1,11 +1,11 @@
 // Static assets don't answer HTTP Range requests, and Safari won't play a
-// <video> without them. Serve demo.mp4 with proper 206 partial responses.
+// <video> without them. Serve the videos with proper 206 partial responses.
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname !== "/demo.mp4") return env.ASSETS.fetch(request);
+    if (!url.pathname.endsWith(".mp4")) return env.ASSETS.fetch(request);
 
-    const full = await env.ASSETS.fetch(new Request(new URL("/demo.mp4", url), { method: "GET" }));
+    const full = await env.ASSETS.fetch(new Request(new URL(url.pathname, url), { method: "GET" }));
     if (!full.ok) return full;
     const body = new Uint8Array(await full.arrayBuffer());
     const size = body.byteLength;
