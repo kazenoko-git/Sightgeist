@@ -27,6 +27,7 @@ from Quartz import (
     kCGEventFlagMaskControl,
     kCGEventFlagMaskShift,
     kCGEventLeftMouseDown,
+    kCGEventLeftMouseDragged,
     kCGEventLeftMouseUp,
     kCGEventMouseMoved,
     kCGHIDEventTap,
@@ -64,6 +65,21 @@ def click_at(x: float, y: float) -> None:
     _mouse(kCGEventLeftMouseDown, x, y)
     time.sleep(0.03)
     _mouse(kCGEventLeftMouseUp, x, y)
+
+
+def drag(x1: float, y1: float, x2: float, y2: float, steps: int = 24) -> None:
+    """Press at (x1, y1), glide to (x2, y2), release: like a hand, so web pages
+    (chess boards, sliders, kanban cards) see a real drag, not a teleport."""
+    _mouse(kCGEventMouseMoved, x1, y1)
+    time.sleep(0.05)
+    _mouse(kCGEventLeftMouseDown, x1, y1)
+    time.sleep(0.08)  # many pages only start a drag after a short hold
+    for i in range(1, steps + 1):
+        t = i / steps
+        _mouse(kCGEventLeftMouseDragged, x1 + (x2 - x1) * t, y1 + (y2 - y1) * t)
+        time.sleep(0.012)
+    time.sleep(0.05)
+    _mouse(kCGEventLeftMouseUp, x2, y2)
 
 
 def click(el: Element) -> str:
