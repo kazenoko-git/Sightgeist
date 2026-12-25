@@ -57,3 +57,11 @@ body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Noto S
 .card:has(.math) { max-width: min(640px, 60vw); }
 .math { margin: 6px 0; overflow-x: auto; overflow-y: hidden; }
 .math .katex-display { margin: 0; }
+
+.card mark, .label mark { background: #ffe36e; color: inherit; padding: 0 3px; border-radius: 4px; }
+
+/* 2D drawing: in a card, or bare on the screen. */
+.drawing svg { display: block; overflow: visible; }
+.card.drawing { max-width: none; padding: 12px; }
+.drawing.bare { position: absolute; filter: drop-shadow(0 1px 3px rgba(0,0,0,.35)); }
+.drawing.bare .close { left: -12px; top: -12px; }

@@ -102,3 +102,4 @@ body[data-expanded] .close { display: none; }
 .msg .math { margin: 4px 0; overflow-x: auto; overflow-y: hidden; }
 .msg .math .katex-display { margin: 0; }
 .msg:has(.math) { max-width: 92%; }
+.msg mark { background: #ffe36e; color: #111; padding: 0 3px; border-radius: 4px; }
