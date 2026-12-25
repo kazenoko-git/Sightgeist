@@ -10,6 +10,7 @@ import json
 import logging
 from typing import Awaitable, Callable
 
+from . import prefs
 from .language import NAMES, detect
 from .sarvam import Sarvam
 
@@ -19,32 +20,69 @@ Emit = Callable[[dict], Awaitable[None]]
 
 SYSTEM = """You are Sightgeist, a fast, friendly desktop assistant.
 Reply in the language given as "Reply language" below. Earlier messages in other languages do not matter. If the user writes Hindi in Latin letters (Hinglish), reply in Hinglish.
-Keep replies short: a note on screen should be 1-3 lines.
-You show text by calling show_note. You can remove notes with remove_note or clear_notes when asked.
+Keep replies short.
 Reply language: {language}.
-Mode right now: {mode}. In "cv" mode you can see and control the screen; in "persistent" mode you cannot see the screen.
+Mode right now: {mode}. In "cv" mode you can see and control the screen; in "persistent" mode you cannot see the screen and your plain replies appear in a chat window.
+
+You can draw on the user's screen with the draw tool:
+- note: a card with text. Supports **bold**, *italic*, `code` and "- " lists.
+- text: bare text with no card, for a label next to something.
+- highlight: a circle or box around a region (x, y, w, h).
+- arrow: from a mark (from=<mark id>) or a point (x1, y1) to a point (x2, y2).
+- diagram: a Mermaid diagram (flowchart, sequence, mindmap, ...). Use it when a picture explains better than words.
+Every mark has an id. Use update_mark to change text, position or style ("make it red"), remove_mark or clear_marks to remove.
+Style: color, background (CSS colours), size (px), bold, italic. If the user states a lasting style preference, call set_default_style.
+For a simple answer you do not need any tool: just reply with text.
+Screen size: {screen_w}x{screen_h} logical pixels. Place marks where they will not cover what the user is working on.
+Default style: {default_style}
 Screen state (cv mode only, may be empty):
 {screen}"""
 
+STYLE = {"type": "object", "properties": {
+    "color": {"type": "string"}, "background": {"type": "string"},
+    "size": {"type": "number"}, "bold": {"type": "boolean"}, "italic": {"type": "boolean"},
+}}
+
 TOOLS = [
     {"type": "function", "function": {
-        "name": "show_note",
-        "description": "Write a note on the user's screen. Give x,y only to place it somewhere specific (logical screen pixels); otherwise it is placed automatically.",
+        "name": "draw",
+        "description": "Draw a mark on the user's screen. Positions are logical screen pixels; omit x/y on notes and diagrams to place them automatically.",
         "parameters": {"type": "object", "properties": {
-            "text": {"type": "string"},
-            "id": {"type": "string", "description": "Optional id, to replace or remove this note later"},
+            "kind": {"type": "string", "enum": ["note", "text", "highlight", "arrow", "diagram"]},
+            "id": {"type": "string", "description": "Optional; reuse an id to replace a mark"},
+            "text": {"type": "string", "description": "note / text"},
+            "code": {"type": "string", "description": "diagram: Mermaid source"},
+            "shape": {"type": "string", "enum": ["circle", "box"], "description": "highlight"},
             "x": {"type": "number"}, "y": {"type": "number"},
-        }, "required": ["text"]},
+            "w": {"type": "number"}, "h": {"type": "number"},
+            "from": {"type": "string", "description": "arrow: id of the mark it starts from"},
+            "x1": {"type": "number"}, "y1": {"type": "number"},
+            "x2": {"type": "number"}, "y2": {"type": "number"},
+            "style": STYLE,
+        }, "required": ["kind"]},
     }},
     {"type": "function", "function": {
-        "name": "remove_note",
-        "description": "Remove one note from the screen by id.",
+        "name": "update_mark",
+        "description": "Change an existing mark: text, code, position or style. Only the fields given change.",
+        "parameters": {"type": "object", "properties": {
+            "id": {"type": "string"}, "text": {"type": "string"}, "code": {"type": "string"},
+            "x": {"type": "number"}, "y": {"type": "number"}, "style": STYLE,
+        }, "required": ["id"]},
+    }},
+    {"type": "function", "function": {
+        "name": "remove_mark",
+        "description": "Remove one mark from the screen by id.",
         "parameters": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]},
     }},
     {"type": "function", "function": {
-        "name": "clear_notes",
-        "description": "Remove every note from the screen.",
+        "name": "clear_marks",
+        "description": "Remove every mark from the screen.",
         "parameters": {"type": "object", "properties": {}},
+    }},
+    {"type": "function", "function": {
+        "name": "set_default_style",
+        "description": "Remember a lasting style preference for future notes, e.g. yellow background.",
+        "parameters": {"type": "object", "properties": {"style": STYLE}, "required": ["style"]},
     }},
 ]
 
@@ -56,6 +94,10 @@ class Agent:
         self.sarvam = sarvam
         # Shared across both modes: one conversation, one memory.
         self.history: list[dict] = []
+        self.prefs = prefs.load()
+        self.screen_size = (1512, 982)
+        self._seq = 0
+        self.marks: dict[str, dict] = {}  # what is on screen right now, by id
 
     async def wants_voice(self, text: str, spoken: bool) -> bool:
         """Prism: should this reply be spoken? Default follows how the user asked."""
@@ -67,6 +109,15 @@ class Agent:
         )
         return answers["voice"]["noul"] >= 0.5
 
+    def _system(self, mode: str, language: str, screen: str) -> str:
+        on_screen = "\n".join(f"- {i}: {m.get('kind')} {m.get('text') or ''}"[:120] for i, m in self.marks.items())
+        return SYSTEM.format(
+            language=NAMES.get(language, language), mode=mode,
+            screen_w=self.screen_size[0], screen_h=self.screen_size[1],
+            default_style=json.dumps(self.prefs.get("style", {})),
+            screen=(screen or "(none)") + (f"\nMarks on screen:\n{on_screen}" if on_screen else ""),
+        )
+
     async def turn(self, text: str, mode: str, emit: Emit, spoken: bool = False,
                    language: str | None = None, screen: str = "") -> None:
         # Typed text: guess from its script. Speech: STT already told us.
@@ -75,49 +126,72 @@ class Agent:
         voice = await self.wants_voice(text, spoken)
 
         self.history.append({"role": "user", "content": text})
-        messages = [{"role": "system", "content": SYSTEM.format(language=NAMES.get(language, language), mode=mode, screen=screen or "(none)")},
-                    *self.history[-20:]]
+        messages = [{"role": "system", "content": self._system(mode, language, screen)}, *self.history[-20:]]
 
-        said: list[str] = []
-        used_tools = False
+        reply, used_tools = "", False
         for _ in range(MAX_STEPS):
             msg = await self.sarvam.chat(messages, tools=TOOLS)
             calls = msg.get("tool_calls") or []
             messages.append({"role": "assistant", "content": msg.get("content"), "tool_calls": calls or None})
             if not calls:
-                # After tools ran, the closing text is just a recap ("done!"):
-                # don't put it on screen too.
-                if msg.get("content") and not used_tools:
-                    said.append(msg["content"].strip())
-                    if not voice:
-                        await emit({"type": "note", "note": {"text": msg["content"].strip()}})
+                reply = (msg.get("content") or "").strip()
                 break
             used_tools = True
             for call in calls:
-                result = await self._run_tool(call, emit, said, voice)
+                result = await self._run_tool(call, emit)
                 messages.append({"role": "tool", "tool_call_id": call["id"], "content": result})
 
-        reply = "\n".join(s for s in said if s)
         if reply:
             self.history.append({"role": "assistant", "content": reply})
+            # The UI decides where this goes: a chat bubble, or a note in cv mode
+            # (skipped there when it is only a recap of drawn marks, or spoken).
+            await emit({"type": "reply", "text": reply, "after_tools": used_tools, "spoken": voice})
         if voice and reply:
             await emit({"type": "speak", "audio": await self.sarvam.tts(reply, language), "format": "wav"})
         await emit({"type": "status", "state": "idle"})
 
-    async def _run_tool(self, call: dict, emit: Emit, said: list[str], voice: bool) -> str:
+    def _new_id(self, kind: str) -> str:
+        self._seq += 1
+        return f"{kind}{self._seq}"
+
+    async def _run_tool(self, call: dict, emit: Emit) -> str:
         name = call["function"]["name"]
         try:
             args = json.loads(call["function"].get("arguments") or "{}")
         except json.JSONDecodeError:
             return "error: arguments were not valid JSON"
-        if name == "show_note":
-            said.append(args.get("text", ""))
-            await emit({"type": "note", "note": {k: v for k, v in args.items() if k in ("text", "id", "x", "y")}})
-            return "shown"
-        if name == "remove_note":
+
+        if name == "draw":
+            kind = args.get("kind")
+            if kind not in ("note", "text", "highlight", "arrow", "diagram"):
+                return "error: unknown kind"
+            mark = {k: v for k, v in args.items() if v is not None}
+            mark["id"] = mark.get("id") or self._new_id(kind)
+            if kind in ("note", "text") and "style" not in mark and self.prefs.get("style"):
+                mark["style"] = self.prefs["style"]
+            self.marks[mark["id"]] = mark
+            await emit({"type": "draw", "mark": mark})
+            return f"drawn, id={mark['id']}"
+        if name == "update_mark":
+            if args.get("id") not in self.marks:
+                return "error: no mark with that id"
+            self.marks[args["id"]].update({k: v for k, v in args.items() if k != "style"})
+            await emit({"type": "update", "patch": args})
+            return "updated"
+        if name == "remove_mark":
+            self.marks.pop(args.get("id", ""), None)
             await emit({"type": "remove", "id": args.get("id", "")})
             return "removed"
-        if name == "clear_notes":
+        if name == "clear_marks":
+            self.marks.clear()
             await emit({"type": "clear"})
             return "cleared"
+        if name == "set_default_style":
+            self.prefs["style"] = {**self.prefs.get("style", {}), **args.get("style", {})}
+            prefs.save(self.prefs)
+            return "saved"
         return f"error: unknown tool {name}"
+
+    def forget_mark(self, mark_id: str) -> None:
+        """The user closed a mark with its ✕."""
+        self.marks.pop(mark_id, None)

@@ -3,10 +3,14 @@
 Client → core:
   {"type": "prompt", "text": "...", "mode": "cv" | "persistent"}
   {"type": "audio",  "audio": "<base64>", "filename": "speech.webm", "mode": ...}
+  {"type": "hello",  "screen": [w, h]}        screen size in logical px
+  {"type": "closed", "id": "..."}             the user closed a mark
 Core → client:
   {"type": "status", "state": "thinking" | "idle"}
   {"type": "transcript", "text": "...", "language": "hi-IN"}
-  {"type": "note", "note": {...}} | {"type": "remove", "id": "..."} | {"type": "clear"}
+  {"type": "reply", "text": "...", "after_tools": bool, "spoken": bool}
+  {"type": "draw", "mark": {...}} | {"type": "update", "patch": {...}}
+  {"type": "remove", "id": "..."} | {"type": "clear"}
   {"type": "speak", "audio": "<base64 wav>", "format": "wav"}
   {"type": "error", "message": "..."}
 """
@@ -46,7 +50,11 @@ async def ws(socket: WebSocket) -> None:
             msg = await socket.receive_json()
             mode = msg.get("mode", "cv")
             try:
-                if msg["type"] == "prompt":
+                if msg["type"] == "hello":
+                    agent.screen_size = tuple(msg.get("screen", agent.screen_size))
+                elif msg["type"] == "closed":
+                    agent.forget_mark(msg.get("id", ""))
+                elif msg["type"] == "prompt":
                     await agent.turn(msg["text"], mode, emit)
                 elif msg["type"] == "audio":
                     text, lang = await sarvam.stt(base64.b64decode(msg["audio"]), msg.get("filename", "speech.webm"))
