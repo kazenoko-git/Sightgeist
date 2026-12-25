@@ -1,0 +1,200 @@
+"""See the screen without pixels: read the frontmost app through macOS Accessibility.
+
+Every useful element (buttons, fields, links, text, ...) gets a short id like
+#12 with its exact frame in logical screen pixels. The model reads a compact
+text list and answers "click #12"; we already know where #12 is.
+
+Needs the Accessibility permission (System Settings → Privacy & Security →
+Accessibility) for the app that runs the core.
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+import time
+from dataclasses import dataclass
+
+from AppKit import NSWorkspace
+from ApplicationServices import (
+    AXIsProcessTrusted,
+    AXIsProcessTrustedWithOptions,
+    AXUIElementCopyAttributeValue,
+    AXUIElementCreateApplication,
+    AXValueGetValue,
+    kAXErrorSuccess,
+    kAXTrustedCheckOptionPrompt,
+    kAXValueCGPointType,
+    kAXValueCGSizeType,
+)
+
+log = logging.getLogger(__name__)
+
+# Roles worth showing the model. Containers are walked but not listed.
+CLICKABLE = {
+    "AXButton", "AXLink", "AXMenuItem", "AXMenuBarItem", "AXCheckBox", "AXRadioButton",
+    "AXPopUpButton", "AXMenuButton", "AXTab", "AXDisclosureTriangle", "AXCell", "AXRow",
+    "AXSegmentedControl", "AXIncrementor", "AXColorWell", "AXDockItem",
+}
+EDITABLE = {"AXTextField", "AXTextArea", "AXSearchField", "AXComboBox", "AXSlider"}
+TEXTUAL = {"AXStaticText", "AXHeading", "AXImage"}
+
+MAX_ELEMENTS = 160   # keep the prompt small and fast
+MAX_DEPTH = 40
+MAX_NODES = 4000     # hard stop for huge trees (Electron apps, long web pages)
+OWN_APPS = {"sightgeist", "Sightgeist"}
+
+
+@dataclass
+class Element:
+    id: int
+    role: str
+    label: str
+    value: str
+    x: float
+    y: float
+    w: float
+    h: float
+    ref: object  # the AXUIElement, for AX actions
+
+    @property
+    def center(self) -> tuple[float, float]:
+        return self.x + self.w / 2, self.y + self.h / 2
+
+    def line(self) -> str:
+        kind = self.role.removeprefix("AX").lower()
+        text = self.label or self.value
+        val = f' ="{self.value[:40]}"' if self.value and self.label else ""
+        return f'#{self.id} {kind} "{text[:70]}"{val} ({int(self.x)},{int(self.y)},{int(self.w)},{int(self.h)})'
+
+
+def trusted(prompt: bool = False) -> bool:
+    """Is the Accessibility permission granted? prompt=True shows the macOS dialog."""
+    if prompt:
+        return bool(AXIsProcessTrustedWithOptions({kAXTrustedCheckOptionPrompt: True}))
+    return bool(AXIsProcessTrusted())
+
+
+def _attr(el, name):
+    err, value = AXUIElementCopyAttributeValue(el, name, None)
+    return value if err == kAXErrorSuccess else None
+
+
+def _frame(el) -> tuple[float, float, float, float] | None:
+    pos, size = _attr(el, "AXPosition"), _attr(el, "AXSize")
+    if pos is None or size is None:
+        return None
+    ok1, p = AXValueGetValue(pos, kAXValueCGPointType, None)
+    ok2, s = AXValueGetValue(size, kAXValueCGSizeType, None)
+    if not (ok1 and ok2):
+        return None
+    return p.x, p.y, s.width, s.height
+
+
+def _text(v) -> str:
+    if v is None:
+        return ""
+    s = str(v).strip().replace("\n", " ")
+    return s[:200]
+
+
+def frontmost_app():
+    """The app the user is looking at, skipping Sightgeist itself."""
+    ws = NSWorkspace.sharedWorkspace()
+    app = ws.frontmostApplication()
+    if app is not None and app.localizedName() in OWN_APPS:
+        # we took focus (the pill): use the most recent other app instead
+        for other in ws.runningApplications():
+            if other.isActive():
+                continue
+            if other.activationPolicy() == 0 and other.localizedName() not in OWN_APPS and not other.isHidden():
+                app = other
+                break
+    return app
+
+
+class Screen:
+    """The latest snapshot, so actions can find elements by id."""
+
+    def __init__(self) -> None:
+        self.elements: dict[int, Element] = {}
+        self.app_name = ""
+        self.window_title = ""
+        self.taken_at = 0.0
+
+    def snapshot(self, screen_w: float = 99999, screen_h: float = 99999) -> str:
+        """Read the frontmost app and return the text the model sees."""
+        if not trusted():
+            self.elements = {}
+            return ("(Screen access is OFF: Sightgeist needs the Accessibility permission. "
+                    "Tell the user to allow it in System Settings → Privacy & Security → Accessibility.)")
+
+        app = frontmost_app()
+        if app is None:
+            return "(no app in front)"
+        self.app_name = app.localizedName() or "?"
+        root = AXUIElementCreateApplication(app.processIdentifier())
+        window = _attr(root, "AXFocusedWindow") or _attr(root, "AXMainWindow")
+        self.window_title = _text(_attr(window, "AXTitle")) if window is not None else ""
+
+        found: list[Element] = []
+        seen = 0
+        start = time.perf_counter()
+
+        def visible(f):
+            x, y, w, h = f
+            return w >= 4 and h >= 4 and x + w > 0 and y + h > 0 and x < screen_w and y < screen_h
+
+        def walk(el, depth: int) -> None:
+            nonlocal seen
+            if depth > MAX_DEPTH or seen > MAX_NODES or len(found) >= MAX_ELEMENTS:
+                return
+            seen += 1
+            role = _attr(el, "AXRole") or ""
+            if role in CLICKABLE or role in EDITABLE or role in TEXTUAL:
+                f = _frame(el)
+                if f and visible(f):
+                    label = _text(_attr(el, "AXTitle")) or _text(_attr(el, "AXDescription")) \
+                        or _text(_attr(el, "AXLabel")) or _text(_attr(el, "AXHelp"))
+                    value = _text(_attr(el, "AXValue")) if role in EDITABLE or role in TEXTUAL else ""
+                    if role == "AXStaticText" and not value and not label:
+                        pass
+                    elif role in TEXTUAL and not (label or value):
+                        pass
+                    else:
+                        found.append(Element(len(found) + 1, role, label, value, *f, ref=el))
+            for child in _attr(el, "AXChildren") or []:
+                walk(child, depth + 1)
+
+        # the menu bar is useful too ("File", "Edit", ...), but only its top level
+        menubar = _attr(root, "AXMenuBar")
+        if window is not None:
+            walk(window, 0)
+        if menubar is not None:
+            for item in (_attr(menubar, "AXChildren") or [])[1:12]:
+                f = _frame(item)
+                if f and len(found) < MAX_ELEMENTS:
+                    found.append(Element(len(found) + 1, "AXMenuBarItem", _text(_attr(item, "AXTitle")), "", *f, ref=item))
+
+        self.elements = {e.id: e for e in found}
+        self.taken_at = time.time()
+        log.info("snapshot %s: %d elements from %d nodes in %.0f ms",
+                 self.app_name, len(found), seen, (time.perf_counter() - start) * 1000)
+
+        head = f'App: {self.app_name} — window: "{self.window_title}"'
+        if not found:
+            return head + "\n(no readable elements: this app may not support Accessibility)"
+        return head + "\n" + "\n".join(e.line() for e in found)
+
+    def get(self, ref: str | int) -> Element | None:
+        try:
+            return self.elements.get(int(str(ref).lstrip("#")))
+        except ValueError:
+            return None
+
+
+if __name__ == "__main__":  # quick manual check: uv run python -m sightgeist_core.perception
+    logging.basicConfig(level=logging.INFO)
+    print("trusted:", trusted(prompt=True), "pid", os.getpid())
+    time.sleep(2)
+    print(Screen().snapshot())
