@@ -49,7 +49,7 @@ To act, call click / type_text / press_keys / scroll / open_app / open_url with 
 After each action you get a fresh list; ids change between lists, so always use the newest one.
 To point at something, draw a highlight or arrow with target="#id" (no coordinates needed), and put notes in empty space.
 Do one step at a time and check the new screen before the next. Clicking a text field only focuses it: next call type_text (with submit=true to press Return), do not click it again. The "Focused" line tells you where typing goes.
-The list only has UI elements and text. For what is drawn in pixels (video frames, images, game boards, maps, charts), call look_closer: it answers with positions as (x, y) SCREEN points, ready to use. Act on pixels with click_point(x, y) or drag(x1, y1, x2, y2), copying those numbers exactly: never do arithmetic on them or guess. For small targets (e.g. pieces on a board), look_closer again with zoom set to the area (x, y, w, h in screen points) for a sharper, more precise look. To move something on a board or canvas, drag it, or click it and then click the destination.
+The list only has UI elements and text. For what is drawn in pixels (video frames, images, game boards, maps, charts), call look_closer: it answers with positions as (x, y) SCREEN points, ready to use. Act on pixels with click_point(x, y) or drag(x1, y1, x2, y2), copying those numbers exactly: never do arithmetic on them or guess. For small targets (e.g. pieces on a board), look_closer again with zoom set to the area (x, y, w, h in screen points) for a sharper, more precise look. To move something on a board or canvas, drag it, or click it and then click the destination; before acting, ask look_closer for the exact centres of BOTH the piece and the destination square. Ask the vision model only what you need to act (where things are, what is there), not how the page is built. In a game, make ONE move per request, then reply with the move you made and let the user ask for the next.
 Read the user's question carefully: answer what they asked (e.g. "run a model WITH an app" means inference, not training). If unsure what they mean, ask one short question instead of guessing.
 Prefer keyboard shortcuts over hunting for elements. In browsers: cmd+t new tab, cmd+l focus the address bar (then type_text the URL or search with submit=true), cmd+f find in page, cmd+[ back. To look something up, use web_search and answer from the results (cite the site); only open the browser if the user wants to see the page.
 If the task is about another app, switch to it with open_app first; the list shows the app currently in front. Stop and reply when the task is done.
@@ -249,6 +249,7 @@ class Agent:
         self.screen = Screen()
         self._recent: list[tuple] = []  # actions taken in this task, for the loop guard
         self._looks = 0  # vision calls this turn (capped: they are slow)
+        self._points: list[tuple[float, float]] = []  # screen points vision gave (latest looks)
         self._multistep = False  # Prism: does this need a planner?
         self._known: list[str] = []  # long-term memories recalled for this turn
         self._request = ""
@@ -318,7 +319,8 @@ class Agent:
             msg = await self.sarvam.chat([{"role": "user", "content":
                 "From this exchange, list lasting facts about the USER worth remembering in future sessions: "
                 "preferences, projects, tools, people, setup, plans with dates. Not one-off questions, not facts "
-                "about the world, not what the assistant did. One short fact per line, third person "
+                "about the world, not what the assistant did, and not the user's reaction to this task going wrong or "
+                "how they want this one task done. Only things still true next week. One short fact per line, third person "
                 "('The user ...'). Turn relative dates into absolute ones (today is "
                 + time.strftime("%A %d %B %Y") + "), e.g. 'this Sunday' -> 'Sunday 27 December 2026'. "
                 "If none, reply NONE.\n\n"
@@ -399,6 +401,7 @@ class Agent:
                     self.sarvam, f"The user asks: {text}\nDescribe what is relevant on screen in detail "
                     "(for a game board: its corners, and every piece with its square and position).",
                     None, self.screen_size)
+                self._remember_points(seen)
                 log.info("pre-look: %s", seen[:300].replace("\n", " "))
                 turn.append({"role": "user", "content": f"(system) A vision model looked at the screen for you:\n{seen}\n"
                              "Answer the user from this. Only call look_closer again if something specific is missing."})
@@ -593,6 +596,7 @@ class Agent:
                 await self._hide_ink(emit)
                 seen = await vision.look(self.sarvam, args.get("question", "Describe what you see."),
                                          region, self.screen_size)
+                self._remember_points(seen)
                 log.info("look_closer: %s", seen[:300].replace("\n", " "))
                 return seen
             except vision.NoScreenRecording:
@@ -604,6 +608,10 @@ class Agent:
                         "the user how to fix it is already on screen. Do not retry look_closer; reply briefly.")
             except Exception as e:  # model error, capture failure...
                 return f"error: could not look at the screen ({str(e)[:160]})."
+        if name in ("click_point", "drag"):
+            ungrounded = self._ungrounded(name, args)
+            if ungrounded:
+                return ungrounded
         if name in ("click", "click_point", "drag", "type_text", "press_keys", "scroll", "open_app", "open_url"):
             # Loop guard: the same action twice in a row is almost always the
             # model not noticing the first one worked (e.g. re-clicking a field).
@@ -620,9 +628,14 @@ class Agent:
             result = await asyncio.to_thread(self._act, name, args)
             await asyncio.sleep(0.5)  # let the app react before the next snapshot
             after = await asyncio.to_thread(self.screen.signature)
-            if before and before == after and name in ("click", "click_point", "drag"):
+            if before and before == after and name == "click":
                 result += (" — but nothing visibly changed (same window, same focus). That element may be the "
                            "wrong one; pick a different element or use a keyboard shortcut.")
+            elif name in ("click_point", "drag"):
+                # Pixel content (boards, canvases) changes without touching the element list,
+                # so an unchanged list means nothing here. Don't let the model think it failed.
+                result += (" (pixel content: the element list cannot show this change. Assume it worked "
+                           "unless a later look_closer shows otherwise; do not repeat it.)")
             return result
         return f"error: unknown tool {name}"
 
@@ -708,6 +721,24 @@ class Agent:
         if name == "open_app":
             return actions.open_app(args.get("name", ""))
         return actions.open_url(args.get("url", ""))
+
+    def _remember_points(self, seen: str) -> None:
+        pts = [(float(a), float(b)) for a, b in vision._POINT.findall(seen)]
+        self._points = (self._points + pts)[-80:]
+
+    def _ungrounded(self, name: str, args: dict) -> str | None:
+        """Pixel clicks must use positions a look_closer actually gave: the model
+        otherwise invents round numbers like (700, 500) once it runs out of looks."""
+        targets = [(args.get("x"), args.get("y"))] if name == "click_point" else \
+                  [(args.get("x1"), args.get("y1")), (args.get("x2"), args.get("y2"))]
+        for x, y in targets:
+            if x is None or y is None:
+                return f"error: {name} needs coordinates from look_closer."
+            if not any(abs(float(x) - px) <= 25 and abs(float(y) - py) <= 25 for px, py in self._points):
+                return (f"refused: ({x}, {y}) is not a position look_closer gave you, so it is a guess. Ask "
+                        "look_closer for the exact centre of that spot (e.g. 'centres of squares e2 and e4'), "
+                        "or if you have no looks left, tell the user what you would do next.")
+        return None
 
     def forget_mark(self, mark_id: str) -> None:
         """The user closed a mark with its ✕."""
