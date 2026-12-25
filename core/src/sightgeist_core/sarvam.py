@@ -63,7 +63,7 @@ class Sarvam:
         self,
         messages: list[dict],
         tools: list[dict] | None = None,
-        reasoning_effort: str = "none",
+        reasoning_effort: str | None = "none",
         max_tokens: int = 2048,
         model: str = CHAT_MODEL,
     ) -> dict:
@@ -74,7 +74,9 @@ class Sarvam:
             body["tool_choice"] = "auto"
         # Reasoning is ON by default on sarvam-105b and eats max_tokens. Only the
         # string "none" turns it off (JSON null does not). Use "low"+ for planning.
-        body["reasoning_effort"] = reasoning_effort
+        # None = don't send it (other Token Factory models accept different values).
+        if reasoning_effort is not None:
+            body["reasoning_effort"] = reasoning_effort
         data = await self._post("/v2/chat/completions", json=body)
         return data["choices"][0]["message"]
 
