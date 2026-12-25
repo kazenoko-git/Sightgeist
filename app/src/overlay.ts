@@ -133,7 +133,6 @@ async function render(m: Mark) {
       if (m.h) art.setAttribute("height", String(m.h));
       if (!art.getAttribute("width") && !art.viewBox?.baseVal?.width) art.setAttribute("width", "400");
       el.append(art);
-      fitDiagram(el);
     } else {
       el.innerHTML = `<pre>could not draw: invalid SVG</pre>`;
     }
@@ -155,8 +154,23 @@ async function render(m: Mark) {
   content.append(...el.childNodes);
   el.append(content, closeButton(m.id));
   canvas.append(el);
+
+  // Drawings: crop to what was actually drawn (needs the element on screen to
+  // measure). If the model drew on a screen-sized canvas, its coordinates ARE
+  // screen positions, so put the cropped drawing exactly there.
+  let at: { x: number; y: number } | null = null;
+  if (m.kind === "drawing") {
+    at = cropDrawing(el);
+    fitDiagram(el);
+  }
+
   const anchor = m.kind === "note" && m.near ? nodeFor(m.near) : null;
-  if (anchor) {
+  if (at) {
+    // put the svg's top-left (not the card's) at the drawn position
+    const svgBox = el.querySelector("svg")!.getBoundingClientRect(), elBox = el.getBoundingClientRect();
+    el.style.left = `${at.x - (svgBox.left - elBox.left)}px`;
+    el.style.top = `${at.y - (svgBox.top - elBox.top)}px`;
+  } else if (anchor) {
     // follow-on card of a split note: right next to the previous one
     const a = boxOf(anchor);
     placeFree(el, a.x, a.y + a.h + GAP);
@@ -164,6 +178,31 @@ async function render(m: Mark) {
   else autoPlace(el);
   syncHitAreas();
   redrawArrows();
+}
+
+/**
+ * Shrink a drawing's viewBox to the bounds of its shapes (+ padding), so a
+ * small sketch on a big canvas doesn't become a huge empty card.
+ * Returns the screen position of the shapes when the canvas was screen-sized.
+ */
+function cropDrawing(el: HTMLElement): { x: number; y: number } | null {
+  const art = el.querySelector("svg");
+  if (!(art instanceof SVGSVGElement)) return null;
+  let box: DOMRect;
+  try { box = art.getBBox(); } catch { return null; }
+  if (!box.width || !box.height) return null;
+  const vb = art.viewBox?.baseVal;
+  const screenCanvas = !!vb && vb.width >= innerWidth * 0.8 && vb.height >= innerHeight * 0.8;
+  const pad = 12;
+  art.setAttribute("viewBox", `${box.x - pad} ${box.y - pad} ${box.width + pad * 2} ${box.height + pad * 2}`);
+  art.removeAttribute("width");
+  art.removeAttribute("height");
+  art.style.width = `${box.width + pad * 2}px`;
+  art.style.height = `${box.height + pad * 2}px`;
+  if (!screenCanvas) return null;
+  // map canvas units to screen pixels (viewBox may not be exactly the screen)
+  const sx = innerWidth / vb.width, sy = innerHeight / vb.height;
+  return { x: (box.x - pad - vb.x) * sx, y: (box.y - pad - vb.y) * sy };
 }
 
 /** Scale a too-big diagram down to fit 75% of the screen, never up. */
