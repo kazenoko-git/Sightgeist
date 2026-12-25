@@ -18,6 +18,8 @@ mermaid.initialize({
 const canvas = document.querySelector<HTMLElement>("#canvas")!;
 const svg = document.querySelector<SVGSVGElement>("#ink")!;
 const marks = new Map<string, Mark>();
+/** Where the pill (or chat) is, in overlay coordinates: notes must not go under it. */
+let pill: { x: number; y: number; w: number; h: number } | null = null;
 
 /* ---------- helpers ---------- */
 
@@ -47,6 +49,7 @@ const hits = (a: Box, b: Box) =>
 function placeFree(el: HTMLElement, x: number, y: number) {
   const others = [...canvas.querySelectorAll<HTMLElement>(".card:not(.out), .label:not(.out)")]
     .filter((c) => c !== el).map(boxOf);
+  if (pill) others.push(pill);
   const w = el.offsetWidth, h = el.offsetHeight;
   const clampX = (v: number) => Math.max(8, Math.min(v, innerWidth - w - 8));
   const clampY = (v: number) => Math.max(8, Math.min(v, innerHeight - h - 8));
@@ -118,6 +121,7 @@ async function render(m: Mark) {
     el.innerHTML = md(m.text);
   } else if (m.kind === "note") {
     el.className = "card note hit";
+    if (m.text.length > 180) el.classList.add("long"); // smaller type for long notes
     el.innerHTML = md(m.text);
   } else {
     el.className = "card diagram hit";
@@ -132,7 +136,12 @@ async function render(m: Mark) {
   applyStyle(el, m.style);
   el.append(closeButton(m.id));
   canvas.append(el);
-  if ("x" in m && m.x != null && m.y != null) placeFree(el, m.x, m.y);
+  const anchor = m.kind === "note" && m.near ? nodeFor(m.near) : null;
+  if (anchor) {
+    // follow-on card of a split note: right next to the previous one
+    const a = boxOf(anchor);
+    placeFree(el, a.x, a.y + a.h + GAP);
+  } else if ("x" in m && m.x != null && m.y != null) placeFree(el, m.x, m.y);
   else autoPlace(el);
   syncHitAreas();
   redrawArrows();
@@ -212,6 +221,7 @@ function remove(id: string) {
 
 // Marks never expire on their own: only the user (✕) or the assistant removes them.
 listen<Mark>("draw", (e) => draw(e.payload));
+listen<{ x: number; y: number; w: number; h: number }>("pill", (e) => { pill = e.payload; });
 listen<MarkPatch>("update", (e) => update(e.payload));
 listen<string>("remove", (e) => remove(e.payload));
 listen("clear", () => [...marks.keys()].forEach(remove));

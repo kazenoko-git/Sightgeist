@@ -34,6 +34,7 @@ async function resizeTo(w: number, h: number) {
   const dx = Math.round((w * k - old.width) / 2);
   const dy = body.dataset.edge === "top" ? 0 : Math.round(h * k) - old.height;
   await win.setPosition(new PhysicalPosition(pos.x - dx, pos.y - dy));
+  reportBox();
 }
 
 async function expand() {
@@ -117,6 +118,7 @@ const send = connectCore((e) => {
   if (up) {
     delete body.dataset.offline;
     sendNow({ type: "hello", screen: [screen.width, screen.height] });
+    reportBox();
   } else body.dataset.offline = "";
 });
 
@@ -150,7 +152,17 @@ window.addEventListener("keydown", (e) => {
 });
 window.addEventListener("focus", () => input.focus());
 
-listen<"top" | "bottom">("edge", (e) => { body.dataset.edge = e.payload; });
+/** Tell the overlay where we are, so notes are never placed under the pill or chat. */
+async function reportBox() {
+  const [p, sz, k] = await Promise.all([win.outerPosition(), win.outerSize(), win.scaleFactor()]);
+  const visible = await win.isVisible();
+  emitTo("overlay", "pill", visible
+    ? { x: p.x / k, y: p.y / k, w: sz.width / k, h: sz.height / k }
+    : { x: -1, y: -1, w: 0, h: 0 });
+}
+
+// Rust sends "edge" after every snap, so this keeps the box up to date.
+listen<"top" | "bottom">("edge", (e) => { body.dataset.edge = e.payload; reportBox(); });
 // The user closed a mark with its ✕: let the core forget it.
 listen<string>("closed", (e) => send({ type: "closed", id: e.payload }));
 
