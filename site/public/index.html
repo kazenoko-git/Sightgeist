@@ -9,74 +9,94 @@
 <meta property="og:description" content="Sees your screen, acts on it, draws the answer. Built on Sarvam AI.">
 <meta property="og:image" content="https://sightgeist.wingit.tech/poster.jpg">
 <style>
-  :root { --accent: #ff8a3d; --blue: #5b8cff; --ink: #16181d; --dim: #5d6370; }
+  :root { --accent: #ff8a3d; --blue: #5b8cff; --ink: #16181d; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; }
-  body {
-    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; color: #eceef3;
-    background: #1c1d22;
-  }
+  body { font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; color: #eceef3; background: #1c1d22; }
   a { color: var(--accent); }
 
+  /* The pill, its question bubbles and the buttons move together. They start in
+     the middle of the screen and glide to the bottom once notes appear. */
+  .dock { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(640px, calc(100vw - 32px));
+    display: flex; flex-direction: column; align-items: center; gap: 16px; z-index: 20;
+    transition: top .6s cubic-bezier(.3,.8,.3,1), transform .6s cubic-bezier(.3,.8,.3,1); }
+  body.answered .dock { top: calc(100% - 24px); transform: translate(-50%, -100%); }
 
-
-  /* the pill, same as the app */
-  .pill { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); width: min(560px, calc(100vw - 32px));
-    display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 52px; border-radius: 26px;
-    background: rgba(24, 26, 32, .92); border: 1px solid rgba(255,255,255,.08); box-shadow: 0 12px 40px rgba(0,0,0,.5); z-index: 20; }
+  .pill { position: relative; width: min(560px, 100%); display: flex; align-items: center; gap: 10px; padding: 0 14px; height: 54px;
+    border-radius: 27px; background: rgba(32, 34, 41, .96); border: 1px solid rgba(255,255,255,.09); box-shadow: 0 12px 40px rgba(0,0,0,.45); }
   .pill .x { position: absolute; left: -6px; top: -6px; width: 20px; height: 20px; border-radius: 50%; background: #3a3d46; color: #ccc;
     font-size: 11px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.1); }
   .pill button { background: none; border: 0; padding: 4px; cursor: pointer; color: var(--accent); display: grid; place-items: center; }
-  .pill input { flex: 1; background: none; border: 0; outline: 0; color: #eceef3; font: inherit; font-size: 16px; }
+  .pill input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: #eceef3; font: inherit; font-size: 17px; }
   .pill input::placeholder { color: #7d8596; }
-  .pill .mic { color: #7d8596; cursor: default; }
-  body.chat .pill .eye { color: var(--blue); }
-  .thinking .pill { box-shadow: 0 0 0 2px rgba(255,138,61,.5), 0 12px 40px rgba(0,0,0,.5); }
+  .pill .mic { color: #7d8596; }
+  .thinking .pill { box-shadow: 0 0 0 2px rgba(255,138,61,.55), 0 12px 40px rgba(0,0,0,.45); }
 
-  .tiny { position: fixed; left: 0; right: 0; bottom: 8px; text-align: center; font-size: 11px; color: #6b707c; z-index: 1; }
+  .asks { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .ask { padding: 7px 14px; border-radius: 999px; background: #2a2c33; border: 1px solid rgba(255,255,255,.07); color: #d5d9e2;
+    font: inherit; font-size: 14px; cursor: pointer; }
+  .ask:hover { border-color: var(--accent); color: #fff; }
 
-  /* notes drawn on the "screen" */
-  #notes { position: fixed; inset: 20px 20px 100px auto; width: min(440px, calc(100vw - 40px)); display: flex; flex-direction: column;
-    gap: 14px; overflow-y: auto; z-index: 10; padding: 6px 6px 6px 16px; scrollbar-width: none; }
-  #notes::-webkit-scrollbar { display: none; }
-  .note { position: relative; background: #fff; color: var(--ink); border-radius: 18px; padding: 16px 20px; font-size: 16.5px;
-    box-shadow: 0 10px 30px rgba(0,0,0,.35); animation: pop .35s cubic-bezier(.3,1.4,.5,1) both; }
+  .links { display: flex; align-items: center; gap: 10px; }
+  .links a, .links button { height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px;
+    border: 1px solid rgba(255,255,255,.1); background: #2a2c33; color: #eceef3; text-decoration: none; font: inherit; font-size: 15px; }
+  .links .icon { width: 40px; }
+  .links .icon:hover { border-color: rgba(255,255,255,.3); }
+  .links svg { width: 18px; height: 18px; fill: currentColor; }
+  .links .download { padding: 0 22px; background: var(--accent); color: #1a0d03; font-weight: 650; border-color: var(--accent);
+    opacity: .45; cursor: not-allowed; }
+  .tiny { font-size: 11.5px; color: #6b707c; }
+  body.answered .tiny { display: none; }
+
+  /* Notes are placed freely on the screen, never in a scrolling column. */
+  .note { position: fixed; width: 400px; max-width: calc(100vw - 24px); background: #fff; color: var(--ink); border-radius: 18px;
+    padding: 16px 20px; font-size: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.35); z-index: 10;
+    animation: pop .35s cubic-bezier(.3,1.4,.5,1) both; transition: opacity .25s; }
+  .note.wide { width: 520px; }
+  .note.measure { visibility: hidden; animation: none; left: 0; top: 0; }
+  .note.gone { opacity: 0; }
   .note p { margin: 0 0 8px; } .note p:last-child { margin: 0; }
   .note ol, .note ul { margin: 6px 0 8px; padding-left: 22px; }
-  .note b { font-weight: 700; }
   .note .hot { color: #e8590c; font-weight: 700; }
   .note mark { background: #ffe066; padding: 0 3px; border-radius: 3px; }
   .note code { background: #f1f2f5; padding: 1px 6px; border-radius: 5px; font-size: 14px; }
-  .note pre { background: #16181d; color: #e6e8ee; padding: 12px 14px; border-radius: 10px; font-size: 13px; overflow-x: auto; margin: 8px 0; position: relative; }
+  .note pre { background: #16181d; color: #e6e8ee; padding: 12px 14px; border-radius: 10px; font-size: 12.5px; overflow-x: auto; margin: 8px 0; position: relative; }
   .note pre button { position: absolute; top: 6px; right: 6px; font-size: 11px; padding: 3px 8px; border-radius: 6px; border: 0; background: #2d313b; color: #ccc; cursor: pointer; }
   .note img, .note video { width: 100%; border-radius: 10px; display: block; margin-top: 6px; }
+  /* fixed shapes, so a note's height is known before media loads (placement needs it) */
+  .note video { aspect-ratio: 1440 / 936; }
+  .note img[src="hartree.jpg"] { aspect-ratio: 1600 / 1039; }
+  .note svg { width: 100%; height: auto; display: block; margin-top: 6px; }
   .note .close { position: absolute; left: -8px; top: -8px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: #3a3d46;
     color: #fff; font-size: 12px; cursor: pointer; opacity: 0; transition: opacity .15s; }
   .note:hover .close { opacity: 1; }
   .note .btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
   .note .btns a { padding: 7px 14px; border-radius: 999px; background: var(--accent); color: #1a0d03; text-decoration: none; font-weight: 600; font-size: 14px; }
   .note .btns a.ghost { background: #f1f2f5; color: var(--ink); }
-  .note svg { width: 100%; height: auto; display: block; margin-top: 6px; }
   @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.96); } }
-  body.chat #notes { display: none; }
 
-  /* persistent mode: the chat */
-  .chatbox { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); width: min(420px, calc(100vw - 24px)); height: min(600px, calc(100vh - 80px));
-    background: rgba(28, 30, 36, .96); border: 1px solid rgba(255,255,255,.08); border-radius: 22px; box-shadow: 0 20px 60px rgba(0,0,0,.55);
-    display: none; flex-direction: column; z-index: 18; padding: 14px 14px 64px; }
+  /* Persistent mode: the chat */
+  body.chat .note, body.chat .asks, body.chat .links, body.chat .tiny { display: none; }
+  .chatbox { display: none; width: min(420px, calc(100vw - 24px)); height: min(560px, calc(100vh - 140px)); background: rgba(32, 34, 41, .97);
+    border: 1px solid rgba(255,255,255,.09); border-radius: 22px 22px 0 0; border-bottom: 0; flex-direction: column; padding: 14px 14px 6px; margin-bottom: -16px; }
   body.chat .chatbox { display: flex; }
+  body.chat .pill { width: min(420px, calc(100vw - 24px)); border-radius: 0 0 22px 22px; border-top-color: rgba(255,255,255,.06); box-shadow: none; }
+  body.chat .pill .x { display: none; }
+  body.chat .pill .eye { color: var(--blue); }
   .chatbox header { display: flex; justify-content: space-between; color: #8d94a3; font-size: 14px; padding: 2px 6px 10px; }
   .chatbox header button { background: none; border: 0; color: #8d94a3; cursor: pointer; font-size: 16px; }
-  .log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 0 4px; }
-  .b { max-width: 82%; padding: 9px 13px; border-radius: 16px; font-size: 15px; }
+  .log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 0 4px 8px; }
+  .b { max-width: 84%; padding: 9px 13px; border-radius: 16px; font-size: 15px; }
   .b.me { align-self: flex-end; background: var(--blue); color: #fff; }
   .b.me.cv { background: var(--accent); color: #1a0d03; }
   .b.ai { align-self: flex-start; background: #3a3d46; }
   .b.ai p { margin: 0 0 6px; } .b.ai p:last-child { margin: 0; }
-  .b.ai img, .b.ai video, .b.ai svg { max-width: 100%; border-radius: 8px; }
+  .b.ai img, .b.ai video, .b.ai svg { max-width: 100%; border-radius: 8px; background: #fff; }
+  .b.ai pre { white-space: pre-wrap; font-size: 12px; }
   .b.ai .btns a { color: var(--accent); margin-right: 10px; }
-  body.chat .pill { width: min(420px, calc(100vw - 24px)); background: transparent; border: 0; box-shadow: none; border-top: 1px solid rgba(255,255,255,.08); border-radius: 0 0 22px 22px; }
-  body.chat .pill .x { display: none; }
+  .dots span { display: inline-block; width: 6px; height: 6px; margin: 0 2px; border-radius: 50%; background: #999; animation: d 1s infinite; }
+  .dots span:nth-child(2) { animation-delay: .15s; } .dots span:nth-child(3) { animation-delay: .3s; }
+  @keyframes d { 50% { opacity: .2; } }
 
   /* Sightgeist's cursor */
   #cursor { position: fixed; left: 0; top: 0; z-index: 30; pointer-events: none; display: flex; gap: 4px; opacity: 0;
@@ -84,38 +104,36 @@
   #cursor.on { opacity: 1; }
   #cursor svg { width: 26px; height: 26px; fill: var(--accent); stroke: #fff; stroke-width: 1.6; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
   #cursor span { margin-top: 18px; padding: 3px 9px; border-radius: 10px; background: var(--accent); color: #1a0d03; font: 600 13px -apple-system, sans-serif; white-space: nowrap; }
-  #cursor.press svg { animation: press .35s; }
-  @keyframes press { 40% { transform: scale(.75); } }
-
-  .dots span { display: inline-block; width: 6px; height: 6px; margin: 0 2px; border-radius: 50%; background: #999; animation: d 1s infinite; }
-  .dots span:nth-child(2) { animation-delay: .15s; } .dots span:nth-child(3) { animation-delay: .3s; }
-  @keyframes d { 50% { opacity: .2; } }
-
-  @media (max-width: 860px) {
-    #notes { inset: 12px 10px 96px 10px; width: auto; }
-  }
 </style>
 </head>
 <body>
-  <div id="notes"></div>
-
-  <div class="chatbox" id="chatbox">
-    <header><span>Sightgeist</span><button id="collapse" title="Back to the pill">⌄</button></header>
-    <div class="log" id="log"></div>
+  <div class="dock" id="dock">
+    <div class="chatbox" id="chatbox">
+      <header><span>Sightgeist</span><button id="collapse" title="Back to the pill">⌄</button></header>
+      <div class="log" id="log"></div>
+    </div>
+    <form class="pill" id="pill" autocomplete="off">
+      <span class="x">✕</span>
+      <button type="button" class="eye" id="eye" title="Open the chat (persistent mode)">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
+      </button>
+      <input id="prompt" placeholder="Ask Sightgeist…" aria-label="Ask Sightgeist">
+      <span class="mic" title="Voice works in the Mac app">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg>
+      </span>
+    </form>
+    <div class="asks" id="asks"></div>
+    <div class="links">
+      <a class="icon" href="https://github.com/kazenoko-git/Sightgeist" target="_blank" title="Sightgeist on GitHub" aria-label="GitHub">
+        <svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      </a>
+      <button class="download" disabled title="Coming soon">Download for Mac</button>
+      <a class="icon" id="share-x" target="_blank" title="Share on X" aria-label="Share on X">
+        <svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+      </a>
+    </div>
+    <div class="tiny">Scripted demo, no AI connected. The real Sightgeist runs on your Mac.</div>
   </div>
-
-  <div class="tiny">Scripted demo, no AI connected. The real Sightgeist runs on your Mac.</div>
-
-  <form class="pill" id="pill" autocomplete="off">
-    <span class="x">✕</span>
-    <button type="button" class="eye" id="eye" title="Open the chat (persistent mode)">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
-    </button>
-    <input id="prompt" placeholder="Ask Sightgeist…" aria-label="Ask Sightgeist">
-    <span class="mic" title="Voice works in the Mac app">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg>
-    </span>
-  </form>
 
   <div id="cursor"><svg viewBox="0 0 24 24"><path d="M4 2l16 9-7 2-3 7z"/></svg><span></span></div>
 
@@ -169,10 +187,15 @@ cd Sightgeist && cp .env.example .env
 ];
 const FALLBACK = [`<p>I'm the <b>demo version</b> of Sightgeist, so I only know a few scripted answers here 😅</p><p>On your Mac, I'd answer that properly, using your screen. Here, try asking <i>what can you do</i>, <i>show me a demo</i>, <i>how do you work</i> or <i>how do I install it</i>.</p>`];
 
+
 const $ = (s) => document.querySelector(s);
-const notes = $("#notes"), log = $("#log"), input = $("#prompt"), cursor = $("#cursor");
+const log = $("#log"), input = $("#prompt"), cursor = $("#cursor"), dock = $("#dock");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let busy = false;
+let shown = [];  // notes on screen, oldest first
+
+$("#share-x").href = "https://x.com/intent/post?text=" + encodeURIComponent(
+  "Sightgeist: a Mac assistant that sees your screen, acts on it and draws the answer. Built on @SarvamAI #SarvamYearEndHackathon https://sightgeist.wingit.tech");
 
 function chatBubble(html, who, fromPill) {
   const b = document.createElement("div");
@@ -183,35 +206,79 @@ function chatBubble(html, who, fromPill) {
   return b;
 }
 
-function drawNote(html) {
-  const n = document.createElement("div");
-  n.className = "note";
-  n.innerHTML = `<button class="close" title="Close">✕</button>${html}`;
-  n.querySelector(".close").onclick = () => n.remove();
-  notes.appendChild(n);
-  notes.scrollTop = notes.scrollHeight;
+/* ---------- free placement, like the app's overlay ---------- */
+const GAP = 14, EDGE = 16;
+const overlaps = (a, b) => a.x < b.x + b.w + GAP && b.x < a.x + a.w + GAP && a.y < b.y + b.h + GAP && b.y < a.y + a.h + GAP;
+
+function freeSpot(w, h, blocked) {
+  const W = innerWidth, H = innerHeight, step = 12;
+  // prefer the right side, top first, like the app; then sweep leftwards
+  for (let x = W - EDGE - w; x >= EDGE; x -= step * 4) {
+    for (let y = EDGE; y + h <= H - EDGE; y += step) {
+      const r = { x, y, w, h };
+      if (!blocked.some((b) => overlaps(r, b))) return r;
+    }
+  }
+  return null;
 }
 
-async function moveCursor(sel, label) {
-  const el = $(sel), r = el.getBoundingClientRect(), p = $("#pill").getBoundingClientRect();
+function dockBox() {
+  // where the dock WILL be once answered (bottom), so notes never land under it
+  const r = dock.getBoundingClientRect();
+  const h = document.body.classList.contains("answered") ? r.height : $("#pill").offsetHeight + 60;
+  return { x: r.left, y: innerHeight - 24 - h, w: r.width, h };
+}
+
+async function drawNote(html) {
+  const n = document.createElement("div");
+  n.className = "note measure" + (/<(video|svg|img)/.test(html) ? " wide" : "");
+  n.innerHTML = `<button class="close" title="Close">✕</button>${html}`;
+  document.body.appendChild(n);
+  // Measure only once images and video know their size, or the note grows after placing.
+  await Promise.all([...n.querySelectorAll("img, video")].map((m) => new Promise((res) => {
+    if (m.tagName === "IMG" ? m.complete : m.readyState >= 1) return res();
+    m.addEventListener(m.tagName === "IMG" ? "load" : "loadedmetadata", res, { once: true });
+    m.addEventListener("error", res, { once: true });
+    setTimeout(res, 2500);
+  })));
+  const w = n.offsetWidth, h = Math.min(n.offsetHeight, innerHeight - 2 * EDGE);
+  let spot;
+  // No room? Retire the oldest notes, just enough to fit this one.
+  while (!(spot = freeSpot(w, h, [dockBox(), ...shown.map((s) => s.box)])) && shown.length) {
+    const old = shown.shift();
+    old.el.remove();
+  }
+  spot = spot || { x: innerWidth - w - EDGE, y: EDGE };
+  n.classList.remove("measure");
+  n.style.left = spot.x + "px";
+  n.style.top = spot.y + "px";
+  const entry = { el: n, box: { x: spot.x, y: spot.y, w, h } };
+  shown.push(entry);
+  n.querySelector(".close").onclick = () => { n.remove(); shown = shown.filter((s) => s !== entry); };
+}
+
+function clearNotes() { shown.forEach((s) => s.el.remove()); shown = []; }
+
+async function moveCursor(label) {
+  const last = shown[shown.length - 1];
+  if (!last) return;
+  const p = $("#pill").getBoundingClientRect();
   cursor.style.transition = "none";
   cursor.style.transform = `translate(${p.left + p.width / 2}px, ${p.top}px)`;
   cursor.querySelector("span").textContent = label;
   void cursor.offsetWidth;
   cursor.style.transition = "";
   cursor.classList.add("on");
-  cursor.style.transform = `translate(${r.left + Math.min(r.width, 300) / 2}px, ${Math.max(r.top + 60, 80)}px)`;
-  await sleep(650);
-  cursor.classList.remove("press"); void cursor.offsetWidth; cursor.classList.add("press");
-  await sleep(350);
-  setTimeout(() => cursor.classList.remove("on"), 900);
+  cursor.style.transform = `translate(${last.box.x + last.box.w / 2}px, ${last.box.y + 40}px)`;
+  await sleep(900);
+  cursor.classList.remove("on");
 }
 
 function match(text) {
-  const t = text.toLowerCase();
+  const t = ` ${text.toLowerCase()} `;
   let best = null, score = 0;
   for (const s of SCRIPT) {
-    const hits = s.keys.filter((k) => t.includes(k)).reduce((a, k) => a + k.length, 0);
+    const hits = s.keys.filter((k) => new RegExp(`\\b${k}\\b`).test(t)).reduce((a, k) => a + k.length, 0);
     if (hits > score) { best = s; score = hits; }
   }
   return best;
@@ -225,31 +292,45 @@ async function ask(text, entry) {
   chatBubble(text.replace(/</g, "&lt;"), "me", !chat);
   document.body.classList.add("thinking");
   const typing = chat ? chatBubble(`<span class="dots"><span></span><span></span><span></span></span>`, "ai") : null;
-  await sleep(450 + Math.random() * 300);
+  if (!chat && !document.body.classList.contains("answered")) {
+    document.body.classList.add("answered");   // the pill glides down to make room
+    await sleep(500);
+  } else await sleep(450 + Math.random() * 300);
   typing?.remove();
   document.body.classList.remove("thinking");
 
   if (s?.action === "clear") {
-    notes.innerHTML = "";
+    clearNotes();
     chatBubble("<p>Done, all notes cleared from the screen.</p>", "ai");
-    if (chat) {}
     busy = false; return;
   }
-  if (s?.cursor && !chat) await moveCursor(s.cursor.to, s.cursor.label);
   const parts = s?.notes || FALLBACK;
   for (const html of parts) {
-    chat ? chatBubble(html, "ai") : drawNote(html);
-    chat || chatBubble(html, "ai");   // the chat keeps everything: one brain, two modes
+    chatBubble(html, "ai");              // the chat keeps everything: one brain, two modes
+    if (!chat) await drawNote(html);
     await sleep(260);
   }
+  if (s?.cursor && !chat) await moveCursor(s.cursor.label);
   busy = false;
 }
 
+for (const s of SCRIPT.filter((s) => s.chip)) {
+  const c = document.createElement("button");
+  c.className = "ask"; c.textContent = s.chip; c.type = "button";
+  c.onclick = () => ask(s.chip.replace(/^\S+\s/, ""), s);
+  $("#asks").appendChild(c);
+}
+
 $("#pill").onsubmit = (e) => { e.preventDefault(); const t = input.value; input.value = ""; ask(t); };
-$("#eye").onclick = () => { document.body.classList.toggle("chat"); input.placeholder = document.body.classList.contains("chat") ? "Message Sightgeist" : "Ask Sightgeist…"; input.focus(); log.scrollTop = log.scrollHeight; };
+$("#eye").onclick = () => {
+  const on = document.body.classList.toggle("chat");
+  if (on) document.body.classList.add("answered");
+  input.placeholder = on ? "Message Sightgeist" : "Ask Sightgeist…";
+  input.focus(); log.scrollTop = log.scrollHeight;
+};
 $("#collapse").onclick = () => $("#eye").click();
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && !document.body.classList.contains("chat")) notes.innerHTML = "";
+  if (e.key === "Escape" && !document.body.classList.contains("chat")) clearNotes();
   if (e.key === "." && e.metaKey) $("#eye").click();
 });
 document.addEventListener("click", (e) => {
@@ -259,9 +340,7 @@ document.addEventListener("click", (e) => {
   b.textContent = "Copied";
   setTimeout(() => (b.textContent = "Copy"), 1200);
 });
-
-// say hello like the app would
-setTimeout(() => ask("Who are you?", SCRIPT[0]), 900);
+input.focus();
 </script>
 </body>
 </html>
