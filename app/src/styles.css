@@ -290,3 +290,17 @@ body[data-dictating="working"] .bar { animation: dictpulse 1s ease-in-out infini
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
 }
+
+/* ---------- new chat: the ghost and a few things to try ---------- */
+.welcome { display: none; }
+#page-chat:has(#log:empty) #log { display: none; }
+#page-chat:has(#log:empty) .welcome { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: var(--s1); padding: var(--s5) var(--s4); text-align: center; animation: page-in var(--slow) var(--ease); }
+.welcome .ghost { width: 64px; height: 74px; stroke: none; margin-bottom: var(--s3); animation: float 3.2s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-4px); } }
+.welcome-title { font-size: 16px; font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: var(--s3); max-width: 340px; }
+.chips button { padding: 7px 12px; border-radius: 16px; font-size: 13px; color: var(--text);
+  background: rgba(255,255,255,.06); box-shadow: inset 0 0 0 1px var(--edge);
+  transition: background-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease), transform var(--fast) var(--ease); }
+.chips button:hover { background: rgba(124,156,255,.14); box-shadow: inset 0 0 0 1px rgba(124,156,255,.35); }

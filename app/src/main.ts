@@ -264,6 +264,12 @@ function typing(on: boolean) {
   log.scrollTop = log.scrollHeight;
 }
 
+// New chat: an example prompt fills the box, ready to send (or edit first)
+document.querySelectorAll<HTMLElement>(".chips [data-ask]").forEach((b) => b.addEventListener("click", () => {
+  input.value = b.dataset.ask!;
+  input.focus();
+}));
+
 /* ---------- core ---------- */
 
 let audio: HTMLAudioElement | null = null;
