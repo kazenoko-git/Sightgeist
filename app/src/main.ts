@@ -169,9 +169,9 @@ $("#speak-toggle").addEventListener("change", (e) => setSpeaking((e.target as HT
 const SERVICES: [string | null, string, string][] = [
   ["gmail", "Gmail", "Read and search your mail"], ["calendar", "Google Calendar", "Your events and free time"],
   ["drive", "Google Drive", "Find and read your files"], ["github", "GitHub", "Repos, issues, pull requests, notifications"],
-  ["apple_calendar", "Apple Calendar", "Calendars on this Mac (iCloud and accounts in Calendar)"], [null, "Outlook", "Microsoft mail and calendar"],
-  [null, "Spotify", "Play, pause and search music"], [null, "Dropbox", "Find and read your files"],
-  [null, "Notion", "Pages you choose to share"], [null, "Slack", "Messages and channels"],
+  ["apple_calendar", "Apple Calendar", "Calendars on this Mac (iCloud and accounts in Calendar)"], ["outlook", "Outlook", "Microsoft mail and calendar"],
+  ["spotify", "Spotify", "What's playing; play, pause, skip (Premium)"], ["dropbox", "Dropbox", "Find and read your files"],
+  ["notion", "Notion", "Pages you choose to share"], [null, "Slack", "Messages and channels"],
 ];
 type Conn = { ready: Record<string, boolean>; status: Record<string, { connected: boolean; account: string }>; error?: string };
 let conn: Conn | null = null;
