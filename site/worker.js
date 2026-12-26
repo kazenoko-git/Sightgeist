@@ -1,8 +1,42 @@
 // Static assets don't answer HTTP Range requests, and Safari won't play a
 // <video> without them. Serve the videos with proper 206 partial responses.
+// Sign-in helper for Notion, Slack and LinkedIn: their client secret can't ship inside the
+// app, so the app sends the one-time code here and this adds the secret (a Cloudflare secret)
+// and returns the provider's answer unchanged. Nothing is stored or logged.
+const BROKER = {
+  notion: { token: "https://api.notion.com/v1/oauth/token", id: "NOTION_CLIENT_ID", secret: "NOTION_CLIENT_SECRET",
+            redirects: ["http://localhost:53682/callback"], style: "basic-json" },
+  slack: { token: "https://slack.com/api/oauth.v2.access", id: "SLACK_CLIENT_ID", secret: "SLACK_CLIENT_SECRET",
+           redirects: ["https://sightgeist.wingit.tech/oauth/slack"], style: "form" },
+  linkedin: { token: "https://www.linkedin.com/oauth/v2/accessToken", id: "LINKEDIN_CLIENT_ID",
+              secret: "LINKEDIN_CLIENT_SECRET", redirects: ["http://localhost:53682/callback"], style: "form" },
+};
+
+async function broker(request, env) {
+  if (request.method !== "POST") return new Response("POST only", { status: 405 });
+  let body;
+  try { body = await request.json(); } catch { return Response.json({ error: "bad json" }, { status: 400 }); }
+  const p = BROKER[body.service];
+  if (!p) return Response.json({ error: "unknown service" }, { status: 400 });
+  if (!p.redirects.includes(body.redirect_uri)) return Response.json({ error: "redirect not allowed" }, { status: 400 });
+  if (typeof body.code !== "string" || !body.code || body.code.length > 2000)
+    return Response.json({ error: "bad code" }, { status: 400 });
+  const id = env[p.id], secret = env[p.secret];
+  if (!id || !secret) return Response.json({ error: "not set up on the server" }, { status: 503 });
+  const form = { grant_type: "authorization_code", code: body.code, redirect_uri: body.redirect_uri };
+  const r = p.style === "basic-json"
+    ? await fetch(p.token, { method: "POST", body: JSON.stringify(form), headers: {
+        "content-type": "application/json", authorization: "Basic " + btoa(`${id}:${secret}`) } })
+    : await fetch(p.token, { method: "POST", body: new URLSearchParams({ ...form, client_id: id, client_secret: secret }),
+        headers: { "content-type": "application/x-www-form-urlencoded" } });
+  return new Response(await r.text(), { status: r.status, headers: {
+    "content-type": r.headers.get("content-type") || "application/json", "cache-control": "no-store" } });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/oauth/token") return broker(request, env);
     if (!url.pathname.endsWith(".mp4")) return env.ASSETS.fetch(request);
 
     const full = await env.ASSETS.fetch(new Request(new URL(url.pathname, url), { method: "GET" }));
