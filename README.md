@@ -1,4 +1,9 @@
-# Sightgeist 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-dark.png">
+    <img src="brand/wordmark-light.png" alt="Sightgeist" width="420">
+  </picture>
+</p>
 
 ![Sightgeist navigating Chess.com](assets/open-chess.gif)
 
