@@ -23,8 +23,12 @@ import subprocess
 import tempfile
 import time
 
+import sys
+
 from PIL import Image
-from Quartz import CGPreflightScreenCaptureAccess, CGRequestScreenCaptureAccess
+
+if sys.platform == "darwin":
+    from Quartz import CGPreflightScreenCaptureAccess, CGRequestScreenCaptureAccess
 
 
 class NoScreenRecording(RuntimeError):
@@ -40,6 +44,30 @@ _POINT = re.compile(r"\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*\)")
 def capture(region: tuple[float, float, float, float] | None,
             screen_size: tuple[float, float]) -> tuple[str, tuple[float, float, float]]:
     """Screenshot (region in points, or the whole main screen) → (base64 JPEG, (origin_x, origin_y, points per pixel))."""
+    if sys.platform == "win32":
+        img = _grab_windows(region, screen_size)
+    else:
+        img = _grab_mac(region)
+    img.thumbnail((MAX_SIDE, MAX_SIDE))
+    x, y, w, _ = region or (0, 0, screen_size[0], screen_size[1])
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", quality=85)
+    return base64.b64encode(buf.getvalue()).decode(), (x, y, w / img.width)
+
+
+def _grab_windows(region, screen_size) -> Image.Image:
+    """Main screen in physical pixels (Pillow grabs DPI-aware), cropped to a region given in
+    logical points: the same units as the page, the overlay and the mouse in this process."""
+    from PIL import ImageGrab
+    img = ImageGrab.grab().convert("RGB")
+    if region:
+        s = img.width / screen_size[0]  # 1.25 at 125% scaling, like the Mac's 2.0 on Retina
+        x, y, w, h = region
+        img = img.crop((round(x * s), round(y * s), round((x + w) * s), round((y + h) * s)))
+    return img
+
+
+def _grab_mac(region) -> Image.Image:
     if not CGPreflightScreenCaptureAccess():
         CGRequestScreenCaptureAccess()  # adds the app to the list / shows the prompt
         raise NoScreenRecording("Screen Recording permission is off")
@@ -49,12 +77,7 @@ def capture(region: tuple[float, float, float, float] | None,
             region = tuple(int(round(v)) for v in region)
             cmd += ["-R", "{},{},{},{}".format(*region)]
         subprocess.run(cmd + [f.name], check=True, timeout=5)
-        img = Image.open(f.name).convert("RGB")
-    img.thumbnail((MAX_SIDE, MAX_SIDE))
-    x, y, w, _ = region or (0, 0, screen_size[0], screen_size[1])
-    buf = io.BytesIO()
-    img.save(buf, "JPEG", quality=85)
-    return base64.b64encode(buf.getvalue()).decode(), (x, y, w / img.width)
+        return Image.open(f.name).convert("RGB")
 
 
 def to_screen(answer: str, frame: tuple[float, float, float]) -> str:
