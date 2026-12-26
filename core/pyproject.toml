@@ -11,9 +11,9 @@ dependencies = [
     "fastapi>=0.168.4",
     "httpx>=0.29.0",
     "pillow>=13.0.0",
-    "pyobjc-framework-applicationservices>=13.1",
-    "pyobjc-framework-cocoa>=13.1",
-    "pyobjc-framework-quartz>=13.1",
+    "pyobjc-framework-applicationservices>=13.1; sys_platform == 'darwin'",
+    "pyobjc-framework-cocoa>=13.1; sys_platform == 'darwin'",
+    "pyobjc-framework-quartz>=13.1; sys_platform == 'darwin'",
     "python-dotenv>=1.2.4",
     "uvicorn[standard]>=0.58.0",
 ]

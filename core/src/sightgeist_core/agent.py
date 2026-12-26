@@ -13,8 +13,15 @@ from typing import Awaitable, Callable
 
 import asyncio
 
-from . import actions, memory, prefs, search, vision
-from .perception import Screen
+import sys
+
+from . import memory, prefs, search
+
+if sys.platform == "darwin":
+    from . import actions, vision
+    from .perception import Screen
+else:  # Windows/Linux: computer control is being ported; everything else works
+    from .desktop_stub import Screen, actions, vision
 from .language import NAMES, detect
 from .sarvam import Sarvam
 
