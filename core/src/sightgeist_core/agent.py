@@ -376,7 +376,8 @@ class Agent:
             msg = await self.sarvam.chat([{"role": "user", "content":
                 "From this exchange, list lasting facts about the USER worth remembering in future sessions: "
                 "preferences, projects, tools, people, setup, plans with dates. Not one-off questions, not facts "
-                "about the world, not what the assistant did, and not the user's reaction to this task going wrong or "
+                "about the world, not what the assistant did, not what the assistant can or can't do or which apps are "
+                "connected (that changes; the app knows it live), and not the user's reaction to this task going wrong or "
                 "how they want this one task done. Only things still true next week. One short fact per line, third person "
                 "('The user ...'). Turn relative dates into absolute ones (today is "
                 + time.strftime("%A %d %B %Y") + "), e.g. 'this Sunday' -> 'Sunday 27 December 2026'. "
