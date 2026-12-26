@@ -1,0 +1,371 @@
+"""Browser sign-in for Outlook (Microsoft), Spotify, Dropbox and Notion, and their tools.
+
+Same idea as the Google sign-in: the browser opens the service's own page, the reply comes back
+to http://127.0.0.1:53682 (or localhost for Microsoft) on this machine only, and PKCE makes a
+stolen code useless. The port is fixed because Spotify, Dropbox and Notion want the exact
+address registered. Tokens are kept with the others in connections.json.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import hashlib
+import os
+import secrets
+import time
+import urllib.parse
+import webbrowser
+from typing import Callable
+
+import httpx
+
+PORT = 53682
+
+PROVIDERS = {
+    "outlook": {
+        "name": "Outlook", "env": "MICROSOFT_CLIENT_ID", "secret": None, "host": "localhost",
+        "auth": "https://login.microsoftonline.com/common/oauth2/v2.0/authorize",
+        "token": "https://login.microsoftonline.com/common/oauth2/v2.0/token",
+        "scope": "offline_access User.Read Mail.Read Calendars.Read",
+    },
+    "spotify": {
+        "name": "Spotify", "env": "SPOTIFY_CLIENT_ID", "secret": None, "host": "127.0.0.1",
+        "auth": "https://accounts.spotify.com/authorize", "token": "https://accounts.spotify.com/api/token",
+        "scope": "user-read-playback-state user-modify-playback-state user-read-currently-playing",
+    },
+    "dropbox": {
+        "name": "Dropbox", "env": "DROPBOX_CLIENT_ID", "secret": None, "host": "127.0.0.1",
+        "auth": "https://www.dropbox.com/oauth2/authorize", "token": "https://api.dropboxapi.com/oauth2/token",
+        "scope": "account_info.read files.metadata.read files.content.read", "extra": {"token_access_type": "offline"},
+    },
+    "notion": {
+        "name": "Notion", "env": "NOTION_CLIENT_ID", "secret": "NOTION_CLIENT_SECRET", "host": "localhost",
+        "auth": "https://api.notion.com/v1/oauth/authorize", "token": "https://api.notion.com/v1/oauth/token",
+        "scope": None, "extra": {"owner": "user"},
+    },
+}
+
+_PAGE = ("<html><body style='font:16px -apple-system,Segoe UI,sans-serif;background:#1c1c1e;color:#eee;"
+         "display:grid;place-items:center;height:90vh'><div>{msg}</div></body></html>")
+
+
+def redirect(service: str) -> str:
+    return f"http://{PROVIDERS[service]['host']}:{PORT}/callback"
+
+
+def configured(service: str) -> bool:
+    p = PROVIDERS[service]
+    return bool(os.getenv(p["env"])) and (not p["secret"] or bool(os.getenv(p["secret"])))
+
+
+async def sign_in(service: str, timeout: float = 300) -> dict:
+    """Returns the token record to store: access/refresh token, expiry, account name."""
+    p = PROVIDERS[service]
+    cid = os.getenv(p["env"], "")
+    if not configured(service):
+        raise RuntimeError(f"{p['name']} sign-in isn't set up ({p['env']} missing).")
+    got: asyncio.Future = asyncio.get_running_loop().create_future()
+
+    async def handle(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        line = (await reader.readline()).decode(errors="ignore")
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(line.split(" ")[1] if " " in line else "/").query)
+        ok = "code" in q
+        body = _PAGE.format(msg=f"{p['name']} is connected. You can close this tab and go back to Sightgeist."
+                            if ok else "Sign-in was cancelled. You can close this tab.")
+        writer.write(f"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: {len(body.encode())}"
+                     f"\r\nConnection: close\r\n\r\n{body}".encode())
+        await writer.drain()
+        writer.close()
+        if not got.done() and ("code" in q or "error" in q):
+            got.set_result(q)
+
+    try:  # both loopbacks, since "localhost" may resolve to either
+        server = await asyncio.start_server(handle, ["127.0.0.1", "::1"], PORT)
+    except OSError:
+        try:
+            server = await asyncio.start_server(handle, "127.0.0.1", PORT)
+        except OSError:
+            raise RuntimeError(f"Port {PORT} is busy (another sign-in open?). Close it and try again.")
+    verifier = secrets.token_urlsafe(64)
+    challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+    state = secrets.token_urlsafe(16)
+    params = {"client_id": cid, "redirect_uri": redirect(service), "response_type": "code", "state": state,
+              "code_challenge": challenge, "code_challenge_method": "S256", **p.get("extra", {})}
+    if p["scope"]:
+        params["scope"] = p["scope"]
+    webbrowser.open(p["auth"] + "?" + urllib.parse.urlencode(params))
+    try:
+        q = await asyncio.wait_for(got, timeout)
+    finally:
+        server.close()
+    if q.get("state", [""])[0] != state:
+        raise RuntimeError("Sign-in reply didn't match; try again.")
+    if "error" in q:
+        raise RuntimeError("Sign-in was cancelled.")
+    form = {"grant_type": "authorization_code", "code": q["code"][0], "redirect_uri": redirect(service),
+            "code_verifier": verifier}
+    async with httpx.AsyncClient(timeout=20) as http:
+        if p["secret"]:  # Notion: client id + secret as basic auth, JSON body
+            r = await http.post(p["token"], json=form, auth=(cid, os.getenv(p["secret"], "")))
+        else:
+            r = await http.post(p["token"], data={**form, "client_id": cid})
+        if not r.is_success:
+            raise RuntimeError(f"{p['name']} refused the sign-in: {r.text[:160]}")
+        tok = r.json()
+        rec = _record(tok)
+        rec["account"] = await _account(service, http, rec["access_token"], tok)
+    return rec
+
+
+def _record(tok: dict, old: dict | None = None) -> dict:
+    old = old or {}
+    exp = tok.get("expires_in")
+    return {"access_token": tok["access_token"],
+            "refresh_token": tok.get("refresh_token") or old.get("refresh_token", ""),
+            "expires": time.time() + exp - 60 if exp else 0, "account": old.get("account", "")}
+
+
+async def _account(service: str, http: httpx.AsyncClient, token: str, tok: dict) -> str:
+    h = {"Authorization": f"Bearer {token}"}
+    try:
+        if service == "outlook":
+            d = (await http.get("https://graph.microsoft.com/v1.0/me", headers=h)).json()
+            return d.get("mail") or d.get("userPrincipalName", "")
+        if service == "spotify":
+            d = (await http.get("https://api.spotify.com/v1/me", headers=h)).json()
+            return d.get("display_name") or d.get("id", "")
+        if service == "dropbox":
+            d = (await http.post("https://api.dropboxapi.com/2/users/get_current_account", headers=h)).json()
+            return d.get("email", "")
+        if service == "notion":
+            return tok.get("workspace_name", "")
+    except (httpx.HTTPError, ValueError):
+        pass
+    return ""
+
+
+async def refresh(service: str, rec: dict) -> dict:
+    """A fresh access token if this one expired (Notion's never do)."""
+    if not rec.get("expires") or time.time() < rec["expires"]:
+        return rec
+    p = PROVIDERS[service]
+    async with httpx.AsyncClient(timeout=20) as http:
+        r = await http.post(p["token"], data={"grant_type": "refresh_token", "refresh_token": rec["refresh_token"],
+                                              "client_id": os.getenv(p["env"], "")})
+    if not r.is_success:
+        raise RuntimeError(f"{p['name']} access expired or was removed: reconnect it in Connections.")
+    return _record(r.json(), rec)
+
+
+# ---------- tools ----------
+
+def make(token: Callable[[str], "asyncio.Future[str]"]) -> dict:
+    """token(service) -> a valid access token. Returns {tool name: coroutine function}."""
+
+    async def call(service: str, method: str, url: str, **kw) -> httpx.Response:
+        h = {"Authorization": f"Bearer {await token(service)}", **kw.pop("headers", {})}
+        async with httpx.AsyncClient(timeout=20) as http:
+            r = await http.request(method, url, headers=h, **kw)
+        if r.status_code == 401:
+            raise RuntimeError(f"{PROVIDERS[service]['name']} access was removed: reconnect it in Connections.")
+        return r
+
+    # --- Outlook (Microsoft Graph) ---
+    async def outlook_search(query: str = "") -> str:
+        params = {"$top": "10", "$select": "id,subject,from,receivedDateTime,isRead,bodyPreview"}
+        if query:
+            params["$search"] = f'"{query}"'
+        else:
+            params["$orderby"] = "receivedDateTime desc"
+        r = await call("outlook", "GET", "https://graph.microsoft.com/v1.0/me/messages", params=params,
+                       headers={"ConsistencyLevel": "eventual"})
+        r.raise_for_status()
+        items = r.json().get("value", [])
+        if not items:
+            return "no mail matched"
+        return "\n".join(
+            f"- id {m['id']}{'' if m.get('isRead') else ' (unread)'} | {m.get('receivedDateTime', '')[:16]} | from "
+            f"{(m.get('from') or {}).get('emailAddress', {}).get('name', '')} | {m.get('subject', '')}\n"
+            f"  {(m.get('bodyPreview') or '')[:160]}" for m in items)
+
+    async def outlook_read(message_id: str) -> str:
+        r = await call("outlook", "GET", f"https://graph.microsoft.com/v1.0/me/messages/{message_id}",
+                       params={"$select": "subject,from,toRecipients,receivedDateTime,body"},
+                       headers={"Prefer": 'outlook.body-content-type="text"'})
+        r.raise_for_status()
+        m = r.json()
+        return (f"From: {(m.get('from') or {}).get('emailAddress', {}).get('address', '')}\n"
+                f"Date: {m.get('receivedDateTime', '')}\nSubject: {m.get('subject', '')}\n\n"
+                f"{(m.get('body') or {}).get('content', '')[:4000]}")
+
+    async def outlook_events(start: str | None = None, end: str | None = None) -> str:
+        from datetime import datetime, timedelta, timezone
+        now = datetime.now().astimezone()
+        def when(v: str | None, default: datetime, end_of_day: bool = False) -> str:
+            if not v:
+                d = default
+            else:
+                try:
+                    d = datetime.fromisoformat(v if "T" in v else v + ("T23:59:59" if end_of_day else "T00:00:00"))
+                except ValueError:
+                    d = default
+            return (d if d.tzinfo else d.astimezone()).isoformat()
+        r = await call("outlook", "GET", "https://graph.microsoft.com/v1.0/me/calendarView",
+                       params={"startDateTime": when(start, now), "endDateTime": when(end, now + timedelta(days=7), True),
+                               "$top": "25", "$orderby": "start/dateTime",
+                               "$select": "subject,start,end,location,isAllDay"})
+        r.raise_for_status()
+        items = r.json().get("value", [])
+        if not items:
+            return "no events in that range"
+        def local(t: dict) -> datetime:  # Graph answers in UTC unless asked otherwise
+            return datetime.fromisoformat(t["dateTime"][:19]).replace(tzinfo=timezone.utc).astimezone()
+        out = []
+        for e in items:
+            s0, e0 = local(e["start"]), local(e["end"])
+            span = " (all day)" if e.get("isAllDay") else s0.strftime(" %H:%M") + e0.strftime("–%H:%M")
+            loc = (e.get("location") or {}).get("displayName")
+            out.append(f"- {s0.strftime('%a %d %b')}{span} | {e.get('subject', '')}{' @ ' + loc if loc else ''}")
+        return "\n".join(out)
+
+    # --- Spotify ---
+    async def spotify_now() -> str:
+        r = await call("spotify", "GET", "https://api.spotify.com/v1/me/player")
+        if r.status_code == 204:
+            return "nothing is playing (no active Spotify device)"
+        r.raise_for_status()
+        d = r.json()
+        item = d.get("item") or {}
+        who = ", ".join(a["name"] for a in item.get("artists", []))
+        return (f"{'Playing' if d.get('is_playing') else 'Paused'}: {item.get('name', '?')} by {who} "
+                f"on {(d.get('device') or {}).get('name', '?')}")
+
+    async def spotify_control(action: str) -> str:
+        path = {"play": ("PUT", "play"), "pause": ("PUT", "pause"), "next": ("POST", "next"),
+                "previous": ("POST", "previous")}.get(action)
+        if not path:
+            return "error: action must be play, pause, next or previous"
+        r = await call("spotify", path[0], f"https://api.spotify.com/v1/me/player/{path[1]}")
+        return _spotify_result(r, action)
+
+    async def spotify_play(query: str, kind: str = "track") -> str:
+        kind = kind if kind in ("track", "album", "artist", "playlist") else "track"
+        r = await call("spotify", "GET", "https://api.spotify.com/v1/search", params={"q": query, "type": kind, "limit": 1})
+        r.raise_for_status()
+        found = (r.json().get(kind + "s") or {}).get("items") or []
+        found = [f for f in found if f]
+        if not found:
+            return f"nothing on Spotify matched {query!r}"
+        f = found[0]
+        body = {"uris": [f["uri"]]} if kind == "track" else {"context_uri": f["uri"]}
+        r = await call("spotify", "PUT", "https://api.spotify.com/v1/me/player/play", json=body)
+        res = _spotify_result(r, "play")
+        return f"{res}: {f['name']}" if res.startswith("done") else res
+
+    # --- Dropbox ---
+    async def dropbox_search(query: str) -> str:
+        r = await call("dropbox", "POST", "https://api.dropboxapi.com/2/files/search_v2",
+                       json={"query": query, "options": {"max_results": 12}})
+        r.raise_for_status()
+        items = [m["metadata"]["metadata"] for m in r.json().get("matches", [])]
+        if not items:
+            return "no files matched"
+        return "\n".join(f"- {i['path_display']} | {i['.tag']}"
+                         f"{' | edited ' + i['server_modified'][:10] if i.get('server_modified') else ''}" for i in items)
+
+    async def dropbox_read(path: str) -> str:
+        r = await call("dropbox", "POST", "https://content.dropboxapi.com/2/files/download",
+                       headers={"Dropbox-API-Arg": _json({"path": path})})
+        if r.status_code == 409:
+            return "error: no such file"
+        r.raise_for_status()
+        try:
+            return f"{path}:\n{r.content[:200_000].decode()[:6000]}"
+        except UnicodeDecodeError:
+            return f"{path} isn't a text file; I can only read text files from Dropbox."
+
+    # --- Notion ---
+    nh = {"Notion-Version": "2022-06-28"}
+
+    async def notion_search(query: str = "") -> str:
+        r = await call("notion", "POST", "https://api.notion.com/v1/search", headers=nh,
+                       json={"query": query, "page_size": 12})
+        r.raise_for_status()
+        items = r.json().get("results", [])
+        if not items:
+            return "nothing matched (only pages you shared with Sightgeist are visible)"
+        return "\n".join(f"- id {i['id']} | {i['object']} | {_notion_title(i)} | edited {i.get('last_edited_time', '')[:10]}"
+                         for i in items)
+
+    async def notion_read(page_id: str) -> str:
+        r = await call("notion", "GET", f"https://api.notion.com/v1/blocks/{page_id}/children",
+                       headers=nh, params={"page_size": 100})
+        if r.status_code == 404:
+            return "error: page not found (is it shared with Sightgeist?)"
+        r.raise_for_status()
+        lines = []
+        for b in r.json().get("results", []):
+            rich = (b.get(b["type"]) or {}).get("rich_text") or []
+            text = "".join(t.get("plain_text", "") for t in rich)
+            if text:
+                lines.append(("- " if "list" in b["type"] else "") + text)
+        return "\n".join(lines)[:6000] or "(the page has no text)"
+
+    return {"outlook_search": outlook_search, "outlook_read": outlook_read, "outlook_events": outlook_events,
+            "spotify_now": spotify_now, "spotify_control": spotify_control, "spotify_play": spotify_play,
+            "dropbox_search": dropbox_search, "dropbox_read": dropbox_read,
+            "notion_search": notion_search, "notion_read": notion_read}
+
+
+def _spotify_result(r: httpx.Response, action: str) -> str:
+    if r.status_code in (200, 202, 204):
+        return f"done ({action})"
+    if r.status_code == 403:
+        return "error: Spotify only allows playback control with Premium"
+    if r.status_code == 404:
+        return "error: no active Spotify device: open Spotify on this computer or your phone first"
+    return f"error: Spotify said {r.status_code}"
+
+
+def _notion_title(i: dict) -> str:
+    for prop in (i.get("properties") or {}).values():
+        if prop.get("type") == "title":
+            return "".join(t.get("plain_text", "") for t in prop["title"]) or "(untitled)"
+    return "".join(t.get("plain_text", "") for t in i.get("title", [])) or "(untitled)"
+
+
+def _json(d: dict) -> str:
+    import json
+    return json.dumps(d)
+
+
+def _f(name: str, desc: str, props: dict | None = None, req: list | None = None) -> dict:
+    return {"type": "function", "function": {"name": name, "description": desc, "parameters": {
+        "type": "object", "properties": props or {}, **({"required": req} if req else {})}}}
+
+
+S = {"type": "string"}
+TOOLS = {
+    "outlook": [
+        _f("outlook_search", "Search the user's Outlook mail (read-only); empty query = latest mail.", {"query": S}),
+        _f("outlook_read", "Read one Outlook mail in full, by the id outlook_search gave.", {"message_id": S}, ["message_id"]),
+        _f("outlook_events", "The user's Outlook calendar events between two dates (read-only), default next 7 days.",
+           {"start": S, "end": S}),
+    ],
+    "spotify": [
+        _f("spotify_now", "What's playing on the user's Spotify right now."),
+        _f("spotify_control", "Play, pause, next or previous on the user's Spotify.",
+           {"action": {"type": "string", "enum": ["play", "pause", "next", "previous"]}}, ["action"]),
+        _f("spotify_play", "Search Spotify and play the best match, e.g. query='lofi beats', kind='playlist'.",
+           {"query": S, "kind": {"type": "string", "enum": ["track", "album", "artist", "playlist"]}}, ["query"]),
+    ],
+    "dropbox": [
+        _f("dropbox_search", "Search the user's Dropbox files by name (read-only).", {"query": S}, ["query"]),
+        _f("dropbox_read", "Read a text file from Dropbox by its path, e.g. '/Notes/todo.txt'.", {"path": S}, ["path"]),
+    ],
+    "notion": [
+        _f("notion_search", "Search the Notion pages the user shared with Sightgeist; empty query = recent.", {"query": S}),
+        _f("notion_read", "Read a Notion page's text by the id notion_search gave.", {"page_id": S}, ["page_id"]),
+    ],
+}
