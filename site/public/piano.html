@@ -38,6 +38,7 @@
 </header>
 <div id="stage"><div style="text-align:center"><div id="now">♪</div><div id="count">0 notes</div></div></div>
 <div id="keys"></div>
+<div style="position:fixed;bottom:4px;right:10px;font-size:11px;opacity:.35">Piano sound: Salamander Grand Piano by Alexander Holm (CC-BY 3.0)</div>
 <script>
 // 36 plain keys = three octaves from `low`; ← → slide them one octave. Sightgeist's play_midi
 // tool uses exactly this layout (core/src/sightgeist_core/midi.py), so keep the two in step.
@@ -67,30 +68,59 @@ function layout() {
 }
 addEventListener("resize", layout); layout();
 
-// ---- sound: a small piano-ish synth (no samples to load) ----
+// ---- sound: Salamander Grand Piano samples (CC-BY, Alexander Holm), one every 3 semitones,
+// pitched to the notes between; a small synth stands in until they load or if they can't ----
 let ctx, master;
 function audio() {
   if (!ctx) {
     ctx = new AudioContext();
-    master = ctx.createDynamicsCompressor(); master.connect(ctx.destination);
+    master = ctx.createGain(); master.gain.value = 0.7;
+    const comp = ctx.createDynamicsCompressor(); master.connect(comp).connect(ctx.destination);
+    loadSamples();
   }
   if (ctx.state === "suspended") ctx.resume();
   return ctx;
 }
+const SAMPLES = {};  // midi note -> AudioBuffer
+const SAMPLE_URL = "https://tonejs.github.io/audio/salamander/";
+function loadSamples() {
+  const names = ["C", "Ds", "Fs", "A"], steps = [0, 3, 6, 9];
+  for (let n = 21; n <= 108; n++) {
+    const k = steps.indexOf(n % 12); if (k < 0) continue;
+    const file = names[k] + (Math.floor(n / 12) - 1) + ".mp3";
+    fetch(SAMPLE_URL + file).then((r) => r.ok ? r.arrayBuffer() : Promise.reject())
+      .then((b) => ctx.decodeAudioData(b)).then((buf) => { SAMPLES[n] = buf; }).catch(() => {});
+  }
+}
+function nearest(n) {
+  for (let d = 0; d <= 6; d++) { if (SAMPLES[n - d]) return n - d; if (SAMPLES[n + d]) return n + d; }
+  return null;
+}
+audio();  // start loading the samples right away (decoding works before the first key; sound starts on it)
+
 const sounding = {};
 function noteOn(n) {
-  const a = audio(), t = a.currentTime, f = 440 * Math.pow(2, (n - 69) / 12);
+  const a = audio(), t = a.currentTime;
   const g = a.createGain(); g.connect(master);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(0.28, t + 0.005);
-  g.gain.exponentialRampToValueAtTime(0.09, t + 0.35);
-  const oscs = [[1, "triangle", 1], [2, "sine", 0.35], [3, "sine", 0.12]].map(([h, type, v]) => {
-    const o = a.createOscillator(), og = a.createGain();
-    o.type = type; o.frequency.value = f * h; og.gain.value = v; o.connect(og).connect(g); o.start(t); return o;
-  });
+  const src = nearest(n);
+  let stopNodes;
+  if (src !== null) {
+    const b = a.createBufferSource(); b.buffer = SAMPLES[src];
+    b.playbackRate.value = Math.pow(2, (n - src) / 12);
+    g.gain.value = 0.9; b.connect(g); b.start(t); stopNodes = [b];
+  } else {
+    const f = 440 * Math.pow(2, (n - 69) / 12);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.28, t + 0.005);
+    g.gain.exponentialRampToValueAtTime(0.09, t + 0.35);
+    stopNodes = [[1, "triangle", 1], [2, "sine", 0.35], [3, "sine", 0.12]].map(([h, type, v]) => {
+      const o = a.createOscillator(), og = a.createGain();
+      o.type = type; o.frequency.value = f * h; og.gain.value = v; o.connect(og).connect(g); o.start(t); return o;
+    });
+  }
   sounding[n]?.stop(); sounding[n] = { stop() {
     const s = a.currentTime; g.gain.cancelScheduledValues(s); g.gain.setValueAtTime(g.gain.value, s);
-    g.gain.exponentialRampToValueAtTime(0.0001, s + 0.25); oscs.forEach((o) => o.stop(s + 0.3)); } };
+    g.gain.exponentialRampToValueAtTime(0.0001, s + 0.35); stopNodes.forEach((o) => o.stop(s + 0.4)); } };
   els[n]?.classList.add("on");
 }
 function noteOff(n) { sounding[n]?.stop(); delete sounding[n]; els[n]?.classList.remove("on"); }
