@@ -17,6 +17,7 @@ dependencies = [
     "uiautomation>=2.0; sys_platform == 'win32'",
     "python-dotenv>=1.2.4",
     "uvicorn[standard]>=0.58.0",
+    "pyobjc-framework-eventkit>=13.1 ; sys_platform == 'darwin'",
 ]
 
 [build-system]

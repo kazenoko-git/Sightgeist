@@ -4,5 +4,9 @@
 <dict>
   <key>NSMicrophoneUsageDescription</key>
   <string>Sightgeist listens when you tap the mic, so you can talk to it instead of typing.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key>
+  <string>Sightgeist reads your calendars when you ask about your schedule. It never changes them.</string>
+  <key>NSCalendarsUsageDescription</key>
+  <string>Sightgeist reads your calendars when you ask about your schedule. It never changes them.</string>
 </dict>
 </plist>

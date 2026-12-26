@@ -526,6 +526,19 @@ wheels = [
 ]
 
 [[package]]
+name = "pyobjc-framework-eventkit"
+version = "13.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "pyobjc-core" },
+    { name = "pyobjc-framework-cocoa" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/7f/f9/e783d5e1586aaf4c89941170a55a0225c80fb83251534ddd4688079f9add/pyobjc_framework_eventkit-13.1.tar.gz", hash = "sha256:7d4f726e2db8bc992dc2990176fb16d23a48a94a479cd95db17a791b641026ea", size = 33578, upload-time = "2026-11-24T20:25:28.844Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/03/94/fd94c937503e21061a9c2f74ddb5543335b49916ff2d9d3bce0f09effa55/pyobjc_framework_eventkit-13.1-py2.py3-none-any.whl", hash = "sha256:79faf103e40b7ad5b503fe6c488e1c3c5a07dccf5a5ac24877182b7266754d55", size = 6925, upload-time = "2026-11-24T20:17:27.296Z" },
+]
+
+[[package]]
 name = "pyobjc-framework-quartz"
 version = "13.1"
 source = { registry = "https://pypi.org/simple" }
@@ -634,6 +647,7 @@ dependencies = [
     { name = "pillow" },
     { name = "pyobjc-framework-applicationservices", marker = "sys_platform == 'darwin'" },
     { name = "pyobjc-framework-cocoa", marker = "sys_platform == 'darwin'" },
+    { name = "pyobjc-framework-eventkit", marker = "sys_platform == 'darwin'" },
     { name = "pyobjc-framework-quartz", marker = "sys_platform == 'darwin'" },
     { name = "python-dotenv" },
     { name = "uiautomation", marker = "sys_platform == 'win32'" },
@@ -652,6 +666,7 @@ requires-dist = [
     { name = "pillow", specifier = ">=13.0.0" },
     { name = "pyobjc-framework-applicationservices", marker = "sys_platform == 'darwin'", specifier = ">=13.1" },
     { name = "pyobjc-framework-cocoa", marker = "sys_platform == 'darwin'", specifier = ">=13.1" },
+    { name = "pyobjc-framework-eventkit", marker = "sys_platform == 'darwin'", specifier = ">=13.1" },
     { name = "pyobjc-framework-quartz", marker = "sys_platform == 'darwin'", specifier = ">=13.1" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "uiautomation", marker = "sys_platform == 'win32'", specifier = ">=2.0" },
