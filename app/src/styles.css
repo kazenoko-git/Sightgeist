@@ -26,7 +26,7 @@ html, body { background: transparent; height: 100%; overflow: hidden; user-selec
 button { all: unset; cursor: pointer; display: grid; place-items: center; }
 
 /* keyboard focus: a clear ring, only when navigating with the keyboard */
-button:focus-visible, .switch:has(input:focus-visible) i, .row input:focus-visible {
+button:focus-visible, .switch:has(input:focus-visible) i {
   outline: 2px solid color-mix(in srgb, var(--accent) 80%, transparent); outline-offset: 2px; }
 button:active:not([disabled]) { transform: scale(.94); }
 button { transition: transform var(--fast) var(--ease); }
@@ -214,12 +214,33 @@ body[data-expanded]:not([data-page="chat"]) .bar { display: none; }
 .hint { font-size: 13px; color: var(--muted); line-height: 1.45; }
 .row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
 .row input[type=password] { flex: 1; height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--edge);
-  background: rgba(255,255,255,.05); color: var(--text); font: inherit; outline: none; }
-.btn { height: 34px; padding: 0 14px; border-radius: 9px; background: var(--persist); color: #0b1020; font-size: 13.5px; font-weight: 600; }
+  background: rgba(255,255,255,.05); color: var(--text); font: inherit; outline: none;
+  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease), background-color var(--fast); }
+.row input[type=password]:hover { background: rgba(255,255,255,.07); }
+.row input[type=password]:focus { border-color: color-mix(in srgb, var(--persist) 70%, transparent); box-shadow: 0 0 0 3px rgba(124,156,255,.18); }
+.row input::placeholder { color: var(--muted); }
+.btn { height: 32px; padding: 0 14px; border-radius: 9px; background: var(--persist); color: #0b1020; font-size: 13px; font-weight: 600; white-space: nowrap;
+  transition: background-color var(--fast) var(--ease), color var(--fast) var(--ease), box-shadow var(--fast) var(--ease), transform var(--fast) var(--ease); }
+.btn:hover:not([disabled]) { background: #93aeff; box-shadow: 0 2px 10px rgba(124,156,255,.28); }
 .btn.ghost { background: rgba(255,255,255,.08); color: var(--text); font-weight: 500; }
+.btn.ghost:hover:not([disabled]) { background: rgba(255,255,255,.13); box-shadow: none; }
 .btn[disabled] { opacity: .4; cursor: default; }
+.btn[data-off]:hover { background: rgba(255,90,90,.16); color: #ff9b9b; }
 .list { display: flex; flex-direction: column; gap: 1px; border-radius: 12px; overflow: hidden; margin-top: 6px; }
-.item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: rgba(255,255,255,.04); font-size: 14px; }
+.item { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 14px; background: rgba(255,255,255,.04); font-size: 14px;
+  transition: background-color var(--fast) var(--ease); }
+.item:hover { background: rgba(255,255,255,.06); }
+.item .sub { margin-top: 1px; line-height: 1.35; }
+
+/* Connections: a status dot says it at a glance (connected, signing in, available, coming soon) */
+#connections .item::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.28); transition: background-color var(--mid), box-shadow var(--mid); }
+#connections .item:has([data-off])::before { background: #6fdc8c; box-shadow: 0 0 0 3px rgba(111,220,140,.16); }
+#connections .item:has([data-off]) .sub { color: rgba(111,220,140,.85); }
+#connections .item:has(.btn.ghost[data-on])::before { background: #ffc46b; box-shadow: none; animation: breathe 1.2s ease-in-out infinite; }
+#connections .item:has(.btn[disabled])::before { opacity: .45; }
+#connections .item:has(.btn[disabled]) .grow { opacity: .7; }
+#connections .item.bad-note::before { display: none; }
 .item .grow { flex: 1; min-width: 0; }
 .item .sub { font-size: 12px; color: var(--muted); }
 .item .x { width: 24px; height: 24px; border-radius: 50%; color: var(--muted); }
@@ -237,12 +258,16 @@ body[data-expanded]:not([data-wide]) .bar { margin: 6px 10px 10px; }
 body[data-expanded]:not([data-wide]) .stage { background: var(--glass); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-radius: 20px; }
 
 /* switch (replaces the checkbox) */
-.switch { justify-content: space-between; padding: 10px 14px; background: rgba(255,255,255,.04); border-radius: 12px; cursor: pointer; }
+.switch { justify-content: space-between; padding: 10px 14px; background: rgba(255,255,255,.04); border-radius: 12px; cursor: pointer;
+  transition: background-color var(--fast) var(--ease); }
+.switch:hover { background: rgba(255,255,255,.06); }
+.switch:active i::after { width: 24px; } /* the knob stretches a little while pressed, like macOS */
+.switch:active input:checked + i::after { transform: translateX(12px); }
 .switch .grow { flex: 1; }
 .switch input { position: absolute; opacity: 0; pointer-events: none; }
-.switch i { position: relative; width: 40px; height: 24px; border-radius: 12px; background: rgba(255,255,255,.16); transition: background .2s; flex: none; }
+.switch i { position: relative; width: 40px; height: 24px; border-radius: 12px; background: rgba(255,255,255,.16); transition: background-color var(--mid) var(--ease); flex: none; }
 .switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 20px; height: 20px; border-radius: 50%;
-  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); transition: transform .22s cubic-bezier(.3,.7,.4,1); }
+  background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.35); transition: transform var(--slow) var(--ease), width var(--fast) var(--ease); }
 .switch input:checked + i { background: var(--persist); }
 .switch input:checked + i::after { transform: translateX(16px); }
 
