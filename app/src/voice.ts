@@ -16,9 +16,16 @@ const LOUD = 0.02; // RMS above this counts as speech
 export type Recording = { stop: () => void; cancel: () => void };
 
 export async function record(onDone: (wav: Blob) => void, onLevel?: (rms: number) => void): Promise<Recording> {
-  const stream = await navigator.mediaDevices.getUserMedia({
-    audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
-  });
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+    });
+  } catch (err) {
+    // Some (Windows) drivers reject these settings: a plain request still works there.
+    if ((err as Error).name === "NotAllowedError") throw err;
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  }
   const ctx = new AudioContext();
   const src = ctx.createMediaStreamSource(stream);
   const proc = ctx.createScriptProcessor(4096, 1, 1);

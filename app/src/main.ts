@@ -181,8 +181,13 @@ async function startListening() {
     body.dataset.listening = "";
   } catch (err) {
     rec = null;
-    // macOS only lists an app under Microphone after it has asked once, so point to the reset, not to Settings.
-    say("I can't use the microphone. macOS didn't let me ask. If you launch me from a terminal, run `tccutil reset Microphone` for that terminal, restart me and tap the mic again: macOS will ask you to allow it.");
+    const e = err as Error;
+    const detail = `(${e?.name || "error"}: ${e?.message || err})`;
+    if (navigator.userAgent.includes("Mac"))
+      // macOS only lists an app under Microphone after it has asked once, so point to the reset, not to Settings.
+      say(`I can't use the microphone ${detail}. If you launch me from a terminal, run \`tccutil reset Microphone\` for that terminal, restart me and tap the mic again: macOS will ask you to allow it.`);
+    else
+      say(`I can't use the microphone ${detail}. Check Settings → Privacy & security → Microphone (\"Let desktop apps access your microphone\") and that a microphone is turned on in Sound settings.`);
     console.error(err);
   }
 }
