@@ -81,7 +81,13 @@ async def ws(socket: WebSocket) -> None:
 
 
 def main() -> None:
-    logging.basicConfig(level=logging.INFO)
+    # Also log to ~/.sightgeist/core.log: a packaged app has no terminal to read.
+    from logging.handlers import RotatingFileHandler
+    from .config import STATE_DIR
+    STATE_DIR.mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(level=logging.INFO, handlers=[
+        logging.StreamHandler(),
+        RotatingFileHandler(STATE_DIR / "core.log", maxBytes=2_000_000, backupCount=1, encoding="utf-8")])
     # remember the app the user was in, since the pill takes focus while they type
     if sys.platform == "darwin":
         from .perception import start_front_tracking
