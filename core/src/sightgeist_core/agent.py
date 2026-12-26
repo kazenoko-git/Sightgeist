@@ -354,6 +354,22 @@ class Agent:
         self._wants_answer = answers["answer"]["noul"] >= 0.5
         return answers["voice"]["noul"] >= 0.5, think, answers["pixels"]["noul"] >= 0.5
 
+    async def is_done(self, request: str, turn: list, screen: str) -> bool:
+        """After an action: does the screen now show the whole request done? Strict, so a
+        multi-step task isn't cut short; on any error, keep going."""
+        steps = [f"{c['function']['name']} {c['function']['arguments'][:100]}"
+                 for m in turn if m.get("tool_calls") for c in m["tool_calls"]][-8:]
+        try:
+            v = await self.sarvam.decide({"request": request[:600], "actions_taken": steps,
+                                          "screen_now": screen[:4000]}, {"done": {"type": "noul", "instructions":
+                "Has EVERY part of the request been carried out, judging by the actions taken and the screen now? "
+                "Yes only if nothing is left to do. No if any part is still missing, if the request asks to "
+                "send/post/buy/delete and that hasn't happened, or if you can't tell."}})
+            return v["done"]["noul"] >= 0.8
+        except Exception as e:
+            log.warning("done check failed: %s", e)
+            return False
+
     async def make_plan(self, request: str, screen: str, progress: str = "") -> str:
         """The planner: sarvam-105b WITH reasoning, no tools, runs in parallel with
         the fast executor. Called once per task, again only when the executor is stuck."""
@@ -502,8 +518,21 @@ class Agent:
         if self._multistep and effort == "none":
             planner = asyncio.create_task(self.make_plan(text, first["content"]))
             log.info("planner started")
+        just_acted = done_said = False
         for step in range(MAX_STEPS):
             system = first if step == 0 else await look()
+            if just_acted and not done_said and await self.is_done(text, turn, system["content"]):
+                # Checked in code, not left to the model: it used to finish the job, not notice,
+                # and wander off "fixing" a screen that was already right.
+                done_said = True
+                log.info("done check: request complete, stopping")
+                turn.append({"role": "user", "content": "(system) The screen shows the request is complete. "
+                             "Do not act again. Reply in one short sentence saying what you did."})
+                msg = await self.sarvam.chat([system, *past, *turn], reasoning_effort="none", max_tokens=300)
+                reply = (msg.get("content") or "").strip() or "Done."
+                turn.append({"role": "assistant", "content": reply})
+                break
+            just_acted = False
             if planner is not None and planner.done():
                 try:
                     plan = planner.result()
@@ -534,6 +563,8 @@ class Agent:
             used_tools = True
             drew = drew or any(c["function"]["name"] in ("draw", "update_mark") for c in calls)
             acted = acted or any(c["function"]["name"] in ("click", "click_point", "drag", "type_text", "press_keys", "scroll", "open_app", "open_url", "set_board") for c in calls)
+            just_acted = any(c["function"]["name"] in ("click", "click_point", "drag", "type_text", "press_keys",
+                                                         "scroll", "open_app", "open_url") for c in calls)
             for call in calls:
                 result = await self._run_tool(call, emit)
                 turn.append({"role": "tool", "tool_call_id": call["id"], "content": result})
