@@ -181,7 +181,7 @@ function renderConnections() {
     const st = id && conn?.status[id];
     const sub = st && st.connected ? `Connected as ${esc(st.account)}` : what;
     const btn = !id || !conn?.ready ? '<button type="button" class="btn ghost" disabled>Soon</button>'
-      : waiting.has(id) ? '<button type="button" class="btn ghost" disabled>Waiting for browser…</button>'
+      : waiting.has(id) ? `<button type="button" class="btn ghost" data-on="${id}" title="Open Google sign-in again">Waiting… retry</button>`
       : st && st.connected ? `<button type="button" class="btn ghost" data-off="${id}">Disconnect</button>`
       : `<button type="button" class="btn" data-on="${id}">Connect</button>`;
     return `<div class="item"><span class="grow">${name}<div class="sub">${sub}</div></span>${btn}</div>`;
