@@ -86,7 +86,8 @@ def click(el) -> str:
     """Invoke the element through UI Automation if it supports it, else click its centre."""
     if el.role not in ("Edit", "ComboBox", "Document"):
         try:
-            el.ref.GetInvokePattern().Invoke()
+            from .perception_win import run_uia
+            run_uia(lambda: el.ref.GetInvokePattern().Invoke())
             return f"pressed #{el.id}"
         except Exception:
             pass
@@ -96,7 +97,8 @@ def click(el) -> str:
 
 def focus(el) -> None:
     try:
-        el.ref.SetFocus()
+        from .perception_win import run_uia
+        run_uia(el.ref.SetFocus)
     except Exception:
         click_at(*el.center)
     time.sleep(0.05)

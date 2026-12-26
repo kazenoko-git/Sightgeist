@@ -12,6 +12,8 @@ import threading
 import time
 from dataclasses import dataclass
 
+from concurrent.futures import ThreadPoolExecutor
+
 import uiautomation as auto
 
 from .actions_win import scale
@@ -64,6 +66,19 @@ def _process_name(hwnd) -> str:
     return buf.value.rsplit("\\", 1)[-1].lower() if ok else ""
 
 
+# UI Automation is COM: its objects only work on the thread that made them. Every call
+# (reading, Invoke, SetFocus) goes through this one long-lived thread.
+def _init_thread() -> None:
+    auto.UIAutomationInitializerInThread().__enter__()  # stays initialised for the thread's life
+
+
+_uia = ThreadPoolExecutor(max_workers=1, thread_name_prefix="uia", initializer=_init_thread)
+
+
+def run_uia(fn, *args):
+    return _uia.submit(fn, *args).result()
+
+
 # The pill takes focus while the user types, so remember the last window that was NOT ours.
 _last = {"hwnd": None}
 
@@ -107,8 +122,7 @@ class Screen:
         self.taken_at = 0.0
 
     def snapshot(self, screen_w: float = 99999, screen_h: float = 99999) -> str:
-        with auto.UIAutomationInitializerInThread():
-            return self._snapshot(screen_w, screen_h)
+        return run_uia(self._snapshot, screen_w, screen_h)
 
     def _snapshot(self, screen_w, screen_h) -> str:
         hwnd = _last["hwnd"] or user32.GetForegroundWindow()
@@ -173,10 +187,11 @@ class Screen:
     def signature(self) -> tuple:
         """Cheap fingerprint (window, title, focused control) to notice when nothing changed."""
         hwnd = _last["hwnd"] or user32.GetForegroundWindow()
+        def focused():
+            f = auto.GetFocusedControl()
+            return (f.ControlTypeName, f.Name) if f else None
         try:
-            with auto.UIAutomationInitializerInThread():
-                f = auto.GetFocusedControl()
-                fv = (f.ControlTypeName, f.Name) if f else None
+            fv = run_uia(focused)
         except Exception:
             fv = None
         return (hwnd, _title(hwnd), fv)
