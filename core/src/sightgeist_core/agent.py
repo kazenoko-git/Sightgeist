@@ -410,8 +410,8 @@ class Agent:
               "each one action. Prefer direct routes: open_url with a search URL (e.g. youtube.com/results?search_query=...) "
               "over typing into pages, web_search for lookups, system_info for specs, open_app to switch apps "
               "(never cmd+tab). "
-              "If the user asks Sightgeist to play a piece on the piano, plan: web_search for a .mid download, then "
-              "play_midi with that link (try another result if one fails); never a video instead. "
+              "If the user asks Sightgeist to play a piece on the piano, plan one step: play_midi with the piece's name "
+              "(it finds the file itself); never a video instead. "
               "Never open System Settings or password apps unless the request is about them. "
               "End with 'Done when: ...'. No other text."
         )
@@ -555,6 +555,7 @@ class Agent:
         step = -1
         arrows = 0  # arrow-key presses this turn (a keyboard game), for the closing line
         stuck_run = 0
+        searches = 0  # past 4 in one task, a search counts as stuck
         while (step := step + 1) < MAX_STEPS and stuck_run < STUCK_LIMIT:
             system = first if step == 0 else await look()
             if just_acted and not done_said and await self.is_done(text, turn, system["content"]):
@@ -614,7 +615,9 @@ class Agent:
             for call in calls:
                 result = await self._run_tool(call, emit)
                 turn.append({"role": "tool", "tool_call_id": call["id"], "content": result})
-                stuck = result.startswith(("skipped", "blocked", "error")) or "nothing visibly changed" in result
+                searches += call["function"]["name"] == "web_search"
+                stuck = (result.startswith(("skipped", "blocked", "error")) or "nothing visibly changed" in result
+                         or (call["function"]["name"] == "web_search" and searches > 4))
                 stuck_run = stuck_run + 1 if stuck else 0
                 if not stuck and call["function"]["name"] in ("click", "click_point", "type_text", "press_keys", "open_url", "open_app"):
                     clean_steps += 1
@@ -865,7 +868,9 @@ class Agent:
         if name == "play_midi":
             await emit({"type": "cursor", "label": "Getting the music"})
             try:
-                ns = midi.notes(await midi.fetch(args.get("source", "")))
+                src = (args.get("source") or "").strip()
+                data = await midi.fetch(src) if src else (await midi.find(args.get("piece") or ""))[0]
+                ns = midi.notes(data)
             except Exception as e:
                 return f"error: {str(e)[:200]}"
             if not ns:
