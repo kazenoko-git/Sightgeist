@@ -14,6 +14,7 @@ export type CoreEvent =
   | { type: "need_key" }
   | { type: "key_saved" }
   | { type: "settings"; [k: string]: unknown }
+  | { type: "connections"; [k: string]: unknown }
   | { type: "error"; message: string };
 
 const URL = "ws://127.0.0.1:8765/ws";

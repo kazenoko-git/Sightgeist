@@ -180,3 +180,4 @@ body[data-expanded] .chat > * { animation: fadein .26s ease-out; }
 @keyframes fadein { from { opacity: 0; } }
 body[data-leaving] .chat > * { opacity: 0; transition: opacity .12s; }
 .page.on { animation: fadein .18s ease-out; }
+.bad-note { color: #ff8a80; font-size: 13px; }

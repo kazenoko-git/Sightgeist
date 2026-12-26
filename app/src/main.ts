@@ -163,18 +163,39 @@ $("#key-save").addEventListener("click", () => {
 $("#speak-toggle").addEventListener("change", (e) => setSpeaking((e.target as HTMLInputElement).checked));
 
 // The services Sightgeist will connect to (sign-in comes in the next steps).
-const SERVICES = [
-  ["Gmail", "Read and search your mail"], ["Google Calendar", "Your events and free time"],
-  ["Google Drive", "Find and read your files"], ["GitHub", "Repos, issues, pull requests"],
-  ["Apple Calendar", "Calendars on this Mac"], ["Outlook", "Microsoft mail and calendar"],
-  ["Spotify", "Play, pause and search music"], ["Dropbox", "Find and read your files"],
-  ["Notion", "Pages you choose to share"], ["Slack", "Messages and channels"],
+// [id, name, what]; an id means it can be connected now, the rest are coming next.
+const SERVICES: [string | null, string, string][] = [
+  ["gmail", "Gmail", "Read and search your mail"], ["calendar", "Google Calendar", "Your events and free time"],
+  ["drive", "Google Drive", "Find and read your files"], [null, "GitHub", "Repos, issues, pull requests"],
+  [null, "Apple Calendar", "Calendars on this Mac"], [null, "Outlook", "Microsoft mail and calendar"],
+  [null, "Spotify", "Play, pause and search music"], [null, "Dropbox", "Find and read your files"],
+  [null, "Notion", "Pages you choose to share"], [null, "Slack", "Messages and channels"],
 ];
+type Conn = { ready: boolean; status: Record<string, { connected: boolean; account: string }>; error?: string };
+let conn: Conn | null = null;
+const waiting = new Set<string>(); // services whose sign-in is open in the browser
 function renderConnections() {
-  $("#connections").innerHTML = SERVICES.map(([name, what]) =>
-    `<div class="item"><span class="grow">${name}<div class="sub">${what}</div></span>` +
-    `<button type="button" class="btn ghost" disabled>Soon</button></div>`).join("");
+  if (!conn) send({ type: "connections" });
+  const err = conn?.error ? `<div class="item bad-note">${esc(conn.error)}</div>` : "";
+  $("#connections").innerHTML = err + SERVICES.map(([id, name, what]) => {
+    const st = id && conn?.status[id];
+    const sub = st && st.connected ? `Connected as ${esc(st.account)}` : what;
+    const btn = !id || !conn?.ready ? '<button type="button" class="btn ghost" disabled>Soon</button>'
+      : waiting.has(id) ? '<button type="button" class="btn ghost" disabled>Waiting for browser…</button>'
+      : st && st.connected ? `<button type="button" class="btn ghost" data-off="${id}">Disconnect</button>`
+      : `<button type="button" class="btn" data-on="${id}">Connect</button>`;
+    return `<div class="item"><span class="grow">${name}<div class="sub">${sub}</div></span>${btn}</div>`;
+  }).join("");
 }
+$("#connections").addEventListener("click", (e) => {
+  const b = (e.target as HTMLElement).closest<HTMLElement>("[data-on],[data-off]");
+  if (!b) return;
+  const id = b.dataset.on || b.dataset.off!;
+  if (b.dataset.on) waiting.add(id);
+  send({ type: b.dataset.on ? "connect" : "disconnect", service: id });
+  if (conn) conn.error = undefined;
+  renderConnections();
+});
 
 const toggle = () => (expanded() ? collapse() : expand());
 
@@ -232,6 +253,7 @@ const send = connectCore((e) => {
       audio.play();
       break;
     case "settings": renderSettings(e as unknown as Settings); break;
+    case "connections": conn = e as unknown as Conn; waiting.clear(); renderConnections(); break;
     case "need_key":
       // First launch of a downloaded app: no key yet. The next thing typed is the key,
       // sent straight to the core and never shown as a chat bubble.
