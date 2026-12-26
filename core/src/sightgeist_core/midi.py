@@ -77,7 +77,7 @@ async def find(piece: str) -> tuple[bytes, str]:
         slugs = list(dict.fromkeys(re.findall(r'href="(/[a-z0-9-]+-mid)"', r.text)))
         slugs.sort(key=lambda sl: -sum(w in sl for w in words))  # most words of the name first
         for sl in slugs[:5]:
-            if words and not any(w in sl for w in words):
+            if sum(w in sl for w in words) < max(1, -(-len(words) * 2 // 3)):  # most of the name must match
                 break
             page = await http.get("https://bitmidi.com" + sl)
             for link in re.findall(r'href="(/uploads/\d+\.mid)"', page.text)[:1]:
