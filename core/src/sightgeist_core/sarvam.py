@@ -117,7 +117,10 @@ class Sarvam:
     async def dictate(self, audio: bytes, filename: str = "speech.wav") -> tuple[str, str]:
         """Saaras hears it, Sarvam 105B tidies it (fillers, self-corrections, punctuation).
         Clips up to 30 s. Returns (text, language)."""
-        d = await self._post("/v2/dictate", files={"file": (filename, audio, "audio/wav")})
+        # translit: Indian languages come out in English letters ("Kal subah 10 baje..."), which
+        # any app, search box or other model reads; English stays English.
+        d = await self._post("/v2/dictate", files={"file": (filename, audio, "audio/wav")},
+                             data={"mode": "translit"})
         return (d.get("text") or d.get("transcript") or "").strip(), d.get("language_code") or "en-IN"
 
     # ---- Mayura: translation --------------------------------------------
