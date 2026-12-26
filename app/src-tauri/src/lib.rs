@@ -118,6 +118,30 @@ fn start_core() -> Option<Child> {
     }
 }
 
+/// WebView2 refuses getUserMedia (NotAllowedError) unless the app answers its permission
+/// request. Allow the microphone, and only the microphone, for our own page: the same
+/// thing wry already does on macOS.
+#[cfg(windows)]
+fn allow_microphone(win: &tauri::WebviewWindow) {
+    let _ = win.with_webview(|wv| unsafe {
+        use webview2_com::Microsoft::Web::WebView2::Win32::*;
+        use webview2_com::PermissionRequestedEventHandler;
+        let Ok(core) = wv.controller().CoreWebView2() else { return };
+        let handler = PermissionRequestedEventHandler::create(Box::new(|_, args| {
+            if let Some(args) = args {
+                let mut kind = COREWEBVIEW2_PERMISSION_KIND::default();
+                args.PermissionKind(&mut kind)?;
+                if kind == COREWEBVIEW2_PERMISSION_KIND_MICROPHONE {
+                    args.SetState(COREWEBVIEW2_PERMISSION_STATE_ALLOW)?;
+                }
+            }
+            Ok(())
+        }));
+        let mut token = Default::default();
+        let _ = core.add_PermissionRequested(&handler, &mut token);
+    });
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -128,6 +152,8 @@ pub fn run() {
         .setup(|app| {
             *app.state::<Core>().0.lock().unwrap() = start_core();
             let Some(bar) = app.get_webview_window("bar") else { return Ok(()) };
+            #[cfg(windows)]
+            allow_microphone(&bar);
             // Start at bottom-middle.
             if let Some((_, p)) = anchors(&bar)?.get(3).copied() {
                 bar.set_position(p)?;
