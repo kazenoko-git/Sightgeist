@@ -549,7 +549,8 @@ class Agent:
         clean_steps = 0  # actions that went fine; past 2, a late plan is out of date
         just_acted = done_said = False
         step = -1
-        while (step := step + 1) < (MAX_GAME_STEPS if self._board else MAX_STEPS):  # a game is many moves
+        arrows = 0  # arrow-key presses this turn: a keyboard game (2048, Tetris...) is many moves too
+        while (step := step + 1) < (MAX_GAME_STEPS if self._board or arrows >= 3 else MAX_STEPS):
             system = first if step == 0 else await look()
             if just_acted and not done_said and await self.is_done(text, turn, system["content"]):
                 # Checked in code, not left to the model: it used to finish the job, not notice,
@@ -603,6 +604,8 @@ class Agent:
             acted = acted or any(c["function"]["name"] in ("click", "click_point", "drag", "type_text", "press_keys", "scroll", "open_app", "open_url", "set_board") for c in calls)
             just_acted = any(c["function"]["name"] in ("click", "click_point", "drag", "type_text", "press_keys",
                                                          "scroll", "open_app", "open_url") for c in calls)
+            arrows += sum(1 for c in calls if c["function"]["name"] == "press_keys" and re.search(
+                r"\b(up|down|left|right|arrow\w*)\b", c["function"]["arguments"], re.I))
             for call in calls:
                 result = await self._run_tool(call, emit)
                 turn.append({"role": "tool", "tool_call_id": call["id"], "content": result})
@@ -622,7 +625,7 @@ class Agent:
             planner.cancel()
         if not reply and not used_tools:
             reply = "Sorry, I got stuck on that one. Could you rephrase or break it into smaller steps?"
-        elif not reply and self._board:
+        elif not reply and (self._board or arrows >= 3):
             reply = "That's as far as I go in one go. Say \"continue\" and I'll keep playing."
         elif not reply:
             reply = "I couldn't finish that one. Tell me to continue, or try a simpler request."
