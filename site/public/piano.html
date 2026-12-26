@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" type="image/png" href="/icon.png" />
+<title>Sightgeist · piano</title>
+<style>
+  :root { --cv: #ff8a3d; --blue: #7c9cff; --bg: #1c1c1e; --fg: #f2f2f5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto 1fr auto; background: var(--bg);
+         color: var(--fg); font: 15px -apple-system, "Segoe UI", sans-serif; user-select: none; overflow: hidden; }
+  header { display: flex; align-items: center; gap: 12px; padding: 18px 24px; }
+  header img { width: 34px; height: 34px; }
+  header b { font-size: 18px; }
+  header .hint { margin-left: auto; opacity: .55; font-size: 13px; }
+  #stage { display: grid; place-items: center; }
+  #now { font-size: 64px; font-weight: 700; letter-spacing: -1px; min-height: 80px; color: var(--cv);
+         transition: opacity .3s; text-shadow: 0 0 40px rgba(255,138,61,.35); }
+  #count { opacity: .5; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  #keys { position: relative; height: 210px; margin: 0 16px 22px; }
+  .k { position: absolute; bottom: 0; border-radius: 0 0 6px 6px; transition: background .06s, box-shadow .06s; }
+  .w { height: 100%; background: #f4f4f7; border: 1px solid #c9c9d2; z-index: 1; }
+  .b { height: 62%; background: #15151a; border: 1px solid #000; z-index: 2; }
+  .w.on { background: var(--cv); box-shadow: 0 0 22px rgba(255,138,61,.8); }
+  .b.on { background: #ff6a10; box-shadow: 0 0 18px rgba(255,138,61,.9); }
+  .zone { position: absolute; top: -8px; height: 4px; border-radius: 2px; background: var(--blue); opacity: .8;
+          transition: left .08s, width .08s; z-index: 3; }
+</style>
+</head>
+<body>
+<header>
+  <img src="/icon.png" alt="" /><b>Sightgeist piano</b>
+  <span class="hint">Keys 1–0, Q–P, A–L, Z–M play three octaves · ← → move the octaves · Sightgeist plays it with burst</span>
+</header>
+<div id="stage"><div style="text-align:center"><div id="now">♪</div><div id="count">0 notes</div></div></div>
+<div id="keys"></div>
+<script>
+// 36 plain keys = three octaves from `low`; ← → slide them one octave. Sightgeist's play_midi
+// tool uses exactly this layout (core/src/sightgeist_core/midi.py), so keep the two in step.
+const MAP = "1234567890qwertyuiopasdfghjklzxcvbnm";
+const FIRST = 21, LAST = 108;            // A0..C8, a full 88-key piano
+let low = 48;                            // C3: the lowest note the 36 keys reach
+const NAMES = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+const isBlack = (n) => [1,3,6,8,10].includes(n % 12);
+
+// ---- keyboard drawing ----
+const keysEl = document.getElementById("keys");
+const els = {};
+const whites = [];
+for (let n = FIRST; n <= LAST; n++) if (!isBlack(n)) whites.push(n);
+const zone = document.createElement("div"); zone.className = "zone"; keysEl.appendChild(zone);
+function layout() {
+  const W = keysEl.clientWidth / whites.length;
+  let wi = 0;
+  for (let n = FIRST; n <= LAST; n++) {
+    const el = els[n] || (els[n] = Object.assign(document.createElement("div"), { className: "k " + (isBlack(n) ? "b" : "w") }));
+    if (!el.isConnected) keysEl.appendChild(el);
+    if (isBlack(n)) { el.style.left = (wi * W - W * 0.32) + "px"; el.style.width = (W * 0.64) + "px"; }
+    else { el.style.left = (wi * W) + "px"; el.style.width = W + "px"; wi++; }
+  }
+  const x = (n) => { const i = whites.findIndex((w) => w >= n); return (i < 0 ? whites.length : i) * W; };
+  zone.style.left = x(low) + "px"; zone.style.width = (x(Math.min(low + 36, LAST + 1)) - x(low)) + "px";
+}
+addEventListener("resize", layout); layout();
+
+// ---- sound: a small piano-ish synth (no samples to load) ----
+let ctx, master;
+function audio() {
+  if (!ctx) {
+    ctx = new AudioContext();
+    master = ctx.createDynamicsCompressor(); master.connect(ctx.destination);
+  }
+  if (ctx.state === "suspended") ctx.resume();
+  return ctx;
+}
+const sounding = {};
+function noteOn(n) {
+  const a = audio(), t = a.currentTime, f = 440 * Math.pow(2, (n - 69) / 12);
+  const g = a.createGain(); g.connect(master);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(0.28, t + 0.005);
+  g.gain.exponentialRampToValueAtTime(0.09, t + 0.35);
+  const oscs = [[1, "triangle", 1], [2, "sine", 0.35], [3, "sine", 0.12]].map(([h, type, v]) => {
+    const o = a.createOscillator(), og = a.createGain();
+    o.type = type; o.frequency.value = f * h; og.gain.value = v; o.connect(og).connect(g); o.start(t); return o;
+  });
+  sounding[n]?.stop(); sounding[n] = { stop() {
+    const s = a.currentTime; g.gain.cancelScheduledValues(s); g.gain.setValueAtTime(g.gain.value, s);
+    g.gain.exponentialRampToValueAtTime(0.0001, s + 0.25); oscs.forEach((o) => o.stop(s + 0.3)); } };
+  els[n]?.classList.add("on");
+}
+function noteOff(n) { sounding[n]?.stop(); delete sounding[n]; els[n]?.classList.remove("on"); }
+
+// ---- input ----
+const down = {};  // physical key -> the note it started (so a later octave slide doesn't change it)
+let played = 0;
+const now = document.getElementById("now"), count = document.getElementById("count");
+addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
+    low = Math.max(24, Math.min(72, low + (e.key === "ArrowRight" ? 12 : -12)));  // C1..C5, as midi.py
+    layout(); e.preventDefault(); return;
+  }
+  const i = MAP.indexOf(e.key.toLowerCase());
+  if (i < 0) return;
+  e.preventDefault();
+  const n = low + i;
+  if (n < FIRST || n > LAST) return;
+  if (down[e.key.toLowerCase()] !== undefined) noteOff(down[e.key.toLowerCase()]);  // re-strike
+  down[e.key.toLowerCase()] = n;
+  noteOn(n);
+  played++;
+  now.textContent = NAMES[n % 12] + (Math.floor(n / 12) - 1);
+  count.textContent = played + " notes";
+});
+addEventListener("keyup", (e) => {
+  const k = e.key.toLowerCase();
+  if (down[k] !== undefined) { noteOff(down[k]); delete down[k]; }
+});
+</script>
+</body>
+</html>
