@@ -28,7 +28,7 @@ import logging
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
-from .agent import Agent
+from .agent import Agent, actions  # actions: this platform's typing and clicking
 from .config import HOST, PORT
 from .sarvam import Sarvam
 
@@ -104,6 +104,11 @@ async def ws(socket: WebSocket) -> None:
                     agent.forget_mark(msg.get("id", ""))
                 elif msg["type"] == "prompt":
                     await agent.turn(msg["text"], mode, emit, speak=bool(msg.get("speak")))
+                elif msg["type"] == "dictate":  # hold-to-dictate: type the cleaned text where the cursor is
+                    text, lang = await sarvam.dictate(base64.b64decode(msg["audio"]))
+                    if text:
+                        await asyncio.to_thread(actions.type_text, text)
+                    await emit({"type": "dictated", "text": text, "language": lang})
                 elif msg["type"] == "audio":
                     text, lang = await sarvam.stt(base64.b64decode(msg["audio"]), msg.get("filename", "speech.webm"))
                     await emit({"type": "transcript", "text": text, "language": lang})
