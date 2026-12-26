@@ -32,7 +32,26 @@
           <button type="button" data-page="settings">
             <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2L10 21h4l.6-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/></svg>Settings</button>
         </nav>
-        <div class="page on" id="page-chat"><div class="log" id="log"></div></div>
+        <div class="page on" id="page-chat"><div class="log" id="log"></div>
+          <!-- shown while the chat is empty -->
+          <div class="welcome" aria-label="New chat">
+            <svg class="ghost" viewBox="22 18 76 88" aria-hidden="true">
+              <ellipse cx="60" cy="101" rx="20" ry="3.2" fill="#000" opacity=".45"/>
+              <path d="M27 90 V56 a33 33 0 0 1 66 0 V90 q-5.5 7 -11 0 q-5.5 -7 -11 0 q-5.5 7 -11 0 q-5.5 -7 -11 0 q-5.5 7 -11 0 q-5.5 -7 -11 0z" fill="#f2f2f5"/>
+              <circle cx="47" cy="54" r="11.5" fill="#fff" stroke="#d6d6de" stroke-width="1.2"/>
+              <circle cx="50" cy="56" r="8" fill="#ff8a3d"/><circle cx="51.5" cy="56.5" r="3.6" fill="#1c1c1e"/><circle cx="53.5" cy="52.5" r="2" fill="#fff"/>
+              <circle cx="73" cy="54" r="11.5" fill="#fff" stroke="#d6d6de" stroke-width="1.2"/>
+              <circle cx="76" cy="56" r="8" fill="#7c9cff"/><circle cx="77.5" cy="56.5" r="3.6" fill="#1c1c1e"/><circle cx="79.5" cy="52.5" r="2" fill="#fff"/>
+            </svg>
+            <p class="welcome-title">What can I help with?</p>
+            <p class="hint">Ask anything, or try one of these.</p>
+            <div class="chips">
+              <button type="button" data-ask="What's on my calendar tomorrow?">What's on my calendar tomorrow?</button>
+              <button type="button" data-ask="Summarise my unread email">Summarise my unread email</button>
+              <button type="button" data-ask="Explain the quadratic formula with math">Explain the quadratic formula</button>
+            </div>
+          </div>
+        </div>
         <div class="page" id="page-connections">
           <h2>Connections</h2>
           <p class="hint">Let Sightgeist read your mail, calendar and files. Reading is free; anything that sends, creates or deletes asks you first. Sign-ins stay on this computer.</p>
