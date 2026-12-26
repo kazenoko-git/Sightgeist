@@ -184,6 +184,12 @@ def make(token: Callable[[str], "asyncio.Future[str]"]) -> dict:
             r = await http.request(method, url, headers=h, **kw)
         if r.status_code == 401:
             raise RuntimeError(f"{PROVIDERS[service]['name']} access was removed: reconnect it in Connections.")
+        if r.status_code == 403 and service == "spotify":  # pass on Spotify's own reason
+            try:
+                why = r.json().get("error", {}).get("message") or r.text
+            except ValueError:
+                why = r.text
+            raise RuntimeError(f"Spotify refused: {why[:200]}")
         return r
 
     # --- Outlook (Microsoft Graph) ---
@@ -336,8 +342,6 @@ def make(token: Callable[[str], "asyncio.Future[str]"]) -> dict:
 def _spotify_result(r: httpx.Response, action: str) -> str:
     if r.status_code in (200, 202, 204):
         return f"done ({action})"
-    if r.status_code == 403:
-        return "error: Spotify only allows playback control with Premium"
     if r.status_code == 404:
         return "error: no active Spotify device: open Spotify on this computer or your phone first"
     return f"error: Spotify said {r.status_code}"
