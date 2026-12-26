@@ -188,7 +188,8 @@ function renderConnections() {
       : id && waiting.has(id) && codes[id] ? `In the browser, enter the code <b class="code">${esc(codes[id])}</b>`
       : what;
     const btn = id === "apple_calendar" && conn && !conn.ready[id] ? '<button type="button" class="btn ghost" disabled>Mac only</button>'
-      : !id || !conn?.ready[id] ? '<button type="button" class="btn ghost" disabled>Soon</button>'
+      : !conn ? '<button type="button" class="btn ghost" disabled>…</button>'
+      : !id || !conn.ready[id] ? '<button type="button" class="btn ghost" disabled>Soon</button>'
       : waiting.has(id) ? `<button type="button" class="btn ghost" data-on="${id}" title="Open Google sign-in again">Waiting… retry</button>`
       : st && st.connected ? `<button type="button" class="btn ghost" data-off="${id}">Disconnect</button>`
       : `<button type="button" class="btn" data-on="${id}">Connect</button>`;
@@ -321,6 +322,7 @@ const send = connectCore((e) => {
     delete body.dataset.offline;
     sendNow({ type: "hello", screen: [screen.width, screen.height] });
     reportBox();
+    sendNow({ type: "connections" }); // a request made before the link was up was dropped
   } else body.dataset.offline = "";
 });
 
