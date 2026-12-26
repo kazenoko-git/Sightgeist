@@ -16,7 +16,7 @@ import asyncio
 import sys
 
 from . import memory, prefs, search
-from . import connectors, media
+from . import connectors, documents, media
 
 if sys.platform == "darwin":
     from . import actions, vision
@@ -274,6 +274,7 @@ def _system_info() -> str:
 class Agent:
     def __init__(self, sarvam: Sarvam) -> None:
         self.sarvam = sarvam
+        documents.use(sarvam)
         # Shared across both modes: one conversation, one memory.
         # Each turn keeps ALL its messages, tool calls and tool results included.
         # Keeping only the final text taught the model that "I drew a circle" is
@@ -453,7 +454,7 @@ class Agent:
         self._request, self._recent, self._looks = text, [], 0
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
         tools = TOOLS + (ACTION_TOOLS + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
-        tools = tools + INFO_TOOLS + MEMORY_TOOLS + [media.TOOL] + connectors.tools()
+        tools = tools + INFO_TOOLS + MEMORY_TOOLS + [media.TOOL] + documents.TOOLS + connectors.tools()
         if search.available():
             tools = tools + SEARCH_TOOLS
 
@@ -677,6 +678,12 @@ class Agent:
             return ("forgot:\n" + "\n".join(f"- {t}" for t in gone)) if gone else "no matching memory"
         if name == "system_info":
             return await asyncio.to_thread(_system_info)
+        if name in ("translate", "read_document"):
+            await emit({"type": "cursor", "label": "Translating" if name == "translate" else "Reading the document"})
+            try:
+                return await (documents.translate(**args) if name == "translate" else documents.read_file(args.get("path", "")))
+            except Exception as e:
+                return f"error: {str(e)[:200]}"
         if name == "media_key":
             return await asyncio.to_thread(media.press, args.get("action", ""))
         if name == "linkedin_post":  # the yes is enforced here, not left to the model
