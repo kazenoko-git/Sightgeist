@@ -679,6 +679,19 @@ class Agent:
             return await asyncio.to_thread(_system_info)
         if name == "media_key":
             return await asyncio.to_thread(media.press, args.get("action", ""))
+        if name == "linkedin_post":  # the yes is enforced here, not left to the model
+            text = (args.get("text") or "").strip()
+            if not text:
+                return "error: empty post"
+            draft = getattr(self, "_li_draft", None)
+            if not args.get("confirmed") or not draft or draft[0] != text or len(self.turns) <= draft[1]:
+                self._li_draft = (text, len(self.turns))
+                return ("draft saved, NOT posted. Show the user this exact text and ask whether to post it. "
+                        "Post only after their next message says yes, with confirmed=true and the same text.")
+            self._li_draft = None
+            sub = (connectors._load().get("linkedin") or {}).get("account", "").split("|")[-1]
+            await emit({"type": "cursor", "label": "Posting to LinkedIn"})
+            return await connectors.RUN["linkedin_post"](text=text, person=sub)
         if name in connectors.RUN:
             label = {"gmail_search": "Checking Gmail", "gmail_read": "Reading the mail",
                      "calendar_events": "Checking your calendar", "drive_search": "Searching Drive",

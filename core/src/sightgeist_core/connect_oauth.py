@@ -44,6 +44,12 @@ PROVIDERS = {
         "auth": "https://api.notion.com/v1/oauth/authorize", "token": "https://api.notion.com/v1/oauth/token",
         "scope": None, "extra": {"owner": "user"},
     },
+    "linkedin": {  # LinkedIn lets apps post as you and read your name; not your feed or messages
+        "name": "LinkedIn", "env": "LINKEDIN_CLIENT_ID", "secret": "LINKEDIN_CLIENT_SECRET", "host": "localhost",
+        "auth": "https://www.linkedin.com/oauth/v2/authorization",
+        "token": "https://www.linkedin.com/oauth/v2/accessToken",
+        "scope": "openid profile w_member_social", "pkce": False, "secret_in_form": True,
+    },
 }
 
 # The sign-in still waiting for its reply, if any: a new one cancels it and takes the port.
@@ -104,7 +110,9 @@ async def sign_in(service: str, timeout: float = 300) -> dict:
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     state = secrets.token_urlsafe(16)
     params = {"client_id": cid, "redirect_uri": redirect(service), "response_type": "code", "state": state,
-              "code_challenge": challenge, "code_challenge_method": "S256", **p.get("extra", {})}
+              **p.get("extra", {})}
+    if p.get("pkce", True):
+        params |= {"code_challenge": challenge, "code_challenge_method": "S256"}
     if p["scope"]:
         params["scope"] = p["scope"]
     webbrowser.open(p["auth"] + "?" + urllib.parse.urlencode(params))
@@ -118,10 +126,13 @@ async def sign_in(service: str, timeout: float = 300) -> dict:
         raise RuntimeError("Sign-in reply didn't match; try again.")
     if "error" in q:
         raise RuntimeError("Sign-in was cancelled.")
-    form = {"grant_type": "authorization_code", "code": q["code"][0], "redirect_uri": redirect(service),
-            "code_verifier": verifier}
+    form = {"grant_type": "authorization_code", "code": q["code"][0], "redirect_uri": redirect(service)}
+    if p.get("pkce", True):
+        form["code_verifier"] = verifier
     async with httpx.AsyncClient(timeout=20) as http:
-        if p["secret"]:  # Notion: client id + secret as basic auth, JSON body
+        if p.get("secret_in_form"):  # LinkedIn: id + secret in the form body
+            r = await http.post(p["token"], data={**form, "client_id": cid, "client_secret": os.getenv(p["secret"], "")})
+        elif p["secret"]:  # Notion: client id + secret as basic auth, JSON body
             r = await http.post(p["token"], json=form, auth=(cid, os.getenv(p["secret"], "")))
         else:
             r = await http.post(p["token"], data={**form, "client_id": cid})
@@ -155,6 +166,9 @@ async def _account(service: str, http: httpx.AsyncClient, token: str, tok: dict)
             return d.get("email", "")
         if service == "notion":
             return tok.get("workspace_name", "")
+        if service == "linkedin":
+            d = (await http.get("https://api.linkedin.com/v2/userinfo", headers=h)).json()
+            return d.get("name", "") + "|" + d.get("sub", "")  # name shown; sub is needed to post
     except (httpx.HTTPError, ValueError):
         pass
     return ""
@@ -168,7 +182,7 @@ async def refresh(service: str, rec: dict) -> dict:
     async with httpx.AsyncClient(timeout=20) as http:
         r = await http.post(p["token"], data={"grant_type": "refresh_token", "refresh_token": rec["refresh_token"],
                                               "client_id": os.getenv(p["env"], "")})
-    if not r.is_success:
+    if service == "linkedin" or not r.is_success:  # LinkedIn tokens last 60 days, then sign in again
         raise RuntimeError(f"{p['name']} access expired or was removed: reconnect it in Connections.")
     return _record(r.json(), rec)
 
@@ -333,7 +347,19 @@ def make(token: Callable[[str], "asyncio.Future[str]"]) -> dict:
                 lines.append(("- " if "list" in b["type"] else "") + text)
         return "\n".join(lines)[:6000] or "(the page has no text)"
 
-    return {"outlook_search": outlook_search, "outlook_read": outlook_read, "outlook_events": outlook_events,
+    # --- LinkedIn (post only) ---
+    async def linkedin_post(text: str, person: str) -> str:
+        r = await call("linkedin", "POST", "https://api.linkedin.com/v2/ugcPosts",
+                       headers={"X-Restli-Protocol-Version": "2.0.0"}, json={
+                           "author": f"urn:li:person:{person}", "lifecycleState": "PUBLISHED",
+                           "specificContent": {"com.linkedin.ugc.ShareContent": {
+                               "shareCommentary": {"text": text}, "shareMediaCategory": "NONE"}},
+                           "visibility": {"com.linkedin.ugc.MemberNetworkVisibility": "PUBLIC"}})
+        if not r.is_success:
+            return f"error: LinkedIn refused the post ({r.status_code}: {r.text[:160]})"
+        return f"posted to LinkedIn (id {r.headers.get('x-restli-id', '?')})"
+
+    return {"linkedin_post": linkedin_post, "outlook_search": outlook_search, "outlook_read": outlook_read, "outlook_events": outlook_events,
             "spotify_now": spotify_now, "spotify_control": spotify_control, "spotify_play": spotify_play,
             "dropbox_search": dropbox_search, "dropbox_read": dropbox_read,
             "notion_search": notion_search, "notion_read": notion_read}
@@ -382,6 +408,12 @@ TOOLS = {
     "dropbox": [
         _f("dropbox_search", "Search the user's Dropbox files by name (read-only).", {"query": S}, ["query"]),
         _f("dropbox_read", "Read a text file from Dropbox by its path, e.g. '/Notes/todo.txt'.", {"path": S}, ["path"]),
+    ],
+    "linkedin": [
+        _f("linkedin_post", "Post to the user's LinkedIn, publicly. First call WITHOUT confirmed: that only "
+           "saves a draft; show the user the exact text and ask. Only after the user's next message says yes, "
+           "call again with the same text and confirmed=true. LinkedIn can't read the feed or messages.",
+           {"text": S, "confirmed": {"type": "boolean"}}, ["text"]),
     ],
     "notion": [
         _f("notion_search", "Search the Notion pages the user shared with Sightgeist; empty query = recent.", {"query": S}),

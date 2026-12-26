@@ -85,7 +85,7 @@ def status() -> dict:
                             "account": "this Mac"}
     for s in connect_oauth.PROVIDERS:
         rec = data.get(s) or {}
-        st[s] = {"connected": bool(rec.get("access_token")), "account": rec.get("account", "")}
+        st[s] = {"connected": bool(rec.get("access_token")), "account": rec.get("account", "").split("|")[0]}
     return st
 
 
