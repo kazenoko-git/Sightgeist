@@ -44,6 +44,14 @@ PROVIDERS = {
         "auth": "https://api.notion.com/v1/oauth/authorize", "token": "https://api.notion.com/v1/oauth/token",
         "scope": None, "extra": {"owner": "user"},
     },
+    "slack": {  # Slack only redirects to https: the site's page hands the reply on to 127.0.0.1
+        "name": "Slack", "env": "SLACK_CLIENT_ID", "secret": "SLACK_CLIENT_SECRET", "host": "127.0.0.1",
+        "redirect": "https://sightgeist.wingit.tech/oauth/slack",
+        "auth": "https://slack.com/oauth/v2/authorize", "token": "https://slack.com/api/oauth.v2.access",
+        "scope": None, "pkce": False, "secret_in_form": True,
+        "extra": {"user_scope": "search:read channels:read channels:history groups:read groups:history "
+                                "im:read im:history mpim:read mpim:history users:read"},
+    },
     "linkedin": {  # LinkedIn lets apps post as you and read your name; not your feed or messages
         "name": "LinkedIn", "env": "LINKEDIN_CLIENT_ID", "secret": "LINKEDIN_CLIENT_SECRET", "host": "localhost",
         "auth": "https://www.linkedin.com/oauth/v2/authorization",
@@ -60,7 +68,7 @@ _PAGE = ("<html><body style='font:16px -apple-system,Segoe UI,sans-serif;backgro
 
 
 def redirect(service: str) -> str:
-    return f"http://{PROVIDERS[service]['host']}:{PORT}/callback"
+    return PROVIDERS[service].get("redirect") or f"http://{PROVIDERS[service]['host']}:{PORT}/callback"
 
 
 def configured(service: str) -> bool:
@@ -139,6 +147,10 @@ async def sign_in(service: str, timeout: float = 300) -> dict:
         if not r.is_success:
             raise RuntimeError(f"{p['name']} refused the sign-in: {r.text[:160]}")
         tok = r.json()
+        if service == "slack":  # Slack: 200 even on failure; the user token sits under authed_user
+            if not tok.get("ok"):
+                raise RuntimeError(f"Slack refused the sign-in: {tok.get('error')}")
+            tok = {**tok["authed_user"], "team": tok.get("team", {})}
         rec = _record(tok)
         rec["account"] = await _account(service, http, rec["access_token"], tok)
     return rec
@@ -166,6 +178,9 @@ async def _account(service: str, http: httpx.AsyncClient, token: str, tok: dict)
             return d.get("email", "")
         if service == "notion":
             return tok.get("workspace_name", "")
+        if service == "slack":
+            d = (await http.get("https://slack.com/api/auth.test", headers=h)).json()
+            return f"{d.get('user', '')} in {d.get('team', '')}".strip()
         if service == "linkedin":
             d = (await http.get("https://api.linkedin.com/v2/userinfo", headers=h)).json()
             return d.get("name", "") + "|" + d.get("sub", "")  # name shown; sub is needed to post
@@ -347,6 +362,53 @@ def make(token: Callable[[str], "asyncio.Future[str]"]) -> dict:
                 lines.append(("- " if "list" in b["type"] else "") + text)
         return "\n".join(lines)[:6000] or "(the page has no text)"
 
+    # --- Slack (read-only, as the user) ---
+    async def slack(method: str, **params) -> dict:
+        r = await call("slack", "GET", f"https://slack.com/api/{method}", params=params)
+        d = r.json()
+        if not d.get("ok"):
+            if d.get("error") in ("invalid_auth", "token_revoked", "account_inactive"):
+                raise RuntimeError("Slack access was removed: reconnect it in Connections.")
+            raise RuntimeError(f"Slack said {d.get('error')}")
+        return d
+
+    names: dict[str, str] = {}
+
+    async def who(uid: str) -> str:
+        if uid and uid not in names:
+            try:
+                u = (await slack("users.info", user=uid))["user"]
+                names[uid] = u.get("real_name") or u.get("name", uid)
+            except RuntimeError:
+                names[uid] = uid
+        return names.get(uid, uid)
+
+    async def slack_search(query: str) -> str:
+        d = await slack("search.messages", query=query, count=12, sort="timestamp")
+        items = d.get("messages", {}).get("matches", [])
+        if not items:
+            return "no Slack messages matched"
+        return "\n".join(f"- #{(m.get('channel') or {}).get('name', '?')} | {m.get('username', '')} | "
+                         f"{time.strftime('%d %b %H:%M', time.localtime(float(m.get('ts', 0))))} | "
+                         f"{(m.get('text') or '')[:200]}" for m in items)
+
+    async def slack_channels() -> str:
+        d = await slack("conversations.list", types="public_channel,private_channel,im,mpim",
+                        exclude_archived="true", limit=60)
+        out = []
+        for c in d.get("channels", []):
+            label = ("DM with " + await who(c.get("user", ""))) if c.get("is_im") else "#" + c.get("name", "?")
+            out.append(f"- id {c['id']} | {label}")
+        return "\n".join(out) or "no channels"
+
+    async def slack_read(channel: str, limit: int = 20) -> str:
+        d = await slack("conversations.history", channel=channel, limit=min(limit, 40))
+        msgs = list(reversed(d.get("messages", [])))
+        if not msgs:
+            return "no messages"
+        return "\n".join(f"{time.strftime('%d %b %H:%M', time.localtime(float(m.get('ts', 0))))} "
+                         f"{await who(m.get('user', ''))}: {(m.get('text') or '')[:300]}" for m in msgs)
+
     # --- LinkedIn (post only) ---
     async def linkedin_post(text: str, person: str) -> str:
         r = await call("linkedin", "POST", "https://api.linkedin.com/v2/ugcPosts",
@@ -359,7 +421,8 @@ def make(token: Callable[[str], "asyncio.Future[str]"]) -> dict:
             return f"error: LinkedIn refused the post ({r.status_code}: {r.text[:160]})"
         return f"posted to LinkedIn (id {r.headers.get('x-restli-id', '?')})"
 
-    return {"linkedin_post": linkedin_post, "outlook_search": outlook_search, "outlook_read": outlook_read, "outlook_events": outlook_events,
+    return {"slack_search": slack_search, "slack_channels": slack_channels, "slack_read": slack_read,
+            "linkedin_post": linkedin_post, "outlook_search": outlook_search, "outlook_read": outlook_read, "outlook_events": outlook_events,
             "spotify_now": spotify_now, "spotify_control": spotify_control, "spotify_play": spotify_play,
             "dropbox_search": dropbox_search, "dropbox_read": dropbox_read,
             "notion_search": notion_search, "notion_read": notion_read}
@@ -408,6 +471,13 @@ TOOLS = {
     "dropbox": [
         _f("dropbox_search", "Search the user's Dropbox files by name (read-only).", {"query": S}, ["query"]),
         _f("dropbox_read", "Read a text file from Dropbox by its path, e.g. '/Notes/todo.txt'.", {"path": S}, ["path"]),
+    ],
+    "slack": [
+        _f("slack_search", "Search the user's Slack messages (read-only). Slack search syntax works: "
+           "from:@name, in:#channel, after:2026-12-20.", {"query": S}, ["query"]),
+        _f("slack_channels", "List the user's Slack channels and DMs with their ids."),
+        _f("slack_read", "Read the latest messages in one Slack channel or DM, by the id slack_channels gave.",
+           {"channel": S, "limit": {"type": "integer"}}, ["channel"]),
     ],
     "linkedin": [
         _f("linkedin_post", "Post to the user's LinkedIn, publicly. First call WITHOUT confirmed: that only "

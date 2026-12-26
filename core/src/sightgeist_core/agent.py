@@ -702,7 +702,9 @@ class Agent:
                      "outlook_events": "Checking your calendar", "spotify_now": "Checking Spotify",
                      "spotify_control": "Spotify", "spotify_play": "Finding it on Spotify",
                      "dropbox_search": "Searching Dropbox", "dropbox_read": "Reading the file",
-                     "notion_search": "Searching Notion", "notion_read": "Reading the page"}.get(name, name)
+                     "notion_search": "Searching Notion", "notion_read": "Reading the page",
+                     "slack_search": "Searching Slack", "slack_channels": "Checking Slack",
+                     "slack_read": "Reading Slack"}.get(name, name)
             await emit({"type": "cursor", "label": label})
             try:
                 return await connectors.RUN[name](**args)
