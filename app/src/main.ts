@@ -1,5 +1,6 @@
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
+import { register } from "@tauri-apps/plugin-global-shortcut";
 import { currentMonitor, getCurrentWindow, LogicalPosition, LogicalSize } from "@tauri-apps/api/window";
 import { connectCore } from "./core";
 import { md } from "./md";
@@ -209,6 +210,34 @@ $("#connections").addEventListener("click", (e) => {
 let moving: Promise<void> = Promise.resolve();
 const toggle = () => (moving = moving.then(() => (expanded() ? collapse() : expand())).catch(() => {}));
 
+/* ---------- hold-to-dictate (any app) ----------
+ * Hold ⌥Space (Alt+Space on Windows) wherever you're typing, speak, let go: Sarvam Dictate
+ * cleans it up and the core types it at the cursor (replacing any selected text). Our window
+ * never takes focus, so the text lands in the app you were in. */
+const DICTATE_KEY = "Alt+Space";
+let dictation: Awaited<ReturnType<typeof record>> | null = null;
+let dictStarting = false; // key auto-repeat sends many "Pressed" while the mic opens
+async function startDictation() {
+  if (dictation || dictStarting) return;
+  dictStarting = true;
+  body.dataset.dictating = "";
+  try {
+    dictation = await record(async (wav) => {
+      dictation = null;
+      if (!wav.size) { delete body.dataset.dictating; return; }
+      body.dataset.dictating = "working";
+      send({ type: "dictate", audio: await toBase64(wav) });
+    }, undefined, true);
+  } catch {
+    dictation = null; delete body.dataset.dictating;
+  }
+  dictStarting = false;
+}
+register(DICTATE_KEY, (e) => {
+  if (e.state === "Pressed") startDictation();
+  else dictation?.stop();
+}).catch((err) => console.warn("dictation shortcut unavailable", err));
+
 /* ---------- chat log ---------- */
 
 function bubble(role: "user" | "assistant", text: string, via?: string) {
@@ -263,6 +292,7 @@ const send = connectCore((e) => {
       audio.play();
       break;
     case "settings": renderSettings(e as unknown as Settings); break;
+    case "dictated": delete body.dataset.dictating; break;
     case "connections": conn = e as unknown as Conn; waiting.clear(); renderConnections(); break;
     case "connect_code": codes[(e as any).service] = (e as any).code; renderConnections(); break;
     case "need_key":

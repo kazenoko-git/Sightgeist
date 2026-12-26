@@ -183,3 +183,8 @@ body[data-leaving] .chat > * { opacity: 0; transition: opacity .12s; }
 .bad-note { color: #ff8a80; font-size: 13px; }
 .code { font: 600 14px ui-monospace, Menlo, monospace; letter-spacing: 1px; color: #fff; user-select: text; }
 .page.on > * { flex-shrink: 0; } /* let long lists overflow so the page scrolls, not squash them */
+
+/* hold-to-dictate: the pill glows while listening, pulses while Sarvam tidies the text */
+body[data-dictating] .bar { box-shadow: 0 0 0 2px var(--cv), 0 0 22px rgba(255,138,61,.45); transition: box-shadow .15s; }
+body[data-dictating="working"] .bar { animation: dictpulse 1s ease-in-out infinite; }
+@keyframes dictpulse { 50% { box-shadow: 0 0 0 2px var(--cv), 0 0 6px rgba(255,138,61,.2); } }

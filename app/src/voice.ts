@@ -15,7 +15,9 @@ const LOUD = 0.02; // RMS above this counts as speech
 
 export type Recording = { stop: () => void; cancel: () => void };
 
-export async function record(onDone: (wav: Blob) => void, onLevel?: (rms: number) => void): Promise<Recording> {
+/** hold: keep listening through pauses until stop() (hold-to-dictate), still capped at 30 s. */
+export async function record(onDone: (wav: Blob) => void, onLevel?: (rms: number) => void,
+                             hold = false): Promise<Recording> {
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
@@ -42,7 +44,7 @@ export async function record(onDone: (wav: Blob) => void, onLevel?: (rms: number
     onLevel?.(rms);
     const now = performance.now();
     if (rms > LOUD) { spoke = true; lastLoud = now; }
-    if ((spoke && now - lastLoud > SILENCE_MS) || now - started > MAX_MS) finish(true);
+    if ((!hold && spoke && now - lastLoud > SILENCE_MS) || now - started > MAX_MS) finish(true);
   };
   src.connect(proc);
   proc.connect(ctx.destination); // WebKit only runs the processor when it's connected
