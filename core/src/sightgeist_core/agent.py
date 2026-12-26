@@ -61,7 +61,7 @@ To point at something, draw a highlight or arrow with target="#id" (no coordinat
 Do one step at a time and check the new screen before the next. Clicking a text field only focuses it: next call type_text (with submit=true to press Return), do not click it again. The "Focused" line tells you where typing goes.
 The list only has UI elements and text. For what is drawn in pixels (video frames, images, game boards, maps, charts), call look_closer: it answers with positions as (x, y) SCREEN points, ready to use. Act on pixels with click_point(x, y) or drag(x1, y1, x2, y2), copying those numbers exactly: never do arithmetic on them or guess. For small targets (e.g. pieces on a board), look_closer again with zoom set to the area (x, y, w, h in screen points) for a sharper, more precise look. To move something on a board or canvas, drag it, or click it and then click the destination; for a board game, ask look_closer ONCE for the board's top-left and bottom-right corners (and which side is at the bottom), call set_board with them, then move ONLY with drag(from_square="e2", to_square="e4"): never click single squares, never locate squares or pieces by pixels. Vision is reliable for where the board is, less for naming pieces, so decide moves from the move list or your own reading and act by square names. Ask the vision model only what you need to act (where things are, what is there), not how the page is built. Against a computer opponent, keep playing without waiting for the user: after your drag, look_closer to see the opponent's reply (the board is already set, do not set it again), then make your next move, and so on until the game ends or you run out of looks; then reply with one short line (e.g. "Played Bg3, Rd3, Qe4; your call."). Against a human, make one move and stop.
 Read the user's question carefully: answer what they asked (e.g. "run a model WITH an app" means inference, not training). If unsure what they mean, ask one short question instead of guessing.
-Prefer keyboard shortcuts over hunting for elements. In browsers: cmd+t new tab, cmd+l focus the address bar (then type_text the URL or search with submit=true), cmd+f find in page, cmd+[ back. To look something up, use web_search and answer from the results (cite the site); only open the browser if the user wants to see the page.
+Prefer keyboard shortcuts over hunting for elements. In browsers: cmd+t new tab, cmd+l focus the address bar (then type_text the URL or search with submit=true), cmd+f find in page, cmd+[ back (on Windows cmd works as Ctrl, and back is alt+left). To look something up, use web_search and answer from the results (cite the site); only open the browser if the user wants to see the page.
 If the task is about another app, switch to it with open_app first; the list shows the app currently in front. Stop and reply when the task is done.
 Never type passwords, card numbers or other secrets, and ask before sending, buying or deleting anything."""
 
@@ -185,7 +185,7 @@ MEMORY_TOOLS = [
 
 INFO_TOOLS = [
     {"type": "function", "function": {"name": "system_info",
-        "description": "This Mac's chip, memory, macOS version and free disk. Use instead of opening System Settings.",
+        "description": "This computer's chip, memory, OS version and free disk. Use instead of opening Settings.",
         "parameters": {"type": "object", "properties": {}}}},
 ]
 
@@ -243,17 +243,31 @@ def split_note(text: str, limit: int = NOTE_CHARS) -> list[str]:
 
 
 def _system_info() -> str:
+    import os
+    import platform
     import shutil
     import subprocess
+
+    disk = shutil.disk_usage(os.path.abspath(os.sep))
+    free = f"Disk free: {disk.free / 2**30:.0f} of {disk.total / 2**30:.0f} GB"
+    if sys.platform == "win32":
+        import ctypes
+
+        class MEM(ctypes.Structure):
+            _fields_ = [("len", ctypes.c_ulong), ("load", ctypes.c_ulong), ("total", ctypes.c_ulonglong),
+                        ("avail", ctypes.c_ulonglong), ("_", ctypes.c_ulonglong * 5)]
+        m = MEM(); m.len = ctypes.sizeof(MEM)
+        ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m))
+        return (f"CPU: {platform.processor()}; CPU cores: {os.cpu_count()}; Memory: {m.total / 2**30:.0f} GB; "
+                f"Windows {platform.version()}; {free}")
 
     def sh(*cmd: str) -> str:
         return subprocess.run(cmd, capture_output=True, text=True, timeout=5).stdout.strip()
 
     mem = int(sh("sysctl", "-n", "hw.memsize") or 0) / 2**30
-    disk = shutil.disk_usage("/")
     return (f"Chip: {sh('sysctl', '-n', 'machdep.cpu.brand_string')}; "
             f"CPU cores: {sh('sysctl', '-n', 'hw.ncpu')}; Memory: {mem:.0f} GB unified; "
-            f"macOS {sh('sw_vers', '-productVersion')}; Disk free: {disk.free / 2**30:.0f} of {disk.total / 2**30:.0f} GB")
+            f"macOS {sh('sw_vers', '-productVersion')}; {free}")
 
 
 class Agent:
@@ -340,7 +354,7 @@ class Agent:
         """The planner: sarvam-105b WITH reasoning, no tools, runs in parallel with
         the fast executor. Called once per task, again only when the executor is stuck."""
         prompt = (
-            f"You plan computer tasks for a fast assistant that controls this Mac (click, type, keys, scroll, "
+            f"You plan computer tasks for a fast assistant that controls this computer (click, type, keys, scroll, "
             f"open_app, open_url, web_search, system_info, look_closer).\n\nUser request: {request}\n\n"
             f"Screen now:\n{screen[:6000]}\n"
             + (f"\nWhat happened so far (it got stuck):\n{progress}\n" if progress else "")
@@ -760,7 +774,10 @@ class Agent:
             return None
         keys = args.get("keys", "").lower().replace(" ", "")
         risky = {"cmd+q": "quit an app", "command+q": "quit an app", "cmd+w": "close a window or tab",
-                 "cmd+option+esc": "force quit", "cmd+shift+q": "log out", "cmd+ctrl+q": "lock the screen"}
+                 "cmd+option+esc": "force quit", "cmd+shift+q": "log out", "cmd+ctrl+q": "lock the screen",
+                 # Windows: cmd is read as Ctrl there, but these are its own
+                 "alt+f4": "quit an app", "ctrl+w": "close a window or tab", "ctrl+q": "quit an app",
+                 "win+l": "lock the screen", "ctrl+alt+delete": "open the security screen"}
         what = risky.get(keys)
         if what and not any(w in self._request.lower() for w in ("quit", "close", "lock", "log out")):
             return f"blocked: {keys} would {what}, and the user did not ask for that. Use open_app to switch apps instead."
