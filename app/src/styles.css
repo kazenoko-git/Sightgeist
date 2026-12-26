@@ -110,23 +110,39 @@ body[data-expanded] .close { display: none; }
 .collapse { width: 26px; height: 26px; border-radius: 50%; color: var(--muted); }
 .collapse:hover { color: var(--text); background: rgba(255,255,255,.08); }
 
-.log { flex: 1; overflow-y: auto; padding: 6px 12px 12px; display: flex; flex-direction: column; gap: 6px; user-select: text; }
+.log { flex: 1; overflow-y: auto; padding: var(--s1) var(--s3) var(--s3); display: flex; flex-direction: column; gap: 3px; user-select: text; }
 .log::-webkit-scrollbar-thumb { background-color: transparent; }
 .log:hover::-webkit-scrollbar-thumb { background-color: rgba(255,255,255,.14); }
 
-.msg { max-width: 78%; padding: 8px 12px; border-radius: 18px; font-size: 14px; line-height: 1.4; word-wrap: break-word; animation: grow .15s ease-out; }
-.msg.user { align-self: flex-end; background: var(--persist); color: #0b1020; border-bottom-right-radius: 6px; }
+.msg { max-width: 80%; padding: 8px 12px; border-radius: 18px; font-size: 14px; line-height: 1.45; word-wrap: break-word;
+  animation: bubble-in var(--mid) var(--ease) both; }
+@keyframes bubble-in { from { opacity: 0; transform: translateY(6px) scale(.97); } }
+/* a new speaker gets a little air; consecutive bubbles from one side sit together */
+.msg.user + .msg.assistant, .msg.assistant + .msg.user { margin-top: var(--s2); }
+.msg.user { align-self: flex-end; transform-origin: 100% 100%; background: var(--persist); color: #0b1020; border-bottom-right-radius: 6px; }
 .msg.user[data-via="cv"] { background: var(--cv); color: #1a0d03; }
-.msg.assistant { align-self: flex-start; background: rgba(255,255,255,.1); border-bottom-left-radius: 6px; }
-.msg p + p { margin-top: 4px; }
-.msg ul { padding-left: 1.1em; }
-.msg code { font: .88em ui-monospace, Menlo, monospace; background: rgba(0,0,0,.25); padding: 1px 4px; border-radius: 4px; }
+.msg.user:has(+ .msg.user) { border-bottom-right-radius: 18px; }
+.msg.user + .msg.user { border-top-right-radius: 6px; }
+.msg.assistant { align-self: flex-start; transform-origin: 0 100%; background: rgba(255,255,255,.09);
+  box-shadow: inset 0 0 0 1px rgba(255,255,255,.05); border-bottom-left-radius: 6px; }
+.msg.assistant:has(+ .msg.assistant) { border-bottom-left-radius: 18px; }
+.msg.assistant + .msg.assistant { border-top-left-radius: 6px; }
 
-.typing { display: flex; gap: 4px; padding: 12px 14px; }
-.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); animation: dot 1s infinite; }
-.typing i:nth-child(2) { animation-delay: .15s; }
-.typing i:nth-child(3) { animation-delay: .3s; }
-@keyframes dot { 50% { opacity: .25; transform: translateY(-2px); } }
+/* markdown-ish text: calm spacing, clear lists, readable code */
+.msg p + p, .msg p + ul, .msg ul + p { margin-top: 6px; }
+.msg ul { padding-left: 1.15em; }
+.msg li + li { margin-top: 2px; }
+.msg li::marker { color: var(--muted); }
+.msg b { font-weight: 650; }
+.msg code { font: .86em ui-monospace, Menlo, monospace; background: rgba(0,0,0,.28); padding: 1px 5px; border-radius: 5px; }
+.msg.user code { background: rgba(0,0,0,.12); }
+
+/* thinking: three dots in a wave, inside a bubble that arrives like a reply */
+.typing { display: flex; align-items: center; gap: 4px; padding: 13px 14px; min-height: 36px; }
+.typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--text); opacity: .35; animation: dot 1.1s ease-in-out infinite; }
+.typing i:nth-child(2) { animation-delay: .14s; }
+.typing i:nth-child(3) { animation-delay: .28s; }
+@keyframes dot { 30% { opacity: .9; transform: translateY(-3px); } 60% { opacity: .35; transform: none; } }
 
 .msg .math { margin: 4px 0; overflow-x: auto; overflow-y: hidden; }
 .msg .math .katex-display { margin: 0; }
