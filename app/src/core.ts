@@ -11,6 +11,8 @@ export type CoreEvent =
   | { type: "ink"; visible: boolean }
   | { type: "cursor"; x?: number; y?: number; label: string; click?: boolean }
   | { type: "speak"; audio: string; format: string }
+  | { type: "need_key" }
+  | { type: "key_saved" }
   | { type: "error"; message: string };
 
 const URL = "ws://127.0.0.1:8765/ws";

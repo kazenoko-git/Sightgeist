@@ -4,6 +4,7 @@ Client → core:
   {"type": "prompt", "text": "...", "mode": "cv" | "persistent", "speak": bool}
   {"type": "audio",  "audio": "<base64 wav>", "filename": "speech.wav", "mode": ..., "speak": bool}
   {"type": "hello",  "screen": [w, h]}        screen size in logical px
+  {"type": "set_key", "key": "..."}             Sarvam key pasted on first launch (saved to ~/.sightgeist/.env)
   {"type": "closed", "id": "..."}             the user closed a mark
 Core → client:
   {"type": "status", "state": "thinking" | "idle"}
@@ -63,6 +64,15 @@ async def ws(socket: WebSocket) -> None:
                     if sys.platform == "win32":
                         from .actions_win import set_logical_width
                         set_logical_width(agent.screen_size[0])
+                    if not sarvam.keys.has_any():
+                        await emit({"type": "need_key"})
+                elif msg["type"] == "set_key":
+                    key = (msg.get("key") or "").strip()
+                    if key:
+                        from .config import save_key
+                        save_key("SARVAM_API_KEY", key)
+                        sarvam.keys.reset()
+                    await emit({"type": "key_saved"} if sarvam.keys.has_any() else {"type": "need_key"})
                 elif msg["type"] == "closed":
                     agent.forget_mark(msg.get("id", ""))
                 elif msg["type"] == "prompt":

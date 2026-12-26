@@ -86,6 +86,7 @@ function typing(on: boolean) {
 /* ---------- core ---------- */
 
 let audio: HTMLAudioElement | null = null;
+let needKey = false;
 
 const send = connectCore((e) => {
   switch (e.type) {
@@ -113,6 +114,18 @@ const send = connectCore((e) => {
       audio = new Audio(`data:audio/${e.format};base64,${e.audio}`);
       audio.play();
       break;
+    case "need_key":
+      // First launch of a downloaded app: no key yet. The next thing typed is the key,
+      // sent straight to the core and never shown as a chat bubble.
+      needKey = true;
+      input.placeholder = "Paste your Sarvam API key";
+      say("Welcome! Paste your Sarvam API key to start (get one free at dashboard.sarvam.ai). It stays on this computer.");
+      break;
+    case "key_saved":
+      needKey = false;
+      input.placeholder = expanded() ? "Message Sightgeist" : "Control computer";
+      say("Key saved. Ask me anything!");
+      break;
     case "error":
       if (expanded()) bubble("assistant", `⚠️ ${e.message}`);
       else emitTo("overlay", "draw", { kind: "note", id: "error", text: `⚠️ ${e.message}` });
@@ -130,13 +143,17 @@ form.addEventListener("submit", (e) => {
   e.preventDefault();
   const text = input.value.trim();
   if (!text) return;
+  if (needKey) {  // the key goes to the core only: no bubble, no history
+    if (send({ type: "set_key", key: text })) input.value = "";
+    return;
+  }
   if (send({ type: "prompt", text, mode: mode(), speak: speaking() })) {
     input.value = "";
     bubble("user", text, mode());
   } else if (expanded()) {
-    bubble("assistant", "Core isn't running. Start it with `uv run sightgeist-core`");
+    bubble("assistant", "Core isn't running. Restart Sightgeist.");
   } else {
-    emitTo("overlay", "draw", { kind: "note", id: "error", text: "Core isn't running. Start it with `uv run sightgeist-core`" });
+    emitTo("overlay", "draw", { kind: "note", id: "error", text: "Core isn't running. Restart Sightgeist." });
   }
 });
 
@@ -176,7 +193,7 @@ async function startListening() {
       if (!wav.size) return; // tapped but said nothing
       input.placeholder = "Transcribing…";
       if (!send({ type: "audio", audio: await toBase64(wav), filename: "speech.wav", mode: mode(), speak: speaking() }))
-        say("Core isn't running. Start it with `uv run sightgeist-core`");
+        say("Core isn't running. Restart Sightgeist.");
     }, (rms) => body.style.setProperty("--level", String(Math.min(1, rms * 12))));
     body.dataset.listening = "";
   } catch (err) {

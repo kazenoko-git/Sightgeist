@@ -10,7 +10,8 @@ import os
 
 from .config import STATE_DIR
 
-ORDER = ["SARVAM_B_KEY", "SARVAM_A_KEY"]
+# SARVAM_API_KEY: the one key a downloaded app's user pastes on first launch
+ORDER = ["SARVAM_B_KEY", "SARVAM_A_KEY", "SARVAM_API_KEY"]
 _STATE = STATE_DIR / "keys.json"
 
 # Words Sarvam-style errors use when the balance is gone.
@@ -33,7 +34,14 @@ class KeyManager:
             key = os.getenv(name, "").strip()
             if key and name not in self._exhausted:
                 return name, key
-        raise NoKeysLeft("All Sarvam keys are exhausted or missing from .env")
+        raise NoKeysLeft("All Sarvam keys are exhausted or missing")
+
+    def has_any(self) -> bool:
+        try:
+            self.current()
+            return True
+        except NoKeysLeft:
+            return False
 
     def mark_exhausted(self, name: str) -> None:
         self._exhausted.add(name)

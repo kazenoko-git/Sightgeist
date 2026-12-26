@@ -1,4 +1,5 @@
-"""Settings loaded from the repo-root .env (never committed)."""
+"""Settings: the repo-root .env when run from source (never committed), else
+~/.sightgeist/.env, where the app saves the key the user pastes on first launch."""
 
 from pathlib import Path
 import os
@@ -15,3 +16,17 @@ PORT = int(os.getenv("SIGHTGEIST_PORT", "8765"))
 # Local state (which key is exhausted, memory db, ...). Gitignored.
 STATE_DIR = Path(os.getenv("SIGHTGEIST_STATE", Path.home() / ".sightgeist"))
 STATE_DIR.mkdir(parents=True, exist_ok=True)
+USER_ENV = STATE_DIR / ".env"
+load_dotenv(USER_ENV)  # never overrides the repo .env (load_dotenv keeps existing values)
+
+
+def save_key(name: str, value: str) -> None:
+    """Store a key in ~/.sightgeist/.env (only readable by this user) and use it now."""
+    lines = [l for l in (USER_ENV.read_text().splitlines() if USER_ENV.exists() else [])
+             if not l.startswith(name + "=")]
+    USER_ENV.write_text("\n".join(lines + [f"{name}={value}"]) + "\n")
+    try:
+        USER_ENV.chmod(0o600)
+    except OSError:
+        pass
+    os.environ[name] = value
