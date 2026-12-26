@@ -112,6 +112,14 @@ class Sarvam:
             raise SarvamError(r.status_code, r.text)
         return r.json()
 
+    # ---- Dictate: speech to clean, typed-ready text ---------------------
+
+    async def dictate(self, audio: bytes, filename: str = "speech.wav") -> tuple[str, str]:
+        """Saaras hears it, Sarvam 105B tidies it (fillers, self-corrections, punctuation).
+        Clips up to 30 s. Returns (text, language)."""
+        d = await self._post("/v2/dictate", files={"file": (filename, audio, "audio/wav")})
+        return (d.get("text") or d.get("transcript") or "").strip(), d.get("language_code") or "en-IN"
+
     # ---- Mayura: translation --------------------------------------------
 
     async def translate(self, text: str, target: str, source: str = "auto", mode: str = "formal",
