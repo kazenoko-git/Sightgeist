@@ -402,13 +402,16 @@ class Agent:
         the fast executor. Called once per task, again only when the executor is stuck."""
         prompt = (
             f"You plan computer tasks for a fast assistant that controls this computer (click, type, keys, scroll, "
-            f"open_app, open_url, web_search, system_info, look_closer).\n\nUser request: {request}\n\n"
+            f"open_app, open_url, web_search, system_info, look_closer, burst for fast timed key/click sequences, "
+            f"play_midi to play a piece itself on the Sightgeist piano from a .mid file).\n\nUser request: {request}\n\n"
             f"Screen now:\n{screen[:6000]}\n"
             + (f"\nWhat happened so far (it got stuck):\n{progress}\n" if progress else "")
             + "\nFirst restate in one line what the user actually wants. Then give at most 6 short numbered steps, "
               "each one action. Prefer direct routes: open_url with a search URL (e.g. youtube.com/results?search_query=...) "
               "over typing into pages, web_search for lookups, system_info for specs, open_app to switch apps "
               "(never cmd+tab). "
+              "If the user asks Sightgeist to play a piece on the piano, plan: web_search for a .mid download, then "
+              "play_midi with that link (try another result if one fails); never a video instead. "
               "Never open System Settings or password apps unless the request is about them. "
               "End with 'Done when: ...'. No other text."
         )
