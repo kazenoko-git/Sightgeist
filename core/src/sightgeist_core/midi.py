@@ -9,6 +9,7 @@ step with site/public/piano.html.
 from __future__ import annotations
 
 import io
+import re
 import os
 from pathlib import Path
 
@@ -26,10 +27,20 @@ PIANO_URL = "https://sightgeist.wingit.tech/piano"
 async def fetch(source: str) -> bytes:
     """A MIDI file from a URL or a path on this computer; checks it really is one."""
     if source.startswith(("http://", "https://")):
-        async with httpx.AsyncClient(timeout=20, follow_redirects=True) as http:
-            r = await http.get(source, headers={"User-Agent": "Sightgeist"})
+        async with httpx.AsyncClient(timeout=20, follow_redirects=True,
+                                     headers={"User-Agent": "Mozilla/5.0 Sightgeist"}) as http:
+            r = await http.get(source)
             r.raise_for_status()
             data = r.content[:MAX_BYTES + 1]
+            if not data.startswith(b"MThd"):  # a download page: follow the .mid links on it
+                for link in _mid_links(r.text, str(r.url))[:6]:
+                    try:
+                        r2 = await http.get(link, headers={"Referer": str(r.url)})
+                    except httpx.HTTPError:
+                        continue
+                    if r2.status_code == 200 and r2.content.startswith(b"MThd"):
+                        data = r2.content[:MAX_BYTES + 1]
+                        break
     else:
         p = Path(os.path.expanduser(source))
         if not p.is_file():
@@ -40,6 +51,19 @@ async def fetch(source: str) -> bytes:
     if not data.startswith(b"MThd"):
         raise ValueError("that isn't a MIDI file (it doesn't start with MThd); find a direct .mid link")
     return data
+
+
+def _mid_links(html: str, base: str) -> list[str]:
+    """Links on a page that look like MIDI downloads, likeliest first."""
+    from urllib.parse import urljoin
+    hrefs = re.findall(r'href=["\']([^"\']+)', html, re.I)
+    seen, out = set(), []
+    for h in hrefs:
+        u = urljoin(base, h.replace("&amp;", "&"))
+        score = 2 if re.search(r"\.midi?($|[?#])", u, re.I) else 1 if re.search(r"download|/dl/|get", u, re.I) else 0
+        if score and u not in seen and u.startswith("http"):
+            seen.add(u); out.append((score, u))
+    return [u for _, u in sorted(out, key=lambda t: -t[0])]
 
 
 def notes(data: bytes) -> list[tuple[float, float, int]]:
