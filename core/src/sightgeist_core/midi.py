@@ -1,0 +1,107 @@
+"""MIDI file -> burst events for the Sightgeist piano page (sightgeist.wingit.tech/piano).
+
+The page plays three octaves from 36 plain keys and slides them an octave with the arrow keys,
+so every note of an 88-key piece becomes: (arrow presses if it's outside the current three
+octaves) + one key press, all at the note's exact time. Keep MAP and the starting octave in
+step with site/public/piano.html.
+"""
+
+from __future__ import annotations
+
+import io
+import os
+from pathlib import Path
+
+import httpx
+import mido
+
+MAP = "1234567890qwertyuiopasdfghjklzxcvbnm"
+START_LOW = 48  # C3, where the page starts
+LOW_MIN, LOW_MAX = 24, 72  # the lowest key can sit on C1..C5 (page: same bounds)
+MAX_BYTES = 2 * 1024 * 1024
+MAX_NOTES = 12000
+PIANO_URL = "https://sightgeist.wingit.tech/piano"
+
+
+async def fetch(source: str) -> bytes:
+    """A MIDI file from a URL or a path on this computer; checks it really is one."""
+    if source.startswith(("http://", "https://")):
+        async with httpx.AsyncClient(timeout=20, follow_redirects=True) as http:
+            r = await http.get(source, headers={"User-Agent": "Sightgeist"})
+            r.raise_for_status()
+            data = r.content[:MAX_BYTES + 1]
+    else:
+        p = Path(os.path.expanduser(source))
+        if not p.is_file():
+            raise ValueError(f"no file at {p}")
+        data = p.read_bytes()[:MAX_BYTES + 1]
+    if len(data) > MAX_BYTES:
+        raise ValueError("that file is over 2 MB; not a normal MIDI file")
+    if not data.startswith(b"MThd"):
+        raise ValueError("that isn't a MIDI file (it doesn't start with MThd); find a direct .mid link")
+    return data
+
+
+def notes(data: bytes) -> list[tuple[float, float, int]]:
+    """(start s, length s, note) for every note in the piece, drums skipped."""
+    mid = mido.MidiFile(file=io.BytesIO(data))
+    out, open_ = [], {}
+    t = 0.0
+    for msg in mid:  # merged tracks, times already in seconds
+        t += msg.time
+        if msg.type not in ("note_on", "note_off") or getattr(msg, "channel", 0) == 9:
+            continue
+        key = (msg.channel, msg.note)
+        if msg.type == "note_on" and msg.velocity > 0:
+            if key in open_:
+                s = open_.pop(key); out.append((s, t - s, msg.note))
+            open_[key] = t
+        elif key in open_:
+            s = open_.pop(key); out.append((s, t - s, msg.note))
+    out += [(s, 0.3, n) for (_, n), s in open_.items()]
+    out.sort()
+    return out
+
+
+def to_events(ns: list[tuple[float, float, int]], speed: float = 1.0) -> list[dict]:
+    """Burst events that play these notes on the piano page."""
+    events, low = [], START_LOW
+    last_on: dict[str, float] = {}  # key -> when it was last struck, to keep holds from overlapping
+    spans = []
+    for s, length, n in ns[:MAX_NOTES]:
+        while n < LOW_MIN:  # the lowest/highest notes of an 88-key piano: an octave in
+            n += 12
+        while n >= LOW_MAX + 36:
+            n -= 12
+        at = s * 1000 / speed
+        if not low <= n < low + 36:  # slide the three octaves so this note sits in the middle one
+            target = min(max(LOW_MIN, (n // 12) * 12 - 12), LOW_MAX)
+            steps = (target - low) // 12
+            for _ in range(abs(steps)):
+                events.append({"at": at, "keys": "right" if steps > 0 else "left", "hold": 10})
+            low = target
+        k = MAP[n - low]
+        spans.append((k, at, max(30.0, length * 1000 / speed)))
+        events.append({"at": at, "keys": k, "hold": spans[-1][2]})
+        last_on[k] = at
+    # a key struck again before its hold ends: shorten the earlier hold so the re-strike sounds
+    nxt: dict[str, float] = {}
+    for e in reversed(events):
+        k = e["keys"]
+        if k in ("left", "right"):
+            continue
+        if k in nxt:
+            e["hold"] = max(10.0, min(e["hold"], nxt[k] - e["at"] - 3))
+        nxt[k] = e["at"]
+    return events
+
+
+TOOL = {"type": "function", "function": {"name": "play_midi", "description":
+    "Play a piano piece from a MIDI file on the Sightgeist piano page, with exact timing (uses burst). "
+    "First find a direct link to a .mid file (web_search, e.g. 'Flight of the Bumblebee piano midi download'), or use a path on "
+    "this computer. This opens the piano page itself and plays the whole piece; the user can stop it "
+    "with Option+Esc. speed: 1 is the original tempo.",
+    "parameters": {"type": "object", "properties": {
+        "source": {"type": "string", "description": "a direct .mid URL, or a file path"},
+        "speed": {"type": "number", "description": "tempo multiplier, default 1"}},
+        "required": ["source"]}}}
