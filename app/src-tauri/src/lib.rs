@@ -35,6 +35,33 @@ fn anchors(win: &WebviewWindow) -> tauri::Result<Vec<(Edge, PhysicalPosition<i32
     Ok(out)
 }
 
+/// Is the left mouse button held right now? Lets us snap the instant a drag ends, instead of
+/// waiting for the window to sit still. None where we can't ask (then the timer is used).
+fn mouse_down() -> Option<bool> {
+    #[cfg(target_os = "macos")]
+    {
+        #[link(name = "CoreGraphics", kind = "framework")]
+        unsafe extern "C" {
+            fn CGEventSourceButtonState(state: i32, button: u32) -> bool;
+        }
+        // combined session state, left button
+        return Some(unsafe { CGEventSourceButtonState(0, 0) });
+    }
+    #[cfg(windows)]
+    {
+        #[link(name = "user32")]
+        unsafe extern "system" {
+            fn GetAsyncKeyState(key: i32) -> i16;
+        }
+        return Some(unsafe { GetAsyncKeyState(0x01) } < 0); // VK_LBUTTON, high bit = held
+    }
+    #[allow(unreachable_code)]
+    None
+}
+
+/// True while a thread is waiting for the user to let go of the pill.
+static WATCHING: AtomicBool = AtomicBool::new(false);
+
 /// True while glide() moves the window, so those moves don't count as the user dragging.
 static GLIDING: AtomicBool = AtomicBool::new(false);
 
@@ -234,6 +261,27 @@ pub fn run() {
                     if GLIDING.load(Ordering::SeqCst) {
                         return; // our own slide, not the user dragging
                     }
+                    if PERSISTENT.load(Ordering::SeqCst) {
+                        return; // a normal window: no snapping
+                    }
+                    if mouse_down().is_some() {
+                        // Snap the moment the button is released.
+                        if WATCHING.swap(true, Ordering::SeqCst) {
+                            return; // already waiting for this drag to end
+                        }
+                        let win = win.clone();
+                        std::thread::spawn(move || {
+                            while mouse_down() == Some(true) {
+                                std::thread::sleep(Duration::from_millis(10));
+                            }
+                            WATCHING.store(false, Ordering::SeqCst);
+                            if !PERSISTENT.load(Ordering::SeqCst) {
+                                let _ = snap(&win);
+                            }
+                        });
+                        return;
+                    }
+                    // No way to read the mouse here: treat a short stillness as the drag's end.
                     let mine = generation.fetch_add(1, Ordering::SeqCst) + 1;
                     let (generation, win) = (generation.clone(), win.clone());
                     std::thread::spawn(move || {
