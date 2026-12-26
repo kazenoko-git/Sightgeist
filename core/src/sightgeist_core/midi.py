@@ -146,7 +146,7 @@ TOOL = {"type": "function", "function": {"name": "play_midi", "description":
     "Use this, not a video or music app, when the user says to play something on the piano or keys, or asks "
     "you to play a piece while the 'Sightgeist piano' page is on screen. "
     "Just give the piece's name (it finds the MIDI file itself, no web_search needed); or a .mid URL or file "
-    "path if the user gave one. This opens the piano page itself and plays the whole piece; the user can stop "
+    "path if the user gave one. This opens the piano page itself (https://sightgeist.wingit.tech/piano, the only Sightgeist piano; never open_url it or guess another address) and plays the whole piece; the user can stop "
     "it with Option+Esc. speed: 1 is the original tempo.",
     "parameters": {"type": "object", "properties": {
         "piece": {"type": "string", "description": "the piece's name, e.g. 'Flight of the Bumblebee'"},

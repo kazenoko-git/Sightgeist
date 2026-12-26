@@ -411,7 +411,7 @@ class Agent:
               "over typing into pages, web_search for lookups, system_info for specs, open_app to switch apps "
               "(never cmd+tab). "
               "If the user asks Sightgeist to play a piece on the piano, plan one step: play_midi with the piece's name "
-              "(it finds the file itself); never a video instead. "
+              "(it finds the file and opens the piano page itself, so no open_url); never a video instead. "
               "Never open System Settings or password apps unless the request is about them. "
               "End with 'Done when: ...'. No other text."
         )
