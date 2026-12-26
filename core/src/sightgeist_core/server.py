@@ -18,6 +18,7 @@ Core → client:
 from __future__ import annotations
 
 import asyncio
+import sys
 import base64
 import logging
 
@@ -78,6 +79,7 @@ async def ws(socket: WebSocket) -> None:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
-    from .perception import start_front_tracking
-    start_front_tracking()
+    if sys.platform == "darwin":  # remembers the app the user was in (Mac only for now)
+        from .perception import start_front_tracking
+        start_front_tracking()
     uvicorn.run(app, host=HOST, port=PORT)
