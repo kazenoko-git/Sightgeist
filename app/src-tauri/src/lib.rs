@@ -100,6 +100,9 @@ fn start_core() -> Option<Child> {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../core");
     // Run the venv's script directly (one process, so kill() really stops it);
     // fall back to `uv run` if the venv isn't there yet.
+    #[cfg(windows)]
+    let script = dir.join(".venv/Scripts/sightgeist-core.exe");
+    #[cfg(not(windows))]
     let script = dir.join(".venv/bin/sightgeist-core");
     let mut cmd = if script.exists() { Command::new(script) } else {
         let mut c = Command::new("uv");
