@@ -66,6 +66,27 @@ def _mid_links(html: str, base: str) -> list[str]:
     return [u for _, u in sorted(out, key=lambda t: -t[0])]
 
 
+async def find(piece: str) -> tuple[bytes, str]:
+    """Find a piece by name on BitMidi (a free MIDI library); returns (data, page url)."""
+    from urllib.parse import quote_plus
+    words = [w for w in re.findall(r"[a-z0-9]+", piece.lower()) if w not in ("the", "of", "a", "midi", "piano")]
+    async with httpx.AsyncClient(timeout=20, follow_redirects=True,
+                                 headers={"User-Agent": "Mozilla/5.0 Sightgeist"}) as http:
+        r = await http.get("https://bitmidi.com/search?q=" + quote_plus(piece))
+        r.raise_for_status()
+        slugs = list(dict.fromkeys(re.findall(r'href="(/[a-z0-9-]+-mid)"', r.text)))
+        slugs.sort(key=lambda sl: -sum(w in sl for w in words))  # most words of the name first
+        for sl in slugs[:5]:
+            if words and not any(w in sl for w in words):
+                break
+            page = await http.get("https://bitmidi.com" + sl)
+            for link in re.findall(r'href="(/uploads/\d+\.mid)"', page.text)[:1]:
+                f = await http.get("https://bitmidi.com" + link)
+                if f.status_code == 200 and f.content.startswith(b"MThd"):
+                    return f.content[:MAX_BYTES], "https://bitmidi.com" + sl
+    raise ValueError(f"couldn't find {piece!r} on BitMidi; try web_search for a direct .mid link")
+
+
 def notes(data: bytes) -> list[tuple[float, float, int]]:
     """(start s, length s, note) for every note in the piece, drums skipped."""
     mid = mido.MidiFile(file=io.BytesIO(data))
@@ -124,10 +145,11 @@ TOOL = {"type": "function", "function": {"name": "play_midi", "description":
     "Play a piano piece YOURSELF, note by note, on the Sightgeist piano page, with exact timing (uses burst). "
     "Use this, not a video or music app, when the user says to play something on the piano or keys, or asks "
     "you to play a piece while the 'Sightgeist piano' page is on screen. "
-    "First find a direct link to a .mid file (web_search, e.g. 'Flight of the Bumblebee piano midi download'), or use a path on "
-    "this computer. This opens the piano page itself and plays the whole piece; the user can stop it "
-    "with Option+Esc. speed: 1 is the original tempo.",
+    "Just give the piece's name (it finds the MIDI file itself, no web_search needed); or a .mid URL or file "
+    "path if the user gave one. This opens the piano page itself and plays the whole piece; the user can stop "
+    "it with Option+Esc. speed: 1 is the original tempo.",
     "parameters": {"type": "object", "properties": {
-        "source": {"type": "string", "description": "a direct .mid URL, or a file path"},
+        "piece": {"type": "string", "description": "the piece's name, e.g. 'Flight of the Bumblebee'"},
+        "source": {"type": "string", "description": "optional: a .mid URL or file path instead of a name"},
         "speed": {"type": "number", "description": "tempo multiplier, default 1"}},
-        "required": ["source"]}}}
+        "required": []}}}
