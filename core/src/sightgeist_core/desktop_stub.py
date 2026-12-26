@@ -20,7 +20,7 @@ class Screen:
     app_name = ""
     window_title = ""
 
-    def snapshot(self) -> str:
+    def snapshot(self, screen_w: float = 0, screen_h: float = 0) -> str:
         return "(screen reading is not available on this system yet: answer from the conversation, or open apps and links)"
 
     def signature(self) -> tuple:
