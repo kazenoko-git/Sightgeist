@@ -207,6 +207,7 @@ OPEN_TOOLS = [
 ]
 
 MAX_STEPS = 12
+MAX_GAME_STEPS = 60  # with a board set: each move is a drag plus a look at the reply
 HISTORY_TURNS = 8  # past turns sent with each request
 _ABOUT_ME = re.compile(r"\b(connected|connection|integrat\w*|access to|has access|the assistant|sightgeist)\b", re.I)
 NOTE_CHARS = 320  # a note longer than this is split into several cards
@@ -547,7 +548,8 @@ class Agent:
         self._done_log: list[str] = []
         clean_steps = 0  # actions that went fine; past 2, a late plan is out of date
         just_acted = done_said = False
-        for step in range(MAX_STEPS):
+        step = -1
+        while (step := step + 1) < (MAX_GAME_STEPS if self._board else MAX_STEPS):  # a game is many moves
             system = first if step == 0 else await look()
             if just_acted and not done_said and await self.is_done(text, turn, system["content"]):
                 # Checked in code, not left to the model: it used to finish the job, not notice,
@@ -620,6 +622,8 @@ class Agent:
             planner.cancel()
         if not reply and not used_tools:
             reply = "Sorry, I got stuck on that one. Could you rephrase or break it into smaller steps?"
+        elif not reply and self._board:
+            reply = "That's as far as I go in one go. Say \"continue\" and I'll keep playing."
         elif not reply:
             reply = "I couldn't finish that one. Tell me to continue, or try a simpler request."
 
