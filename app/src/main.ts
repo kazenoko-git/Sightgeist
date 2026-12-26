@@ -1,5 +1,6 @@
 import { emitTo, listen } from "@tauri-apps/api/event";
-import { getCurrentWindow, LogicalSize, PhysicalPosition } from "@tauri-apps/api/window";
+import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWindow, LogicalPosition, LogicalSize } from "@tauri-apps/api/window";
 import { connectCore } from "./core";
 import { md } from "./md";
 import { record, toBase64, type Recording } from "./voice";
@@ -19,44 +20,109 @@ const input = $<HTMLInputElement>("#prompt");
 const log = $<HTMLElement>("#log");
 
 const PILL = { w: 440, h: 64 };
-let chatSize = { w: 400, h: 560 }; // remembered when the user resizes the chat
+// Persistent window: size and place are remembered between openings
+type Place = { w: number; h: number; x?: number; y?: number };
+const savedPlace = (): Place => { try { return JSON.parse(localStorage.getItem("persistent") || ""); } catch { return { w: 820, h: 580 }; } };
 
 const expanded = () => "expanded" in body.dataset;
 const mode = () => (expanded() ? "persistent" : "cv");
 
 /* ---------- window shape ---------- */
 
-/** Resize, keeping the edge we are snapped to fixed (grow up from the bottom, down from the top). */
-async function resizeTo(w: number, h: number) {
-  const pos = await win.outerPosition();
-  const old = await win.outerSize();
-  const k = await win.scaleFactor();
-  await win.setSize(new LogicalSize(w, h));
-  const dx = Math.round((w * k - old.width) / 2);
-  const dy = body.dataset.edge === "top" ? 0 : Math.round(h * k) - old.height;
-  await win.setPosition(new PhysicalPosition(pos.x - dx, pos.y - dy));
-  reportBox();
-}
-
+/** Persistent mode: computer mode stops (notes hidden, no snapping) and the pill becomes a
+ *  normal resizable window with a sidebar, like Dots or Duet. */
 async function expand() {
+  await invoke("set_persistent", { on: true }); // hides the notes overlay, stops snapping
   body.dataset.expanded = "";
   input.placeholder = "Message Sightgeist";
+  const p = savedPlace();
+  await win.setAlwaysOnTop(false);
   await win.setResizable(true);
-  await win.setMinSize(new LogicalSize(320, 300));
-  await resizeTo(chatSize.w, chatSize.h);
+  await win.setMinSize(new LogicalSize(560, 420));
+  await win.setSize(new LogicalSize(p.w, p.h));
+  if (p.x !== undefined && p.y !== undefined) await win.setPosition(new LogicalPosition(p.x, p.y));
+  else await win.center();
+  showPage(body.dataset.page || "chat");
+  reportBox();
   log.scrollTop = log.scrollHeight;
   input.focus();
 }
 
 async function collapse() {
-  const s = await win.innerSize(), k = await win.scaleFactor();
-  chatSize = { w: Math.round(s.width / k), h: Math.round(s.height / k) };
+  const [s, pos, k] = await Promise.all([win.innerSize(), win.outerPosition(), win.scaleFactor()]);
+  localStorage.setItem("persistent", JSON.stringify({
+    w: Math.round(s.width / k), h: Math.round(s.height / k), x: Math.round(pos.x / k), y: Math.round(pos.y / k) }));
   delete body.dataset.expanded;
   input.placeholder = "Control computer";
   await win.setMinSize(null);
   await win.setResizable(false);
-  await resizeTo(PILL.w, PILL.h);
+  await win.setAlwaysOnTop(true);
+  await win.setSize(new LogicalSize(PILL.w, PILL.h));
+  await invoke("set_persistent", { on: false }); // notes come back, the pill snaps home
+  reportBox();
   input.focus();
+}
+
+/* ---------- persistent window pages ---------- */
+
+function showPage(page: string) {
+  body.dataset.page = page;
+  document.querySelectorAll<HTMLElement>(".side button").forEach((b) => b.classList.toggle("on", b.dataset.page === page));
+  document.querySelectorAll<HTMLElement>(".page").forEach((el) => el.classList.toggle("on", el.id === `page-${page}`));
+  if (page === "settings") send({ type: "settings" });
+  if (page === "connections") renderConnections();
+  if (page === "chat") input.focus();
+}
+document.querySelectorAll<HTMLElement>(".side button").forEach((b) => b.addEventListener("click", () => showPage(b.dataset.page!)));
+
+const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
+const X = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>';
+
+type Settings = { key: { name: string; hint: string }; facts: { id: number; text: string }[];
+  perms: { accessibility: boolean | null; screen: boolean | null }; platform: string };
+
+function renderSettings(s: Settings) {
+  $("#key-status").textContent = s.key.name
+    ? `Using ${s.key.name === "SARVAM_API_KEY" ? "your key" : s.key.name} ${s.key.hint}`
+    : "No key yet: paste one below.";
+  ($("#speak-toggle") as HTMLInputElement).checked = speaking();
+  const perm = (label: string, ok: boolean | null, how: string) =>
+    `<div class="item"><span class="grow">${label}<div class="sub">${ok ? "Granted" : how}</div></span>` +
+    `<span class="${ok ? "ok" : "bad"}">${ok ? "✓" : "✕"}</span></div>`;
+  $("#perms").innerHTML = s.platform === "darwin"
+    ? perm("Accessibility (read and control apps)", s.perms.accessibility,
+        "System Settings → Privacy & Security → Accessibility → turn on Sightgeist, then restart it") +
+      perm("Screen Recording (see the screen)", s.perms.screen,
+        "System Settings → Privacy & Security → Screen Recording → turn on Sightgeist, then restart it")
+    : perm("Read and control apps", true, "") + perm("See the screen", true, "");
+  $("#facts").innerHTML = s.facts.length
+    ? s.facts.map((f) => `<div class="item"><span class="grow">${esc(f.text)}</span>` +
+        `<button type="button" class="x" data-forget="${f.id}" title="Forget this">${X}</button></div>`).join("")
+    : '<div class="empty">Nothing remembered yet.</div>';
+}
+
+$("#facts").addEventListener("click", (e) => {
+  const id = (e.target as HTMLElement).closest<HTMLElement>("[data-forget]")?.dataset.forget;
+  if (id) send({ type: "forget_fact", id: Number(id) });
+});
+$("#key-save").addEventListener("click", () => {
+  const k = ($("#key-input") as HTMLInputElement);
+  if (k.value.trim() && send({ type: "set_key", key: k.value.trim() })) { k.value = ""; send({ type: "settings" }); }
+});
+$("#speak-toggle").addEventListener("change", (e) => setSpeaking((e.target as HTMLInputElement).checked));
+
+// The services Sightgeist will connect to (sign-in comes in the next steps).
+const SERVICES = [
+  ["Gmail", "Read and search your mail"], ["Google Calendar", "Your events and free time"],
+  ["Google Drive", "Find and read your files"], ["GitHub", "Repos, issues, pull requests"],
+  ["Apple Calendar", "Calendars on this Mac"], ["Outlook", "Microsoft mail and calendar"],
+  ["Spotify", "Play, pause and search music"], ["Dropbox", "Find and read your files"],
+  ["Notion", "Pages you choose to share"], ["Slack", "Messages and channels"],
+];
+function renderConnections() {
+  $("#connections").innerHTML = SERVICES.map(([name, what]) =>
+    `<div class="item"><span class="grow">${name}<div class="sub">${what}</div></span>` +
+    `<button type="button" class="btn ghost" disabled>Soon</button></div>`).join("");
 }
 
 const toggle = () => (expanded() ? collapse() : expand());
@@ -114,6 +180,7 @@ const send = connectCore((e) => {
       audio = new Audio(`data:audio/${e.format};base64,${e.audio}`);
       audio.play();
       break;
+    case "settings": renderSettings(e as unknown as Settings); break;
     case "need_key":
       // First launch of a downloaded app: no key yet. The next thing typed is the key,
       // sent straight to the core and never shown as a chat bubble.

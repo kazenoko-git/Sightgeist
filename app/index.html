@@ -9,15 +9,50 @@
   </head>
   <body>
     <div class="stage">
-      <!-- Persistent mode: the pill grows into an iMessage-style chat. -->
+      <!-- Persistent mode: a normal window (Dots/Duet style) with a sidebar. Computer mode
+           is fully paused here: no screen reading, and the notes overlay is hidden. -->
       <section class="chat" id="chat">
         <header data-tauri-drag-region>
           <span class="title" data-tauri-drag-region>Sightgeist</span>
-          <button type="button" class="collapse" id="collapse" title="Back to the pill (⌘.)" aria-label="Collapse">
+          <button type="button" class="collapse" id="collapse" title="Back to the pill (⌘.)" aria-label="Back to the pill">
             <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
           </button>
         </header>
-        <div class="log" id="log"></div>
+        <nav class="side" id="side">
+          <button type="button" data-page="chat" class="on">
+            <svg viewBox="0 0 24 24"><path d="M4 5h16v11H8l-4 4V5Z"/></svg>Chat</button>
+          <button type="button" data-page="connections">
+            <svg viewBox="0 0 24 24"><path d="M9 15 15 9M10 6l1-1a4 4 0 0 1 6 6l-1 1M14 18l-1 1a4 4 0 0 1-6-6l1-1"/></svg>Connections</button>
+          <button type="button" data-page="settings">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3.9a7 7 0 0 0-2-1.2L14 3h-4l-.6 2.6a7 7 0 0 0-2 1.2l-2.3-.9-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-.9a7 7 0 0 0 2 1.2L10 21h4l.6-2.6a7 7 0 0 0 2-1.2l2.3.9 2-3.4-2-1.5c.1-.4.1-.8.1-1.2Z"/></svg>Settings</button>
+        </nav>
+        <div class="page on" id="page-chat"><div class="log" id="log"></div></div>
+        <div class="page" id="page-connections">
+          <h2>Connections</h2>
+          <p class="hint">Let Sightgeist read your mail, calendar and files. Reading is free; anything that sends, creates or deletes asks you first. Sign-ins stay on this computer.</p>
+          <div class="list" id="connections"></div>
+        </div>
+        <div class="page" id="page-settings">
+          <h2>Settings</h2>
+          <section>
+            <h3>Sarvam key</h3>
+            <p class="hint" id="key-status">…</p>
+            <div class="row"><input id="key-input" type="password" placeholder="Paste a new key" autocomplete="off" spellcheck="false" /><button type="button" class="btn" id="key-save">Save</button></div>
+          </section>
+          <section>
+            <h3>Voice</h3>
+            <label class="row toggle"><input type="checkbox" id="speak-toggle" /> Read every reply aloud</label>
+          </section>
+          <section>
+            <h3>Permissions</h3>
+            <div class="list" id="perms"></div>
+          </section>
+          <section>
+            <h3>Memory</h3>
+            <p class="hint">What Sightgeist remembers about you between sessions. Remove anything that's wrong.</p>
+            <div class="list" id="facts"></div>
+          </section>
+        </div>
       </section>
 
       <form class="bar" id="bar" data-tauri-drag-region>
