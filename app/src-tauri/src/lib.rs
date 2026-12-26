@@ -1,4 +1,4 @@
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::process::{Child, Command};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -52,6 +52,23 @@ fn snap(win: &WebviewWindow) -> tauri::Result<()> {
         win.emit("edge", if edge == Edge::Top { "top" } else { "bottom" })?;
     }
     Ok(())
+}
+
+/// Persistent mode: a normal resizable window (no snapping) and computer mode fully
+/// paused, so the notes overlay is hidden until the user comes back to the pill.
+static PERSISTENT: AtomicBool = AtomicBool::new(false);
+
+#[tauri::command]
+fn set_persistent(on: bool, app: tauri::AppHandle) {
+    PERSISTENT.store(on, Ordering::SeqCst);
+    if let Some(overlay) = app.get_webview_window("overlay") {
+        let _ = if on { overlay.hide() } else { overlay.show() };
+    }
+    if !on {
+        if let Some(bar) = app.get_webview_window("bar") {
+            let _ = snap(&bar);
+        }
+    }
 }
 
 /// A note's area on the overlay, in logical (CSS) pixels relative to the overlay.
@@ -163,7 +180,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .manage(HitAreas::default())
         .manage(Core::default())
-        .invoke_handler(tauri::generate_handler![set_hit_areas])
+        .invoke_handler(tauri::generate_handler![set_hit_areas, set_persistent])
         .setup(|app| {
             *app.state::<Core>().0.lock().unwrap() = start_core();
             let Some(bar) = app.get_webview_window("bar") else { return Ok(()) };
@@ -197,7 +214,7 @@ pub fn run() {
                     let (generation, win) = (generation.clone(), win.clone());
                     std::thread::spawn(move || {
                         std::thread::sleep(Duration::from_millis(SETTLE_MS));
-                        if generation.load(Ordering::SeqCst) == mine {
+                        if generation.load(Ordering::SeqCst) == mine && !PERSISTENT.load(Ordering::SeqCst) {
                             let _ = snap(&win);
                         }
                     });
