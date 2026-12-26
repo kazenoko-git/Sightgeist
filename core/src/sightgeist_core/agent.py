@@ -288,6 +288,7 @@ class Agent:
         self.marks: dict[str, dict] = {}  # what is on screen right now, by id
         self.screen = Screen()
         self._opened_this_turn: dict[str, bool] = {}
+        self._done_log: list[str] = []
         self._recent: list[tuple] = []  # actions taken in this task, for the loop guard
         self._looks = 0  # vision calls this turn (capped: they are slow)
         self._new_facts = 0  # since the last simplify()
@@ -355,17 +356,40 @@ class Agent:
         self._wants_answer = answers["answer"]["noul"] >= 0.5
         return answers["voice"]["noul"] >= 0.5, think, answers["pixels"]["noul"] >= 0.5
 
+    _STOP = {"the", "and", "then", "into", "onto", "with", "from", "this", "that", "open", "click", "press", "please",
+             "can", "you", "my", "it", "in", "on", "to", "of", "for", "a", "an", "browser", "app", "window", "tab"}
+    _STILL_TO_DO = re.compile(r"\b(post|send|reply|buy|order|pay|delete|type|write|fill|search|upload|and then|after that)\b", re.I)
+
+    def _named_button_clicked(self, request: str, last: str) -> bool:
+        """Did the last action click a button the request itself names ('Open in Le Peak' for
+        '... onto Le Peak')? Then it's done, unless the request also asks for more after it."""
+        m = re.match(r'click "([^"]+)"', last)
+        if not m or self._STILL_TO_DO.search(request):
+            return False
+        words = lambda t: {w for w in re.findall(r"[a-z0-9]+", t.lower()) if w not in self._STOP and len(w) > 2}
+        named = {w.lower() for w in re.findall(r"\b[A-Z][a-zA-Z0-9]+", request)} - self._STOP
+        shared = words(request) & words(m.group(1))
+        last_part = re.split(r"\b(?:and|then)\b|,", request)[-1]  # the click must finish the LAST thing asked
+        return bool(shared & named & words(last_part)) and all(
+            f"open_url" in st or "click" in st for st in self._done_log)
+
     async def is_done(self, request: str, turn: list, screen: str) -> bool:
         """After an action: does the screen now show the whole request done? Strict, so a
         multi-step task isn't cut short; on any error, keep going."""
-        steps = [f"{c['function']['name']} {c['function']['arguments'][:100]}"
-                 for m in turn if m.get("tool_calls") for c in m["tool_calls"]][-8:]
+        steps = self._done_log[-8:]
+        if steps and self._named_button_clicked(request, steps[-1]):
+            log.info("done check: the last click was the button the request names")
+            return True
         try:
             v = await self.sarvam.decide({"request": request[:600], "actions_taken": steps,
                                           "screen_now": screen[:4000]}, {"done": {"type": "noul", "instructions":
-                "Has EVERY part of the request been carried out, judging by the actions taken and the screen now? "
+                "Has EVERY part of the request been carried out, judging by the actions taken (with the labels of what "
+                "was clicked) and the screen now? A click on a button that does exactly what the request asks (e.g. "
+                "'Open in X' for 'open it in X') counts as done once the screen moved on, even if the screen doesn't "
+                "name it. "
                 "Yes only if nothing is left to do. No if any part is still missing, if the request asks to "
                 "send/post/buy/delete and that hasn't happened, or if you can't tell."}})
+            log.info("done check: %.2f", v["done"]["noul"])
             return v["done"]["noul"] >= 0.8
         except Exception as e:
             log.warning("done check failed: %s", e)
@@ -520,6 +544,8 @@ class Agent:
             planner = asyncio.create_task(self.make_plan(text, first["content"]))
             log.info("planner started")
         self._opened_this_turn = {}
+        self._done_log: list[str] = []
+        clean_steps = 0  # actions that went fine; past 2, a late plan is out of date
         just_acted = done_said = False
         for step in range(MAX_STEPS):
             system = first if step == 0 else await look()
@@ -535,6 +561,9 @@ class Agent:
                 turn.append({"role": "assistant", "content": reply})
                 break
             just_acted = False
+            if planner is not None and planner.done() and clean_steps >= 2 and replans == 0:
+                log.info("plan arrived after %d clean steps: ignored", clean_steps)
+                planner = None
             if planner is not None and planner.done():
                 try:
                     plan = planner.result()
@@ -576,6 +605,8 @@ class Agent:
                 result = await self._run_tool(call, emit)
                 turn.append({"role": "tool", "tool_call_id": call["id"], "content": result})
                 stuck = result.startswith(("skipped", "blocked", "error")) or "nothing visibly changed" in result
+                if not stuck and call["function"]["name"] in ("click", "click_point", "type_text", "press_keys", "open_url", "open_app"):
+                    clean_steps += 1
                 if stuck and planner is None and replans < 2:  # Prism may miss a task: getting stuck calls the planner too
                     replans += 1
                     progress = "\n".join(
@@ -827,6 +858,10 @@ class Agent:
             blocked = self._blocked(name, args)
             if blocked:
                 return blocked
+            tgt = self.screen.get(args["target"]) if args.get("target") else None
+            what = f' "{tgt.label or tgt.value}" ({tgt.role})' if tgt else ""
+            self._done_log.append(f"{name}{what} {json.dumps({k: v for k, v in args.items() if k != 'target'})[:80]}"
+                                  f" [window before: {self.screen.window_title[:60]}]")
             await self._show_cursor(name, args, emit)
             before = await asyncio.to_thread(self.screen.signature)
             result = await asyncio.to_thread(self._act, name, args)
