@@ -117,13 +117,14 @@ body[data-expanded] .close { display: none; }
 
 body[data-expanded] .stage {
   display: grid; padding: 0;
-  grid: "head head" auto "side page" 1fr "side bar" auto / 170px 1fr;
+  grid: "head" auto "page" 1fr "bar" auto / 1fr;  /* compact chat: like before */
   background: #1c1c1e; border: 1px solid var(--edge); border-radius: 14px; overflow: hidden;
 }
 body[data-expanded] .chat { display: contents; }
 body[data-expanded] .chat header { grid-area: head; padding: 12px 14px 8px 18px; }
 .side { display: none; }
-body[data-expanded] .side { grid-area: side; display: flex; flex-direction: column; gap: 2px; padding: 6px 10px;
+body[data-wide] .stage { grid: "head head" auto "side page" 1fr "side bar" auto / 170px 1fr; }
+body[data-wide] .side { grid-area: side; display: flex; flex-direction: column; gap: 2px; padding: 6px 10px;
   border-right: 1px solid var(--edge); }
 .side button { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; font-size: 13.5px; color: var(--muted); }
 .side button:hover { background: rgba(255,255,255,.05); color: var(--text); }
@@ -156,3 +157,11 @@ body[data-expanded]:not([data-page="chat"]) .bar { display: none; }
 .item .x svg { width: 13px; height: 13px; }
 .ok { color: #6fdc8c; } .bad { color: #ff8a8a; }
 .empty { padding: 14px; font-size: 13px; color: var(--muted); background: rgba(255,255,255,.03); }
+
+.hbtns { display: flex; gap: 2px; }
+.shrink-ic, body[data-wide] .grow-ic { display: none; }
+body[data-wide] .shrink-ic { display: block; }
+#widen svg { width: 15px; height: 15px; }
+/* compact chat keeps the old look: rounded glass panel, bar at the bottom */
+body[data-expanded]:not([data-wide]) .bar { margin: 6px 10px 10px; }
+body[data-expanded]:not([data-wide]) .stage { background: var(--glass); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-radius: 20px; }

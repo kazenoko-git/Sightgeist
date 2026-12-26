@@ -14,9 +14,15 @@
       <section class="chat" id="chat">
         <header data-tauri-drag-region>
           <span class="title" data-tauri-drag-region>Sightgeist</span>
+          <span class="hbtns">
+          <button type="button" class="collapse" id="widen" title="Expand: Connections and Settings" aria-label="Expand">
+            <svg class="grow-ic" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>
+            <svg class="shrink-ic" viewBox="0 0 24 24"><path d="M20 10h-6V4M4 14h6v6M14 10l7-7M10 14l-7 7"/></svg>
+          </button>
           <button type="button" class="collapse" id="collapse" title="Back to the pill (⌘.)" aria-label="Back to the pill">
             <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
           </button>
+          </span>
         </header>
         <nav class="side" id="side">
           <button type="button" data-page="chat" class="on">

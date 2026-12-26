@@ -22,7 +22,32 @@ const log = $<HTMLElement>("#log");
 const PILL = { w: 440, h: 64 };
 // Persistent window: size and place are remembered between openings
 type Place = { w: number; h: number; x?: number; y?: number };
-const savedPlace = (): Place => { try { return JSON.parse(localStorage.getItem("persistent") || ""); } catch { return { w: 820, h: 580 }; } };
+const wide = () => "wide" in body.dataset;
+const placeKey = () => (wide() ? "persistent-wide" : "persistent-compact");
+const savedPlace = (): Place | null => { try { return JSON.parse(localStorage.getItem(placeKey()) || ""); } catch { return null; } };
+async function savePlace() {
+  const [s, pos, k] = await Promise.all([win.innerSize(), win.outerPosition(), win.scaleFactor()]);
+  localStorage.setItem(placeKey(), JSON.stringify({
+    w: Math.round(s.width / k), h: Math.round(s.height / k), x: Math.round(pos.x / k), y: Math.round(pos.y / k) }));
+}
+/** Size and place the persistent window: where it was last time, else (compact) growing out of
+ *  the pill like before, or (wide) centred. */
+async function placeWindow(pill?: { x: number; y: number; w: number }) {
+  const p = savedPlace();
+  const size = p ?? (wide() ? { w: 820, h: 580 } : { w: 400, h: 560 });
+  await win.setMinSize(wide() ? new LogicalSize(560, 420) : new LogicalSize(320, 320));
+  await win.setSize(new LogicalSize(size.w, size.h));
+  if (p?.x !== undefined && p?.y !== undefined) await win.setPosition(new LogicalPosition(p.x, p.y));
+  else if (!wide() && pill) await win.setPosition(new LogicalPosition(
+    Math.max(0, pill.x + pill.w / 2 - size.w / 2), Math.max(30, pill.y - size.h + PILL.h)));
+  else await win.center();
+}
+async function toggleWide() {
+  await savePlace();
+  if (wide()) { delete body.dataset.wide; showPage("chat"); } else body.dataset.wide = "";
+  await placeWindow();
+  reportBox();
+}
 
 const expanded = () => "expanded" in body.dataset;
 const mode = () => (expanded() ? "persistent" : "cv");
@@ -33,25 +58,20 @@ const mode = () => (expanded() ? "persistent" : "cv");
  *  normal resizable window with a sidebar, like Dots or Duet. */
 async function expand() {
   await invoke("set_persistent", { on: true }); // hides the notes overlay, stops snapping
+  const [pos, k] = await Promise.all([win.outerPosition(), win.scaleFactor()]);
   body.dataset.expanded = "";
   input.placeholder = "Message Sightgeist";
-  const p = savedPlace();
   await win.setAlwaysOnTop(false);
   await win.setResizable(true);
-  await win.setMinSize(new LogicalSize(560, 420));
-  await win.setSize(new LogicalSize(p.w, p.h));
-  if (p.x !== undefined && p.y !== undefined) await win.setPosition(new LogicalPosition(p.x, p.y));
-  else await win.center();
-  showPage(body.dataset.page || "chat");
+  await placeWindow({ x: pos.x / k, y: pos.y / k, w: PILL.w });
+  showPage(wide() ? body.dataset.page || "chat" : "chat");
   reportBox();
   log.scrollTop = log.scrollHeight;
   input.focus();
 }
 
 async function collapse() {
-  const [s, pos, k] = await Promise.all([win.innerSize(), win.outerPosition(), win.scaleFactor()]);
-  localStorage.setItem("persistent", JSON.stringify({
-    w: Math.round(s.width / k), h: Math.round(s.height / k), x: Math.round(pos.x / k), y: Math.round(pos.y / k) }));
+  await savePlace();
   delete body.dataset.expanded;
   input.placeholder = "Control computer";
   await win.setMinSize(null);
@@ -229,6 +249,7 @@ form.addEventListener("submit", (e) => {
 $("#close").addEventListener("click", () => { emitTo("overlay", "clear"); win.hide(); });
 $("#mode").addEventListener("click", toggle);
 $("#collapse").addEventListener("click", collapse);
+$("#widen").addEventListener("click", toggleWide);
 /* ---------- speaker: read every reply aloud, or only when asked ---------- */
 
 const speakerBtn = $<HTMLButtonElement>("#speaker");
