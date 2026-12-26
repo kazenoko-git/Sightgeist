@@ -9,6 +9,8 @@
   "permissions": [
     "core:default",
     "opener:default",
+    "global-shortcut:allow-register",
+    "global-shortcut:allow-unregister",
     "core:window:allow-start-dragging",
     "core:window:allow-set-size",
     "core:window:allow-set-position",
