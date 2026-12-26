@@ -56,9 +56,33 @@ async def ws(socket: WebSocket) -> None:
     async def emit(event: dict) -> None:
         await socket.send_json(event)
 
+    current: list[asyncio.Task] = []  # the running turn, so "stop" can cancel it mid-task
+
+    def start_turn(coro) -> None:
+        for t in current:
+            t.cancel()  # a new request replaces one still running
+        current.clear()
+
+        async def run() -> None:
+            try:
+                await coro
+            except asyncio.CancelledError:
+                log.info("turn stopped")
+                await emit({"type": "stopped"})
+                await emit({"type": "status", "state": "idle"})
+            except Exception as e:
+                log.exception("turn failed")
+                await emit({"type": "error", "message": str(e)[:300]})
+                await emit({"type": "status", "state": "idle"})
+        current.append(asyncio.create_task(run()))
+
     try:
         while True:
             msg = await socket.receive_json()
+            if msg.get("type") == "stop":
+                for t in current:
+                    t.cancel()
+                continue
             mode = msg.get("mode", "cv")
             try:
                 if msg["type"] == "hello":
@@ -103,7 +127,7 @@ async def ws(socket: WebSocket) -> None:
                 elif msg["type"] == "closed":
                     agent.forget_mark(msg.get("id", ""))
                 elif msg["type"] == "prompt":
-                    await agent.turn(msg["text"], mode, emit, speak=bool(msg.get("speak")))
+                    start_turn(agent.turn(msg["text"], mode, emit, speak=bool(msg.get("speak"))))
                 elif msg["type"] == "dictate":  # hold-to-dictate: type the cleaned text where the cursor is
                     text, lang = await sarvam.dictate(base64.b64decode(msg["audio"]))
                     if text:
@@ -113,7 +137,7 @@ async def ws(socket: WebSocket) -> None:
                     text, lang = await sarvam.stt(base64.b64decode(msg["audio"]), msg.get("filename", "speech.webm"))
                     await emit({"type": "transcript", "text": text, "language": lang})
                     if text.strip():
-                        await agent.turn(text, mode, emit, spoken=True, language=lang, speak=bool(msg.get("speak")))
+                        start_turn(agent.turn(text, mode, emit, spoken=True, language=lang, speak=bool(msg.get("speak"))))
             except Exception as e:  # keep the socket alive, tell the UI
                 log.exception("turn failed")
                 await emit({"type": "error", "message": str(e)[:300]})
