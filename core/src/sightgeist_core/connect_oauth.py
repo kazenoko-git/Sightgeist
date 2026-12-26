@@ -412,6 +412,34 @@ def make(token: Callable[[str], "asyncio.Future[str]"]) -> dict:
         return "\n".join(f"{time.strftime('%d %b %H:%M', time.localtime(float(m.get('ts', 0))))} "
                          f"{await who(m.get('user', ''))}: {(m.get('text') or '')[:300]}" for m in msgs)
 
+    async def slack_recent(hours: int = 48) -> str:
+        """Latest messages across every channel and DM, in one go (fetched in parallel)."""
+        since = time.time() - max(1, min(hours, 24 * 14)) * 3600
+        d = await slack("conversations.list", types="public_channel,private_channel,im,mpim",
+                        exclude_archived="true", limit=100)
+        chans = [c for c in d.get("channels", []) if c.get("is_member", True) or c.get("is_im")]
+        # the API orders by nothing useful; newest-touched first where Slack tells us
+        chans.sort(key=lambda c: float(c.get("updated", 0) or 0), reverse=True)
+
+        async def one(c):
+            try:
+                h = await slack("conversations.history", channel=c["id"], oldest=f"{since:.0f}", limit=8)
+            except RuntimeError:
+                return None
+            msgs = [m for m in h.get("messages", []) if m.get("text")]
+            if not msgs:
+                return None
+            label = ("DM with " + await who(c.get("user", ""))) if c.get("is_im") else "#" + c.get("name", "?")
+            lines = [f"  {time.strftime('%d %b %H:%M', time.localtime(float(m['ts'])))} "
+                     f"{await who(m.get('user', ''))}: {m['text'][:200]}" for m in reversed(msgs)]
+            return float(msgs[0]["ts"]), f"{label} (id {c['id']}):\n" + "\n".join(lines)
+
+        found = [r for r in await asyncio.gather(*(one(c) for c in chans[:30])) if r]
+        if not found:
+            return f"nothing new on Slack in the last {hours} hours"
+        found.sort(reverse=True)
+        return "\n\n".join(t for _, t in found[:12])
+
     # --- LinkedIn (post only) ---
     async def linkedin_post(text: str, person: str) -> str:
         r = await call("linkedin", "POST", "https://api.linkedin.com/v2/ugcPosts",
@@ -425,6 +453,7 @@ def make(token: Callable[[str], "asyncio.Future[str]"]) -> dict:
         return f"posted to LinkedIn (id {r.headers.get('x-restli-id', '?')})"
 
     return {"slack_search": slack_search, "slack_channels": slack_channels, "slack_read": slack_read,
+            "slack_recent": slack_recent,
             "linkedin_post": linkedin_post, "outlook_search": outlook_search, "outlook_read": outlook_read, "outlook_events": outlook_events,
             "spotify_now": spotify_now, "spotify_control": spotify_control, "spotify_play": spotify_play,
             "dropbox_search": dropbox_search, "dropbox_read": dropbox_read,
@@ -478,6 +507,9 @@ TOOLS = {
     "slack": [
         _f("slack_search", "Search the user's Slack messages (read-only). Slack search syntax works: "
            "from:@name, in:#channel, after:2026-12-20.", {"query": S}, ["query"]),
+        _f("slack_recent", "What's new on Slack: the latest messages from every channel and DM at once, newest "
+           "conversations first. Use this first for 'anything on Slack?' or 'did anyone message me?'.",
+           {"hours": {"type": "integer", "description": "how far back, default 48"}}, []),
         _f("slack_channels", "List the user's Slack channels and DMs with their ids."),
         _f("slack_read", "Read the latest messages in one Slack channel or DM, by the id slack_channels gave.",
            {"channel": S, "limit": {"type": "integer"}}, ["channel"]),

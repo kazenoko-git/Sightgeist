@@ -717,7 +717,7 @@ class Agent:
                      "dropbox_search": "Searching Dropbox", "dropbox_read": "Reading the file",
                      "notion_search": "Searching Notion", "notion_read": "Reading the page",
                      "slack_search": "Searching Slack", "slack_channels": "Checking Slack",
-                     "slack_read": "Reading Slack"}.get(name, name)
+                     "slack_read": "Reading Slack", "slack_recent": "Checking Slack"}.get(name, name)
             await emit({"type": "cursor", "label": label})
             try:
                 return await connectors.RUN[name](**args)
