@@ -4,6 +4,8 @@ Client → core:
   {"type": "prompt", "text": "...", "mode": "cv" | "persistent", "speak": bool}
   {"type": "audio",  "audio": "<base64 wav>", "filename": "speech.wav", "mode": ..., "speak": bool}
   {"type": "hello",  "screen": [w, h]}        screen size in logical px
+  {"type": "settings"}                          ask for the Settings page data
+  {"type": "forget_fact", "id": 12}              delete one remembered fact
   {"type": "set_key", "key": "..."}             Sarvam key pasted on first launch (saved to ~/.sightgeist/.env)
   {"type": "closed", "id": "..."}             the user closed a mark
 Core → client:
@@ -73,6 +75,12 @@ async def ws(socket: WebSocket) -> None:
                         save_key("SARVAM_API_KEY", key)
                         sarvam.keys.reset()
                     await emit({"type": "key_saved"} if sarvam.keys.has_any() else {"type": "need_key"})
+                elif msg["type"] == "settings":
+                    await emit(_settings())
+                elif msg["type"] == "forget_fact":
+                    from . import memory
+                    memory.delete(int(msg.get("id", 0)))
+                    await emit(_settings())
                 elif msg["type"] == "closed":
                     agent.forget_mark(msg.get("id", ""))
                 elif msg["type"] == "prompt":
@@ -88,6 +96,28 @@ async def ws(socket: WebSocket) -> None:
                 await emit({"type": "status", "state": "idle"})
     except WebSocketDisconnect:
         pass
+
+
+def _settings() -> dict:
+    """What the Settings page shows: key in use (masked), memory, permissions."""
+    from . import memory
+    try:
+        name, key = sarvam.keys.current()
+        key_info = {"name": name, "hint": f"…{key[-4:]}" if len(key) > 8 else ""}
+    except Exception:
+        key_info = {"name": "", "hint": ""}
+    perms: dict[str, bool | None] = {"accessibility": None, "screen": None}
+    if sys.platform == "darwin":
+        try:
+            from Quartz import CGPreflightScreenCaptureAccess
+            from .perception import trusted
+            perms = {"accessibility": bool(trusted()), "screen": bool(CGPreflightScreenCaptureAccess())}
+        except Exception:
+            pass
+    elif sys.platform == "win32":
+        perms = {"accessibility": True, "screen": True}  # Windows needs no permission for either
+    return {"type": "settings", "key": key_info, "facts": memory.listed(),
+            "perms": perms, "platform": sys.platform}
 
 
 def _exit_with_parent() -> None:

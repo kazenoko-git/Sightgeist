@@ -84,3 +84,19 @@ def replace_all(new: list[str]) -> None:
         for t in dict.fromkeys(x.strip() for x in new if x.strip()):
             _con.execute("INSERT INTO facts(text, created) VALUES (?, ?)", (t, now))
         _con.commit()
+
+
+def listed() -> list[dict]:
+    """Every fact with its id, newest first (for the Settings memory viewer)."""
+    with _lock:
+        return [{"id": r, "text": t} for r, t in
+                _con.execute("SELECT rowid, text FROM facts ORDER BY created DESC")]
+
+
+def delete(rowid: int) -> bool:
+    """Forget one fact the user removed in Settings (archived, like simplify())."""
+    with _lock:
+        cur = _con.execute("INSERT INTO archive SELECT text, created, ? FROM facts WHERE rowid = ?", (time.time(), rowid))
+        _con.execute("DELETE FROM facts WHERE rowid = ?", (rowid,))
+        _con.commit()
+        return cur.rowcount > 0
