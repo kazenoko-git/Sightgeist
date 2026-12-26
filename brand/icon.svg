@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Sightgeist app icon: a friendly ghost whose eyes are the two modes (orange sees, blue chats) -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="#1c1c1e"/>
+  <g transform="translate(100 100) scale(6.8667)">
+    <ellipse cx="60" cy="101" rx="20" ry="3.2" fill="#000" opacity=".45"/>
+    <path d="M27 90 V56 a33 33 0 0 1 66 0 V90 q-5.5 7 -11 0 q-5.5 -7 -11 0 q-5.5 7 -11 0 q-5.5 -7 -11 0 q-5.5 7 -11 0 q-5.5 -7 -11 0z" fill="#f2f2f5"/>
+    <circle cx="47" cy="54" r="11.5" fill="#fff" stroke="#d6d6de" stroke-width="1.2"/>
+    <circle cx="50" cy="56" r="8" fill="#ff8a3d"/>
+    <circle cx="51.5" cy="56.5" r="3.6" fill="#1c1c1e"/>
+    <circle cx="53.5" cy="52.5" r="2" fill="#fff"/>
+    <circle cx="73" cy="54" r="11.5" fill="#fff" stroke="#d6d6de" stroke-width="1.2"/>
+    <circle cx="76" cy="56" r="8" fill="#7c9cff"/>
+    <circle cx="77.5" cy="56.5" r="3.6" fill="#1c1c1e"/>
+    <circle cx="79.5" cy="52.5" r="2" fill="#fff"/>
+  </g>
+</svg>
