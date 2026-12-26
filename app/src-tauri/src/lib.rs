@@ -35,6 +35,19 @@ fn anchors(win: &WebviewWindow) -> tauri::Result<Vec<(Edge, PhysicalPosition<i32
     Ok(out)
 }
 
+/// Slide the window to its snap spot (ease-out, ~160 ms) instead of teleporting.
+fn glide(win: &WebviewWindow, from: PhysicalPosition<i32>, to: PhysicalPosition<i32>) {
+    const STEPS: i32 = 12;
+    for i in 1..=STEPS {
+        let t = i as f64 / STEPS as f64;
+        let e = 1.0 - (1.0 - t).powi(3);
+        let x = from.x + ((to.x - from.x) as f64 * e).round() as i32;
+        let y = from.y + ((to.y - from.y) as f64 * e).round() as i32;
+        let _ = win.set_position(PhysicalPosition::new(x, y));
+        std::thread::sleep(Duration::from_millis(13));
+    }
+}
+
 /// Move the window to the snap spot nearest its centre and tell the UI which edge it is on.
 fn snap(win: &WebviewWindow) -> tauri::Result<()> {
     let pos = win.outer_position()?;
@@ -47,7 +60,7 @@ fn snap(win: &WebviewWindow) -> tauri::Result<()> {
     });
     if let Some((edge, p)) = best {
         if (p.x - pos.x).abs() > 1 || (p.y - pos.y).abs() > 1 {
-            win.set_position(p)?;
+            glide(win, pos, p);
         }
         win.emit("edge", if edge == Edge::Top { "top" } else { "bottom" })?;
     }
