@@ -287,6 +287,7 @@ class Agent:
         self._seq = 0
         self.marks: dict[str, dict] = {}  # what is on screen right now, by id
         self.screen = Screen()
+        self._opened_this_turn: dict[str, bool] = {}
         self._recent: list[tuple] = []  # actions taken in this task, for the loop guard
         self._looks = 0  # vision calls this turn (capped: they are slow)
         self._new_facts = 0  # since the last simplify()
@@ -518,6 +519,7 @@ class Agent:
         if self._multistep and effort == "none":
             planner = asyncio.create_task(self.make_plan(text, first["content"]))
             log.info("planner started")
+        self._opened_this_turn = {}
         just_acted = done_said = False
         for step in range(MAX_STEPS):
             system = first if step == 0 else await look()
@@ -537,8 +539,13 @@ class Agent:
                 try:
                     plan = planner.result()
                     log.info("plan: %s", plan[:400].replace("\n", " | "))
+                    done_so_far = [f"{c['function']['name']} {c['function']['arguments'][:80]}"
+                                   for m in turn if m.get("tool_calls") for c in m["tool_calls"]]
                     turn.append({"role": "user", "content": f"(system) Plan from the planner:\n{plan}\n"
-                                 "Follow it from where you are now; adapt if the screen differs."})
+                                 + (f"It was made before you acted. Already done: {'; '.join(done_so_far)}. "
+                                    "Skip plan steps those cover (don't open a site again, don't redo a click); "
+                                    if done_so_far else "")
+                                 + "Follow it from where you are now; adapt if the screen differs."})
                 except Exception as e:
                     log.warning("planner failed: %s", e)
                 planner = None
@@ -924,7 +931,13 @@ class Agent:
             return actions.scroll(args.get("direction", "down"), at=el.center if el else None)
         if name == "open_app":
             return actions.open_app(args.get("name", ""))
-        return actions.open_url(args.get("url", ""))
+        url = args.get("url", "")
+        # Already on that site in the front window? Don't open a duplicate tab.
+        site = re.sub(r"^(https?://)?(www\.)?", "", url).split("/")[0].split(".")[0].lower()
+        if site and len(site) > 1 and self._opened_this_turn.get(site):
+            return f"skipped: {url} was already opened this turn; it's on screen. Don't open it again."
+        self._opened_this_turn[site] = True
+        return actions.open_url(url)
 
     def _square(self, sq: str) -> tuple[float, float]:
         """'e2' → centre of that square on the board from set_board (files a.., ranks 1.. from the bottom)."""
