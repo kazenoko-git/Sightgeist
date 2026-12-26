@@ -206,8 +206,8 @@ OPEN_TOOLS = [
         "parameters": {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]}}},
 ]
 
-MAX_STEPS = 12
-MAX_GAME_STEPS = 60  # with a board set: each move is a drag plus a look at the reply
+MAX_STEPS = 200  # a safety net only: what really stops a task is the done check or getting stuck
+STUCK_LIMIT = 4  # this many skipped/blocked/no-change actions in a row: it's going nowhere, stop
 HISTORY_TURNS = 8  # past turns sent with each request
 _ABOUT_ME = re.compile(r"\b(connected|connection|integrat\w*|access to|has access|the assistant|sightgeist)\b", re.I)
 NOTE_CHARS = 320  # a note longer than this is split into several cards
@@ -549,8 +549,9 @@ class Agent:
         clean_steps = 0  # actions that went fine; past 2, a late plan is out of date
         just_acted = done_said = False
         step = -1
-        arrows = 0  # arrow-key presses this turn: a keyboard game (2048, Tetris...) is many moves too
-        while (step := step + 1) < (MAX_GAME_STEPS if self._board or arrows >= 3 else MAX_STEPS):
+        arrows = 0  # arrow-key presses this turn (a keyboard game), for the closing line
+        stuck_run = 0
+        while (step := step + 1) < MAX_STEPS and stuck_run < STUCK_LIMIT:
             system = first if step == 0 else await look()
             if just_acted and not done_said and await self.is_done(text, turn, system["content"]):
                 # Checked in code, not left to the model: it used to finish the job, not notice,
@@ -610,6 +611,7 @@ class Agent:
                 result = await self._run_tool(call, emit)
                 turn.append({"role": "tool", "tool_call_id": call["id"], "content": result})
                 stuck = result.startswith(("skipped", "blocked", "error")) or "nothing visibly changed" in result
+                stuck_run = stuck_run + 1 if stuck else 0
                 if not stuck and call["function"]["name"] in ("click", "click_point", "type_text", "press_keys", "open_url", "open_app"):
                     clean_steps += 1
                 if stuck and planner is None and replans < 2:  # Prism may miss a task: getting stuck calls the planner too
@@ -625,6 +627,8 @@ class Agent:
             planner.cancel()
         if not reply and not used_tools:
             reply = "Sorry, I got stuck on that one. Could you rephrase or break it into smaller steps?"
+        elif not reply and stuck_run >= STUCK_LIMIT:
+            reply = "I kept getting stuck on that, so I stopped. Tell me what you see, or try it another way."
         elif not reply and (self._board or arrows >= 3):
             reply = "That's as far as I go in one go. Say \"continue\" and I'll keep playing."
         elif not reply:
