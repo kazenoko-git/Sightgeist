@@ -90,6 +90,41 @@ async def ws(socket: WebSocket) -> None:
         pass
 
 
+def _exit_with_parent() -> None:
+    """A packaged app passes its pid: quit when it is gone, so no core is left running in the
+    background (a single-file build's real process outlives a killed launcher)."""
+    import os
+    import threading
+    import time
+    pid = int(os.getenv("SIGHTGEIST_PARENT") or 0)
+    if not pid:
+        return
+
+    def alive() -> bool:
+        if sys.platform == "win32":
+            import ctypes
+            k = ctypes.windll.kernel32
+            h = k.OpenProcess(0x1000, False, pid)  # QUERY_LIMITED_INFORMATION
+            if not h:
+                return False
+            code = ctypes.c_ulong()
+            k.GetExitCodeProcess(h, ctypes.byref(code))
+            k.CloseHandle(h)
+            return code.value == 259  # STILL_ACTIVE
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
+
+    def watch() -> None:
+        while alive():
+            time.sleep(2)
+        log.info("app is gone: core exiting")
+        os._exit(0)
+    threading.Thread(target=watch, daemon=True).start()
+
+
 def main() -> None:
     # Also log to ~/.sightgeist/core.log: a packaged app has no terminal to read.
     from logging.handlers import RotatingFileHandler
@@ -105,4 +140,5 @@ def main() -> None:
     elif sys.platform == "win32":
         from .perception_win import start_front_tracking
         start_front_tracking()
+    _exit_with_parent()
     uvicorn.run(app, host=HOST, port=PORT)
