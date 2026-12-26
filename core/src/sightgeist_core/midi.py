@@ -44,6 +44,8 @@ async def fetch(source: str) -> bytes:
     else:
         p = Path(os.path.expanduser(source))
         if not p.is_file():
+            p = local(source) or p
+        if not p.is_file():
             raise ValueError(f"no file at {p}")
         data = p.read_bytes()[:MAX_BYTES + 1]
     if len(data) > MAX_BYTES:
@@ -66,9 +68,34 @@ def _mid_links(html: str, base: str) -> list[str]:
     return [u for _, u in sorted(out, key=lambda t: -t[0])]
 
 
+def _norm(t: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "", re.sub(r"\.midi?$", "", t.lower()))
+
+
+def local(name: str) -> Path | None:
+    """A .mid file on this computer whose name matches (Downloads, Desktop, Documents)."""
+    want = _norm(Path(os.path.expanduser(name)).name)
+    if not want:
+        return None
+    best = None
+    for folder in ("Downloads", "Desktop", "Documents"):
+        root = Path.home() / folder
+        for depth in ("*", "*/*", "*/*/*"):
+            for f in root.glob(depth):
+                if f.suffix.lower() in (".mid", ".midi") and f.is_file():
+                    n = _norm(f.name)
+                    if n == want:
+                        return f
+                    if want in n and best is None:
+                        best = f
+    return best
+
+
 async def find(piece: str) -> tuple[bytes, str]:
     """Find a piece by name on BitMidi (a free MIDI library); returns (data, page url)."""
     from urllib.parse import quote_plus
+    if (f := local(piece)):  # the user's own file comes first
+        return f.read_bytes()[:MAX_BYTES], str(f)
     words = [w for w in re.findall(r"[a-z0-9]+", piece.lower()) if w not in ("the", "of", "a", "midi", "piano")]
     async with httpx.AsyncClient(timeout=20, follow_redirects=True,
                                  headers={"User-Agent": "Mozilla/5.0 Sightgeist"}) as http:
@@ -84,7 +111,7 @@ async def find(piece: str) -> tuple[bytes, str]:
                 f = await http.get("https://bitmidi.com" + link)
                 if f.status_code == 200 and f.content.startswith(b"MThd"):
                     return f.content[:MAX_BYTES], "https://bitmidi.com" + sl
-    raise ValueError(f"couldn't find {piece!r} on BitMidi; try web_search for a direct .mid link")
+    raise ValueError(f"couldn't find {piece!r} on this computer or on BitMidi; try web_search for a direct .mid link")
 
 
 def notes(data: bytes) -> list[tuple[float, float, int]]:
@@ -145,7 +172,7 @@ TOOL = {"type": "function", "function": {"name": "play_midi", "description":
     "Play a piano piece YOURSELF, note by note, on the Sightgeist piano page, with exact timing (uses burst). "
     "Use this, not a video or music app, when the user says to play something on the piano or keys, or asks "
     "you to play a piece while the 'Sightgeist piano' page is on screen. "
-    "Just give the piece's name (it finds the MIDI file itself, no web_search needed); or a .mid URL or file "
+    "Just give the piece's name (it checks the user's Downloads, Desktop and Documents first, then a MIDI library; no web_search, never browse MIDI sites); or a .mid URL or file "
     "path if the user gave one. This opens the piano page itself (https://sightgeist.wingit.tech/piano, the only Sightgeist piano; never open_url it or guess another address) and plays the whole piece; the user can stop "
     "it with Option+Esc. speed: 1 is the original tempo.",
     "parameters": {"type": "object", "properties": {
