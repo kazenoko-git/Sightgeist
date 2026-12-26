@@ -17,6 +17,7 @@ export type CoreEvent =
   | { type: "connections"; [k: string]: unknown }
   | { type: "connect_code"; [k: string]: unknown }
   | { type: "dictated"; [k: string]: unknown }
+  | { type: "stopped"; [k: string]: unknown }
   | { type: "error"; message: string };
 
 const URL = "ws://127.0.0.1:8765/ws";

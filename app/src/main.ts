@@ -233,6 +233,9 @@ async function startDictation() {
   }
   dictStarting = false;
 }
+/* ⌥Esc (Alt+Esc) anywhere: stop what Sightgeist is doing, mid-task. Plain Esc stays the apps'. */
+register("Alt+Escape", (e) => { if (e.state === "Pressed") send({ type: "stop" }); })
+  .catch((err) => console.warn("stop shortcut unavailable", err));
 register(DICTATE_KEY, (e) => {
   if (e.state === "Pressed") startDictation();
   else dictation?.stop();
@@ -293,6 +296,7 @@ const send = connectCore((e) => {
       break;
     case "settings": renderSettings(e as unknown as Settings); break;
     case "dictated": delete body.dataset.dictating; break;
+    case "stopped": emitTo("overlay", "clear"); break;
     case "connections": conn = e as unknown as Conn; waiting.clear(); renderConnections(); break;
     case "connect_code": codes[(e as any).service] = (e as any).code; renderConnections(); break;
     case "need_key":
