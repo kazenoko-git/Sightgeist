@@ -60,6 +60,9 @@ async def ws(socket: WebSocket) -> None:
             try:
                 if msg["type"] == "hello":
                     agent.screen_size = tuple(msg.get("screen", agent.screen_size))
+                    if sys.platform == "win32":
+                        from .actions_win import set_logical_width
+                        set_logical_width(agent.screen_size[0])
                 elif msg["type"] == "closed":
                     agent.forget_mark(msg.get("id", ""))
                 elif msg["type"] == "prompt":

@@ -19,8 +19,18 @@ except Exception:
     pass
 
 
+_logical = {"w": 0.0}  # the page's screen width in points, from the app's hello
+
+
+def set_logical_width(w: float) -> None:
+    _logical["w"] = float(w or 0)
+
+
 def scale() -> float:
-    """Physical pixels per logical point (1.25 at 125%)."""
+    """Physical pixels per logical point (1.25 at 125%): real screen width ÷ the page's
+    width, the same ratio screenshots are cropped with, so clicks and looks agree."""
+    if _logical["w"]:
+        return user32.GetSystemMetrics(0) / _logical["w"]
     try:
         return user32.GetDpiForSystem() / 96
     except Exception:
