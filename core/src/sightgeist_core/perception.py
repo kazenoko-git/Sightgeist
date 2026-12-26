@@ -19,6 +19,7 @@ from dataclasses import dataclass
 
 from AppKit import NSApplicationActivateIgnoringOtherApps, NSRunningApplication, NSWorkspace
 from Quartz import CGWindowListCopyWindowInfo, kCGNullWindowID, kCGWindowListExcludeDesktopElements, kCGWindowListOptionOnScreenOnly
+from CoreFoundation import CFEqual
 from ApplicationServices import (
     AXIsProcessTrusted,
     AXIsProcessTrustedWithOptions,
@@ -233,6 +234,12 @@ class Screen:
         menubar = _attr(root, "AXMenuBar")
         if window is not None:
             walk(window, 0)
+        # Other windows of the same app too (a browser's little popup window, a dialog, a palette):
+        # what the user points at is often in one of those, not the focused one.
+        for other in (_attr(root, "AXWindows") or [])[:6]:
+            if window is not None and CFEqual(other, window):
+                continue
+            walk(other, 0)
         if menubar is not None:
             for item in (_attr(menubar, "AXChildren") or [])[1:12]:
                 f = _frame(item)
