@@ -45,6 +45,9 @@ Switch between them whenever you like. Both modes share the same conversation an
 - **Draw:** notes with colour and highlights, LaTeX, Mermaid diagrams, arrows and highlights pointing at real UI elements, and free-form SVG drawings. Notes stay until you close them (✕ on hover) or ask it to remove them.
 - **Look things up:** web search through Exa, answered from the results without touching your screen.
 - **Remember:** long-term memory on your Mac (SQLite). Facts are saved in the background after a reply and recalled in parallel with routing, so memory adds no delay.
+- **Connect your apps:** Gmail, Google Calendar and Drive, Outlook, Apple Calendar, GitHub, Dropbox, Notion, Slack and LinkedIn, from the Connections page. Tokens stay on your computer.
+  > **Google shows "Google hasn't verified this app".** Verification for Gmail and Drive access takes weeks, so click **Advanced → Go to Sightgeist** to continue. Sightgeist only reads; see the [privacy policy](https://sightgeist.wingit.tech/privacy).
+- **Dictate anywhere:** hold **⌥ Space** (Alt+Space on Windows) in any text field, speak, let go. Sarvam Dictate removes fillers and self-corrections and types the clean text; Hinglish comes out in English letters.
 - **Stay safe:** asks before sending, buying or deleting. It won't quit apps or touch System Settings and password managers unless you ask. It catches repeated actions and actions that changed nothing.
 
 ## Indian languages
