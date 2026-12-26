@@ -202,6 +202,7 @@ class Screen:
         self.window_title = _text(_attr(window, "AXTitle")) if window is not None else ""
 
         found: list[Element] = []
+        walk_limit = [MAX_ELEMENTS]
         seen = 0
         start = time.perf_counter()
 
@@ -211,7 +212,7 @@ class Screen:
 
         def walk(el, depth: int) -> None:
             nonlocal seen
-            if depth > MAX_DEPTH or seen > MAX_NODES or len(found) >= MAX_ELEMENTS:
+            if depth > MAX_DEPTH or seen > MAX_NODES or len(found) >= min(MAX_ELEMENTS, walk_limit[0]):
                 return
             seen += 1
             role = _attr(el, "AXRole") or ""
@@ -236,10 +237,22 @@ class Screen:
             walk(window, 0)
         # Other windows of the same app too (a browser's little popup window, a dialog, a palette):
         # what the user points at is often in one of those, not the focused one.
+        # Only small ones, and only a few elements each: full-size windows behind the front one just
+        # flood the list (and shift every id) with things the user can't see.
+        main = _frame(window) if window is not None else None
+        main_area = (main[2] * main[3]) if main else 0
         for other in (_attr(root, "AXWindows") or [])[:6]:
             if window is not None and CFEqual(other, window):
                 continue
+            f = _frame(other)
+            if not f or (main_area and f[2] * f[3] > 0.4 * main_area):
+                continue
+            cap = len(found) + 25
+            before = len(found)
+            walk_limit[0] = cap
             walk(other, 0)
+            walk_limit[0] = MAX_ELEMENTS
+            log.info("popup window: +%d elements", len(found) - before)
         if menubar is not None:
             for item in (_attr(menubar, "AXChildren") or [])[1:12]:
                 f = _frame(item)
