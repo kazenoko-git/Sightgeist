@@ -12,12 +12,13 @@ import logging
 from typing import Awaitable, Callable
 
 import asyncio
+import threading
 import re
 
 import sys
 
 from . import memory, prefs, search
-from . import connectors, documents, media
+from . import burst, connectors, documents, media
 
 if sys.platform == "darwin":
     from . import actions, vision
@@ -501,7 +502,7 @@ class Agent:
         turn: list[dict] = [{"role": "user", "content": text}]
         self._request, self._recent, self._looks = text, [], 0
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
-        tools = TOOLS + (ACTION_TOOLS + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
+        tools = TOOLS + (ACTION_TOOLS + [burst.TOOL] + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
         tools = tools + INFO_TOOLS + MEMORY_TOOLS + [media.TOOL] + documents.TOOLS + connectors.tools()
         if search.available():
             tools = tools + SEARCH_TOOLS
@@ -858,6 +859,21 @@ class Agent:
             ungrounded = self._ungrounded(name, args)
             if ungrounded:
                 return ungrounded
+        if name == "burst":
+            app = self.screen.app_name or ""
+            if app in self.PROTECTED:
+                return f"blocked: no bursts in {app}"
+            timeline, err = burst.plan(args.get("events"), self._BURST_KEYS, self.screen_size)
+            if err:
+                return err
+            await self._hide_ink(emit)  # notes and the cursor must not catch the clicks
+            await emit({"type": "cursor", "label": f"Playing {len(args['events'])} steps"})
+            stop = threading.Event()
+            try:
+                return await asyncio.to_thread(burst.play, timeline, actions, stop)
+            except asyncio.CancelledError:
+                stop.set()  # Option+Esc: the thread stops at its next event and lets go of every key
+                raise
         if name in ("click", "click_point", "drag", "type_text", "press_keys", "scroll", "open_app", "open_url"):
             # Loop guard: the same action twice in a row is almost always the
             # model not noticing the first one worked (e.g. re-clicking a field).
@@ -891,6 +907,10 @@ class Agent:
 
     PROTECTED = ("System Settings", "System Preferences", "Keychain Access", "Passwords",
                  "1Password", "Bitwarden", "Dashlane", "LastPass")
+
+    # plain keys only: no Return/Tab/Delete/Escape (they submit, move focus or erase), no modifiers
+    _BURST_KEYS = {k for k in actions.KEYS if len(k) == 1 or k in ("space", "left", "right", "up", "down")} \
+        if hasattr(actions, "KEYS") else set()
 
     _FINAL = re.compile(r"^(post|post all|tweet|reply|send|send now|publish|share|submit|buy|buy now|place (your )?order|"
                         r"pay|pay now|checkout|confirm (purchase|order|payment)|delete|delete forever|remove|"
