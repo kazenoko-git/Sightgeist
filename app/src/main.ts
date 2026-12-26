@@ -1,6 +1,6 @@
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
-import { getCurrentWindow, LogicalPosition, LogicalSize } from "@tauri-apps/api/window";
+import { currentMonitor, getCurrentWindow, LogicalPosition, LogicalSize } from "@tauri-apps/api/window";
 import { connectCore } from "./core";
 import { md } from "./md";
 import { record, toBase64, type Recording } from "./voice";
@@ -32,15 +32,43 @@ async function savePlace() {
 }
 /** Size and place the persistent window: where it was last time, else (compact) growing out of
  *  the pill like before, or (wide) centred. */
-async function placeWindow(pill?: { x: number; y: number; w: number }) {
+type Rect = { x: number; y: number; w: number; h: number };
+async function currentRect(): Promise<Rect> {
+  const [pos, sz, k] = await Promise.all([win.outerPosition(), win.outerSize(), win.scaleFactor()]);
+  return { x: pos.x / k, y: pos.y / k, w: sz.width / k, h: sz.height / k };
+}
+/** Glide the window to a new size and place (ease-out), instead of jumping. */
+async function animateTo(to: Rect, ms = 220) {
+  const from = await currentRect();
+  const start = performance.now();
+  const ease = (t: number) => 1 - Math.pow(1 - t, 3);
+  await new Promise<void>((done) => {
+    const frame = async () => {
+      const t = Math.min(1, (performance.now() - start) / ms), e = ease(t);
+      const r = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e,
+                  w: from.w + (to.w - from.w) * e, h: from.h + (to.h - from.h) * e };
+      await Promise.all([win.setSize(new LogicalSize(Math.round(r.w), Math.round(r.h))),
+                         win.setPosition(new LogicalPosition(Math.round(r.x), Math.round(r.y)))]);
+      if (t < 1) requestAnimationFrame(frame); else done();
+    };
+    requestAnimationFrame(frame);
+  });
+}
+async function placeWindow(pill?: Rect) {
   const p = savedPlace();
   const size = p ?? (wide() ? { w: 820, h: 580 } : { w: 400, h: 560 });
+  await win.setMinSize(null); // set again after the glide, or it would block shrinking
+  let x: number, y: number;
+  if (p?.x !== undefined && p?.y !== undefined) ({ x, y } = p as Required<Place>);
+  else if (!wide() && pill) { x = Math.max(0, pill.x + pill.w / 2 - size.w / 2); y = Math.max(30, pill.y + pill.h - size.h); }
+  else {
+    const m = await currentMonitor(), k = m?.scaleFactor ?? 1;
+    const mw = (m?.size.width ?? 1440 * k) / k, mh = (m?.size.height ?? 900 * k) / k;
+    const mx = (m?.position.x ?? 0) / k, my = (m?.position.y ?? 0) / k;
+    x = mx + (mw - size.w) / 2; y = my + (mh - size.h) / 2;
+  }
+  await animateTo({ x, y, w: size.w, h: size.h });
   await win.setMinSize(wide() ? new LogicalSize(560, 420) : new LogicalSize(320, 320));
-  await win.setSize(new LogicalSize(size.w, size.h));
-  if (p?.x !== undefined && p?.y !== undefined) await win.setPosition(new LogicalPosition(p.x, p.y));
-  else if (!wide() && pill) await win.setPosition(new LogicalPosition(
-    Math.max(0, pill.x + pill.w / 2 - size.w / 2), Math.max(30, pill.y - size.h + PILL.h)));
-  else await win.center();
 }
 async function toggleWide() {
   await savePlace();
@@ -58,12 +86,12 @@ const mode = () => (expanded() ? "persistent" : "cv");
  *  normal resizable window with a sidebar, like Dots or Duet. */
 async function expand() {
   await invoke("set_persistent", { on: true }); // hides the notes overlay, stops snapping
-  const [pos, k] = await Promise.all([win.outerPosition(), win.scaleFactor()]);
+  const pill = await currentRect();
   body.dataset.expanded = "";
   input.placeholder = "Message Sightgeist";
   await win.setAlwaysOnTop(false);
   await win.setResizable(true);
-  await placeWindow({ x: pos.x / k, y: pos.y / k, w: PILL.w });
+  await placeWindow(pill);
   showPage(wide() ? body.dataset.page || "chat" : "chat");
   reportBox();
   log.scrollTop = log.scrollHeight;
@@ -72,13 +100,16 @@ async function expand() {
 
 async function collapse() {
   await savePlace();
+  const r = await currentRect();
+  await win.setMinSize(null);
+  body.dataset.leaving = ""; // content fades while the window shrinks back into the pill
+  await animateTo({ x: r.x + r.w / 2 - PILL.w / 2, y: r.y + r.h - PILL.h, w: PILL.w, h: PILL.h }, 200);
+  delete body.dataset.leaving;
   delete body.dataset.expanded;
   input.placeholder = "Control computer";
-  await win.setMinSize(null);
   await win.setResizable(false);
   await win.setAlwaysOnTop(true);
-  await win.setSize(new LogicalSize(PILL.w, PILL.h));
-  await invoke("set_persistent", { on: false }); // notes come back, the pill snaps home
+  await invoke("set_persistent", { on: false }); // notes come back, the pill glides to its spot
   reportBox();
   input.focus();
 }
@@ -103,7 +134,7 @@ type Settings = { key: { name: string; hint: string }; facts: { id: number; text
 
 function renderSettings(s: Settings) {
   $("#key-status").textContent = s.key.name
-    ? `Using ${s.key.name === "SARVAM_API_KEY" ? "your key" : s.key.name} ${s.key.hint}`
+    ? "Key saved ✓ Paste a new one below to replace it."
     : "No key yet: paste one below.";
   ($("#speak-toggle") as HTMLInputElement).checked = speaking();
   const perm = (label: string, ok: boolean | null, how: string) =>
