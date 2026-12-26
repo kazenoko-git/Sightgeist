@@ -154,7 +154,9 @@ def open_url(url: str) -> str:
 def key_event(key: str, down: bool) -> bool:
     if key not in KEYS:
         return False
-    CGEventPost(kCGHIDEventTap, CGEventCreateKeyboardEvent(None, KEYS[key], down))
+    ev = CGEventCreateKeyboardEvent(None, KEYS[key], down)
+    CGEventSetFlags(ev, 0)  # arrows come marked as Fn; fast Fn taps open the emoji picker
+    CGEventPost(kCGHIDEventTap, ev)
     return True
 
 
