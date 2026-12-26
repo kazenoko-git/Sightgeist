@@ -35,17 +35,25 @@ fn anchors(win: &WebviewWindow) -> tauri::Result<Vec<(Edge, PhysicalPosition<i32
     Ok(out)
 }
 
-/// Slide the window to its snap spot (ease-out, ~160 ms) instead of teleporting.
+/// True while glide() moves the window, so those moves don't count as the user dragging.
+static GLIDING: AtomicBool = AtomicBool::new(false);
+
+/// Slide the window to its snap spot (ease-out, 180 ms) instead of teleporting. Driven by
+/// elapsed time, not a step count, so a slow frame never stretches the slide into hitches.
 fn glide(win: &WebviewWindow, from: PhysicalPosition<i32>, to: PhysicalPosition<i32>) {
-    const STEPS: i32 = 12;
-    for i in 1..=STEPS {
-        let t = i as f64 / STEPS as f64;
+    const MS: f64 = 180.0;
+    GLIDING.store(true, Ordering::SeqCst);
+    let start = std::time::Instant::now();
+    loop {
+        let t = (start.elapsed().as_secs_f64() * 1000.0 / MS).min(1.0);
         let e = 1.0 - (1.0 - t).powi(3);
         let x = from.x + ((to.x - from.x) as f64 * e).round() as i32;
         let y = from.y + ((to.y - from.y) as f64 * e).round() as i32;
         let _ = win.set_position(PhysicalPosition::new(x, y));
-        std::thread::sleep(Duration::from_millis(13));
+        if t >= 1.0 { break; }
+        std::thread::sleep(Duration::from_millis(8)); // ~120 updates a second
     }
+    GLIDING.store(false, Ordering::SeqCst);
 }
 
 /// Move the window to the snap spot nearest its centre and tell the UI which edge it is on.
@@ -223,6 +231,9 @@ pub fn run() {
             let win = bar.clone();
             bar.on_window_event(move |event| {
                 if let WindowEvent::Moved(_) = event {
+                    if GLIDING.load(Ordering::SeqCst) {
+                        return; // our own slide, not the user dragging
+                    }
                     let mine = generation.fetch_add(1, Ordering::SeqCst) + 1;
                     let (generation, win) = (generation.clone(), win.clone());
                     std::thread::spawn(move || {
