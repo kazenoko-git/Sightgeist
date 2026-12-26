@@ -40,12 +40,12 @@ PROVIDERS = {
         "scope": "account_info.read files.metadata.read files.content.read", "extra": {"token_access_type": "offline"},
     },
     "notion": {
-        "name": "Notion", "env": "NOTION_CLIENT_ID", "secret": "NOTION_CLIENT_SECRET", "host": "localhost",
+        "name": "Notion", "broker": True, "env": "NOTION_CLIENT_ID", "secret": "NOTION_CLIENT_SECRET", "host": "localhost",
         "auth": "https://api.notion.com/v1/oauth/authorize", "token": "https://api.notion.com/v1/oauth/token",
         "scope": None, "extra": {"owner": "user"},
     },
     "slack": {  # Slack only redirects to https: the site's page hands the reply on to 127.0.0.1
-        "name": "Slack", "env": "SLACK_CLIENT_ID", "secret": "SLACK_CLIENT_SECRET", "host": "127.0.0.1",
+        "name": "Slack", "broker": True, "env": "SLACK_CLIENT_ID", "secret": "SLACK_CLIENT_SECRET", "host": "127.0.0.1",
         "redirect": "https://sightgeist.wingit.tech/oauth/slack",
         "auth": "https://slack.com/oauth/v2/authorize", "token": "https://slack.com/api/oauth.v2.access",
         "scope": None, "pkce": False, "secret_in_form": True,
@@ -53,12 +53,16 @@ PROVIDERS = {
                                 "im:read im:history mpim:read mpim:history users:read"},
     },
     "linkedin": {  # LinkedIn lets apps post as you and read your name; not your feed or messages
-        "name": "LinkedIn", "env": "LINKEDIN_CLIENT_ID", "secret": "LINKEDIN_CLIENT_SECRET", "host": "localhost",
+        "name": "LinkedIn", "broker": True, "env": "LINKEDIN_CLIENT_ID", "secret": "LINKEDIN_CLIENT_SECRET", "host": "localhost",
         "auth": "https://www.linkedin.com/oauth/v2/authorization",
         "token": "https://www.linkedin.com/oauth/v2/accessToken",
         "scope": "openid profile w_member_social", "pkce": False, "secret_in_form": True,
     },
 }
+
+# Trades a sign-in code for a token for apps whose secret can't ship inside Sightgeist
+# (site/worker.js holds them as Cloudflare secrets; nothing is stored there).
+BROKER = os.getenv("SIGHTGEIST_BROKER", "https://sightgeist.wingit.tech/oauth/token")
 
 # The sign-in still waiting for its reply, if any: a new one cancels it and takes the port.
 _pending: dict = {}
@@ -73,7 +77,8 @@ def redirect(service: str) -> str:
 
 def configured(service: str) -> bool:
     p = PROVIDERS[service]
-    return bool(os.getenv(p["env"])) and (not p["secret"] or bool(os.getenv(p["secret"])))
+    # broker: without a local secret, the site adds it (the secret lives in Cloudflare, not in the app)
+    return bool(os.getenv(p["env"])) and (not p["secret"] or bool(os.getenv(p["secret"])) or p.get("broker", False))
 
 
 async def sign_in(service: str, timeout: float = 300) -> dict:
@@ -138,7 +143,10 @@ async def sign_in(service: str, timeout: float = 300) -> dict:
     if p.get("pkce", True):
         form["code_verifier"] = verifier
     async with httpx.AsyncClient(timeout=20) as http:
-        if p.get("secret_in_form"):  # LinkedIn: id + secret in the form body
+        if p.get("broker") and not os.getenv(p["secret"]):
+            r = await http.post(BROKER, json={"service": service, "code": form["code"],
+                                              "redirect_uri": form["redirect_uri"]})
+        elif p.get("secret_in_form"):  # LinkedIn: id + secret in the form body
             r = await http.post(p["token"], data={**form, "client_id": cid, "client_secret": os.getenv(p["secret"], "")})
         elif p["secret"]:  # Notion: client id + secret as basic auth, JSON body
             r = await http.post(p["token"], json=form, auth=(cid, os.getenv(p["secret"], "")))
