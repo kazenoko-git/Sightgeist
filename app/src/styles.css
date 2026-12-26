@@ -133,6 +133,7 @@ body[data-expanded] .close { display: none; }
 .chat header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 8px; }
 .title { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: .02em; }
 .collapse { width: 26px; height: 26px; border-radius: 50%; color: var(--muted); }
+.collapse { transition: color var(--fast), background-color var(--fast), transform var(--fast) var(--ease); }
 .collapse:hover { color: var(--text); background: rgba(255,255,255,.08); }
 
 .log { flex: 1; overflow-y: auto; padding: var(--s1) var(--s3) var(--s3); display: flex; flex-direction: column; gap: 3px; user-select: text; }
@@ -187,10 +188,19 @@ body[data-expanded] .chat header { grid-area: head; padding: 12px 14px 8px 18px;
 body[data-wide] .stage { grid: "head head" auto "side page" 1fr "side bar" auto / 170px 1fr; }
 body[data-wide] .side { grid-area: side; display: flex; flex-direction: column; gap: 2px; padding: 6px 10px;
   border-right: 1px solid var(--edge); }
-.side button { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 9px; font-size: 13.5px; color: var(--muted); }
+body[data-wide] .side { position: relative; }
+.side button { position: relative; z-index: 1; display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border-radius: 9px;
+  font-size: 13.5px; color: var(--muted); transition: color var(--mid) var(--ease), background-color var(--mid) var(--ease); }
 .side button:hover { background: rgba(255,255,255,.05); color: var(--text); }
-.side button.on { background: rgba(124,156,255,.16); color: var(--text); }
-.side svg { width: 16px; height: 16px; }
+.side button.on { color: var(--text); background: none; }
+.side button.on svg { color: var(--persist); }
+.side svg { width: 16px; height: 16px; transition: color var(--mid) var(--ease); }
+/* the highlight slides to the open page (buttons are 34px + 2px gap) */
+.side::before { content: ""; position: absolute; top: 6px; left: 10px; right: 10px; height: 34px; border-radius: 9px;
+  background: rgba(124,156,255,.16); box-shadow: inset 0 0 0 1px rgba(124,156,255,.12);
+  transform: translateY(calc(var(--i, 0) * 36px)); transition: transform var(--slow) var(--ease); }
+body[data-page="connections"] .side { --i: 1; }
+body[data-page="settings"] .side { --i: 2; }
 
 .page { display: none; }
 body[data-expanded] .page.on { grid-area: page; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
@@ -240,7 +250,8 @@ body[data-expanded]:not([data-wide]) .stage { background: var(--glass); -webkit-
 body[data-expanded] .chat > * { animation: fadein .26s ease-out; }
 @keyframes fadein { from { opacity: 0; } }
 body[data-leaving] .chat > * { opacity: 0; transition: opacity .12s; }
-.page.on { animation: fadein .18s ease-out; }
+.page.on { animation: page-in var(--mid) var(--ease); }
+@keyframes page-in { from { opacity: 0; transform: translateY(4px); } }
 .bad-note { color: #ff8a80; font-size: 13px; }
 .code { font: 600 14px ui-monospace, Menlo, monospace; letter-spacing: 1px; color: #fff; user-select: text; }
 .page.on > * { flex-shrink: 0; } /* let long lists overflow so the page scrolls, not squash them */
