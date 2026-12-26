@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="icon" type="image/png" href="/icon.png" />
+<title>Sightgeist · Privacy policy</title>
+<style>
+  body { margin: 0; background: #1c1c1e; color: #f2f2f5; font: 16px/1.6 -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 48px 24px 80px; }
+  a { color: #7c9cff; } h1 { margin: 12px 0 4px; } h2 { margin-top: 32px; font-size: 19px; }
+  .date { color: rgba(242,242,245,.55); } img { width: 56px; height: 56px; }
+  li { margin: 6px 0; }
+</style>
+</head>
+<body><main>
+<a href="/"><img src="/icon.png" alt="Sightgeist" /></a>
+<h1>Privacy policy</h1>
+<div class="date">Last updated 26 December 2026</div>
+
+<p>Sightgeist is a desktop assistant for Mac and Windows made by Wing It (Ivan Samuel). It runs on your computer. There are no Sightgeist accounts and no Sightgeist servers that store your data.</p>
+
+<h2>What stays on your computer</h2>
+<ul>
+<li>Your conversation history and the facts Sightgeist remembers about you, in <code>~/.sightgeist</code>.</li>
+<li>Sign-in tokens for services you connect (Google, Microsoft, GitHub, Dropbox, Notion, Slack, LinkedIn), in <code>~/.sightgeist/connections.json</code>, readable only by your user account.</li>
+<li>Your Sarvam API key.</li>
+</ul>
+
+<h2>What is sent, and to whom</h2>
+<ul>
+<li><b>Sarvam AI</b> processes your requests: what you type or say, screenshots of your screen when you ask Sightgeist to look at or use it, documents you ask it to read, and the parts of your connected data needed to answer you (for example, the subject and text of an email you asked about). Sarvam's own privacy policy applies to that processing.</li>
+<li><b>Connected services</b> (Google, Microsoft, GitHub, Dropbox, Notion, Slack, LinkedIn) receive requests only from your computer, using the tokens stored there, and only when you ask something that needs them.</li>
+<li>Nothing is sent to Wing It. Sightgeist has no analytics or tracking.</li>
+</ul>
+
+<h2>Google user data</h2>
+<p>When you connect Google, Sightgeist asks for read-only access to Gmail, Google Calendar and Google Drive. It uses that data only to answer your own requests inside the app, such as searching your mail, listing events or reading a file you asked about. It does not store your Google data beyond your local conversation history, does not sell it, does not use it for advertising, and does not use it to train AI models. It is not shared with anyone except Sarvam AI as described above, to produce your answer.</p>
+<p>Sightgeist's use and transfer of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+<h2>Removing your data</h2>
+<ul>
+<li>Disconnect any service in Sightgeist's Connections page; this deletes its token. You can also revoke access from the service's own account settings (for Google: <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>).</li>
+<li>Forget remembered facts in Settings, or delete the <code>~/.sightgeist</code> folder to remove everything.</li>
+</ul>
+
+<h2>Contact</h2>
+<p><a href="mailto:sightgeist@wingit.tech">sightgeist@wingit.tech</a></p>
+</main></body></html>
