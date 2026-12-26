@@ -46,6 +46,9 @@ PROVIDERS = {
     },
 }
 
+# The sign-in still waiting for its reply, if any: a new one cancels it and takes the port.
+_pending: dict = {}
+
 _PAGE = ("<html><body style='font:16px -apple-system,Segoe UI,sans-serif;background:#1c1c1e;color:#eee;"
          "display:grid;place-items:center;height:90vh'><div>{msg}</div></body></html>")
 
@@ -80,13 +83,23 @@ async def sign_in(service: str, timeout: float = 300) -> dict:
         if not got.done() and ("code" in q or "error" in q):
             got.set_result(q)
 
-    try:  # both loopbacks, since "localhost" may resolve to either
-        server = await asyncio.start_server(handle, ["127.0.0.1", "::1"], PORT)
-    except OSError:
+    old = _pending.pop("now", None)
+    if old:  # e.g. the service showed an error page and never called back
+        fut, srv = old
+        if not fut.done():
+            fut.set_exception(RuntimeError("Replaced by a new sign-in."))
+        srv.close()
+        await srv.wait_closed()
+    server = None
+    for hosts in (["127.0.0.1", "::1"], "127.0.0.1"):  # both loopbacks: "localhost" may be either
         try:
-            server = await asyncio.start_server(handle, "127.0.0.1", PORT)
+            server = await asyncio.start_server(handle, hosts, PORT)
+            break
         except OSError:
-            raise RuntimeError(f"Port {PORT} is busy (another sign-in open?). Close it and try again.")
+            continue
+    if server is None:
+        raise RuntimeError(f"Port {PORT} is in use by another app. Close it and try again.")
+    _pending["now"] = (got, server)
     verifier = secrets.token_urlsafe(64)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     state = secrets.token_urlsafe(16)
@@ -99,6 +112,8 @@ async def sign_in(service: str, timeout: float = 300) -> dict:
         q = await asyncio.wait_for(got, timeout)
     finally:
         server.close()
+        if _pending.get("now", (None,))[0] is got:
+            _pending.pop("now")
     if q.get("state", [""])[0] != state:
         raise RuntimeError("Sign-in reply didn't match; try again.")
     if "error" in q:
