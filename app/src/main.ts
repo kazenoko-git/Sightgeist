@@ -172,7 +172,7 @@ const SERVICES: [string | null, string, string][] = [
   ["apple_calendar", "Apple Calendar", "Calendars on this Mac (iCloud and accounts in Calendar)"], ["outlook", "Outlook", "Microsoft mail and calendar"],
 ["dropbox", "Dropbox", "Find and read your files"],
   ["notion", "Notion", "Pages you choose to share"],
-  ["linkedin", "LinkedIn", "Post as you, only after you say yes (it can't read your feed)"], [null, "Slack", "Messages and channels"],
+  ["linkedin", "LinkedIn", "Post as you, only after you say yes (it can't read your feed)"], ["slack", "Slack", "Search and read your messages and channels"],
 ];
 type Conn = { ready: Record<string, boolean>; status: Record<string, { connected: boolean; account: string }>; error?: string };
 let conn: Conn | null = null;
