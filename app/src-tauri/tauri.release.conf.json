@@ -2,6 +2,9 @@
   "bundle": {
     "externalBin": [
       "binaries/sightgeist-core"
-    ]
+    ],
+    "macOS": {
+      "signingIdentity": "-"
+    }
   }
 }
