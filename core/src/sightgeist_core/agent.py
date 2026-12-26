@@ -12,6 +12,7 @@ import logging
 from typing import Awaitable, Callable
 
 import asyncio
+import re
 
 import sys
 
@@ -207,6 +208,7 @@ OPEN_TOOLS = [
 
 MAX_STEPS = 12
 HISTORY_TURNS = 8  # past turns sent with each request
+_ABOUT_ME = re.compile(r"\b(connected|connection|integrat\w*|access to|has access|the assistant|sightgeist)\b", re.I)
 NOTE_CHARS = 320  # a note longer than this is split into several cards
 
 
@@ -399,6 +401,9 @@ class Agent:
                     "moves or position, what is on screen, the current task), one-off requests, or how the user "
                     f"wants this one task done. Fact: {f}"} for i, f in enumerate(facts)})
             for i, fact in enumerate(facts):
+                if _ABOUT_ME.search(fact):  # connections and abilities change; the app knows them live
+                    log.info("not memorised (about the assistant): %s", fact)
+                    continue
                 if verdict[f"keep_{i}"]["noul"] >= 0.75 and memory.remember(fact):
                     log.info("memorised: %s", fact)
                     self._new_facts += 1
