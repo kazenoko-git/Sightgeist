@@ -16,6 +16,7 @@ import asyncio
 import sys
 
 from . import memory, prefs, search
+from . import connectors
 
 if sys.platform == "darwin":
     from . import actions, vision
@@ -452,7 +453,7 @@ class Agent:
         self._request, self._recent, self._looks = text, [], 0
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
         tools = TOOLS + (ACTION_TOOLS + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
-        tools = tools + INFO_TOOLS + MEMORY_TOOLS
+        tools = tools + INFO_TOOLS + MEMORY_TOOLS + connectors.tools()
         if search.available():
             tools = tools + SEARCH_TOOLS
 
@@ -676,6 +677,15 @@ class Agent:
             return ("forgot:\n" + "\n".join(f"- {t}" for t in gone)) if gone else "no matching memory"
         if name == "system_info":
             return await asyncio.to_thread(_system_info)
+        if name in connectors.RUN:
+            label = {"gmail_search": "Checking Gmail", "gmail_read": "Reading the mail",
+                     "calendar_events": "Checking your calendar", "drive_search": "Searching Drive",
+                     "drive_read": "Reading the file"}[name]
+            await emit({"type": "cursor", "label": label})
+            try:
+                return await connectors.RUN[name](**args)
+            except Exception as e:
+                return f"error: {str(e)[:200]}"
         if name == "web_search":
             await emit({"type": "cursor", "label": f"Searching “{args.get('query', '')[:30]}”"})
             try:
