@@ -881,6 +881,11 @@ class Agent:
     PROTECTED = ("System Settings", "System Preferences", "Keychain Access", "Passwords",
                  "1Password", "Bitwarden", "Dashlane", "LastPass")
 
+    _FINAL = re.compile(r"^(post|post all|tweet|reply|send|send now|publish|share|submit|buy|buy now|place (your )?order|"
+                        r"pay|pay now|checkout|confirm (purchase|order|payment)|delete|delete forever|remove|"
+                        r"empty trash)\b", re.I)
+    _YES = re.compile(r"^(yes|yeah|yep|yup|sure|ok|okay|go ahead|do it|post it|send it|confirm|haan|ha|ji)\b", re.I)
+
     def _blocked(self, name: str, args: dict) -> str | None:
         """Refuse risky input: changing settings or password apps, quitting things."""
         app = self.screen.app_name or ""
@@ -890,6 +895,18 @@ class Agent:
             if not asked:
                 return (f"blocked: {app} holds security settings or passwords and the user did not ask to "
                         "change anything there. You may only read it. For hardware specs use the system_info tool.")
+        # Final clicks (Post, Send, Buy, Delete...) need the user's yes, checked here in code: the
+        # prompt alone once let it post to X unasked.
+        said_yes = bool(self._YES.match(self._request.strip()))
+        if name == "click" and not said_yes:
+            el = self.screen.get(args.get("target", "")) if args.get("target") else None
+            label = ((el.label or el.value) if el else "").strip()
+            if self._FINAL.match(label):
+                return (f'blocked: "{label}" sends, posts, buys or deletes, and the user hasn\'t said yes to that. '
+                        "Everything is ready: stop here and ask the user whether to do it. Do it only after they say yes.")
+        if name == "press_keys" and not said_yes and args.get("keys", "").lower().replace(" ", "") in (
+                "cmd+enter", "cmd+return", "ctrl+enter", "ctrl+return", "command+enter", "command+return"):
+            return ("blocked: that shortcut sends or posts, and the user hasn't said yes. Stop and ask them first.")
         if name != "press_keys":
             return None
         keys = args.get("keys", "").lower().replace(" ", "")
