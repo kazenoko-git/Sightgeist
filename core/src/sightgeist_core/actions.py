@@ -147,3 +147,18 @@ def open_url(url: str) -> str:
         url = "https://" + url
     subprocess.run(["open", url])
     return f"opened {url}"
+
+
+# ---- raw key and button events, for burst playback (chords: several keys down at once) ----
+
+def key_event(key: str, down: bool) -> bool:
+    if key not in KEYS:
+        return False
+    CGEventPost(kCGHIDEventTap, CGEventCreateKeyboardEvent(None, KEYS[key], down))
+    return True
+
+
+def button_event(x: float, y: float, down: bool) -> None:
+    if down:
+        _mouse(kCGEventMouseMoved, x, y)
+    _mouse(kCGEventLeftMouseDown if down else kCGEventLeftMouseUp, x, y)

@@ -173,3 +173,18 @@ def open_url(url: str) -> str:
         url = "https://" + url
     webbrowser.open(url)
     return f"opened {url}"
+
+
+# ---- raw key and button events, for burst playback (chords: several keys down at once) ----
+
+def key_event(key: str, down: bool) -> bool:
+    if key not in KEYS:
+        return False
+    user32.keybd_event(KEYS[key], 0, 0 if down else KEYEVENTF_KEYUP, 0)
+    return True
+
+
+def button_event(x: float, y: float, down: bool) -> None:
+    if down:
+        _move(x, y)
+    user32.mouse_event(MOUSEEVENTF_LEFTDOWN if down else MOUSEEVENTF_LEFTUP, 0, 0, 0, 0)
