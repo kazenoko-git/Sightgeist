@@ -1,6 +1,6 @@
 [project]
 name = "sightgeist-core"
-version = "0.1.0"
+version = "0.2.0"
 description = "Sightgeist core: agent loop, memory and Sarvam client"
 readme = "README.md"
 authors = [
