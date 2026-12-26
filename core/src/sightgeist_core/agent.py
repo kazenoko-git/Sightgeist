@@ -680,7 +680,9 @@ class Agent:
         if name in connectors.RUN:
             label = {"gmail_search": "Checking Gmail", "gmail_read": "Reading the mail",
                      "calendar_events": "Checking your calendar", "drive_search": "Searching Drive",
-                     "drive_read": "Reading the file"}[name]
+                     "drive_read": "Reading the file", "apple_calendar_events": "Checking your calendar",
+                     "github_notifications": "Checking GitHub", "github_search": "Searching GitHub",
+                     "github_repos": "Listing your repos", "github_read": "Reading on GitHub"}.get(name, name)
             await emit({"type": "cursor", "label": label})
             try:
                 return await connectors.RUN[name](**args)

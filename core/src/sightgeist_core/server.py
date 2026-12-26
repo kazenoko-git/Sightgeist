@@ -83,18 +83,21 @@ async def ws(socket: WebSocket) -> None:
                     await emit(_settings())
                 elif msg["type"] == "connections":
                     from . import connectors
-                    await emit({"type": "connections", "ready": connectors.configured(), "status": connectors.status()})
+                    await emit({"type": "connections", "ready": connectors.ready(), "status": connectors.status()})
                 elif msg["type"] in ("connect", "disconnect"):
                     from . import connectors
                     service = msg.get("service", "")
 
                     async def run(kind=msg["type"], service=service) -> None:
                         try:
-                            st = await (connectors.connect if kind == "connect" else connectors.disconnect)(service)
-                            await emit({"type": "connections", "ready": True, "status": st})
+                            async def code(c: str, url: str) -> None:
+                                await emit({"type": "connect_code", "service": service, "code": c, "url": url})
+                            st = await (connectors.connect(service, on_code=code) if kind == "connect"
+                                        else connectors.disconnect(service))
+                            await emit({"type": "connections", "ready": connectors.ready(), "status": st})
                         except Exception as e:
                             log.warning("%s %s failed: %s", kind, service, e)
-                            await emit({"type": "connections", "ready": connectors.configured(),
+                            await emit({"type": "connections", "ready": connectors.ready(),
                                         "status": connectors.status(), "error": str(e)[:200]})
                     asyncio.create_task(run())  # sign-in waits on the browser; keep the socket free
                 elif msg["type"] == "closed":

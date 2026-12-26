@@ -22,6 +22,7 @@ from email.utils import parseaddr
 
 import httpx
 
+from . import connect_apple, connect_github
 from .config import STATE_DIR
 
 log = logging.getLogger("sightgeist.connectors")
@@ -50,6 +51,13 @@ def configured() -> bool:
     return all(_client())
 
 
+def ready() -> dict:
+    """Which services can be connected on this install."""
+    g = configured()
+    return {"gmail": g, "calendar": g, "drive": g, "github": connect_github.configured(),
+            "apple_calendar": connect_apple.AVAILABLE}
+
+
 # ---------- storage ----------
 
 def _load() -> dict:
@@ -66,9 +74,15 @@ def _save(data: dict) -> None:
 
 def status() -> dict:
     """{service: {"connected": bool, "account": str}} for the app's Connections page."""
-    g = _load().get("google", {})
+    data = _load()
+    g = data.get("google", {})
     granted = set(g.get("scope", "").split())
-    return {s: {"connected": SCOPES[s] in granted, "account": g.get("email", "")} for s in SCOPES}
+    st = {s: {"connected": SCOPES[s] in granted, "account": g.get("email", "")} for s in SCOPES}
+    gh = data.get("github", {})
+    st["github"] = {"connected": bool(gh.get("token")), "account": gh.get("login", "")}
+    st["apple_calendar"] = {"connected": bool(data.get("apple_calendar")) and connect_apple.granted(),
+                            "account": "this Mac"}
+    return st
 
 
 def connected(service: str) -> bool:
@@ -81,7 +95,26 @@ _PAGE = ("<html><body style='font:16px -apple-system,Segoe UI,sans-serif;backgro
          "display:grid;place-items:center;height:90vh'><div>{msg}</div></body></html>")
 
 
-async def connect(service: str, timeout: float = 300) -> dict:
+async def connect(service: str, on_code=None, timeout: float = 300) -> dict:
+    """Connect one service. on_code(code, url) shows GitHub's sign-in code in the app."""
+    if service == "github":
+        got = await connect_github.sign_in(on_code)
+        data = _load()
+        data["github"] = got
+        _save(data)
+        return status()
+    if service == "apple_calendar":
+        if not await asyncio.to_thread(connect_apple.request):
+            raise RuntimeError("Calendar access was not allowed. Turn it on in System Settings → "
+                               "Privacy & Security → Calendars, then press Connect again.")
+        data = _load()
+        data["apple_calendar"] = True
+        _save(data)
+        return status()
+    return await _connect_google(service, timeout)
+
+
+async def _connect_google(service: str, timeout: float) -> dict:
     """Open Google's sign-in in the browser and wait for the user to allow access.
 
     Asks for the scopes already granted plus this one, so connecting Calendar keeps Gmail."""
@@ -149,6 +182,12 @@ async def connect(service: str, timeout: float = 300) -> dict:
 async def disconnect(service: str) -> dict:
     """Drop one service; when none is left, revoke the Google token entirely."""
     data = _load()
+    if service in ("github", "apple_calendar"):
+        old = data.pop(service, None)
+        if service == "github" and old:
+            await connect_github.revoke(old.get("token", ""))
+        _save(data)
+        return status()  # Apple: macOS keeps the permission; we just stop using it
     g = data.get("google")
     if not g:
         return status()
@@ -315,8 +354,15 @@ TOOLS = {
                            "required": ["file_id"]}}},
     ],
 }
+async def apple_calendar_events(**kw) -> str:
+    return await asyncio.to_thread(connect_apple.events, **kw)
+
+
+TOOLS["github"] = connect_github.TOOLS
+TOOLS["apple_calendar"] = connect_apple.TOOLS
 RUN = {"gmail_search": gmail_search, "gmail_read": gmail_read, "calendar_events": calendar_events,
-       "drive_search": drive_search, "drive_read": drive_read}
+       "drive_search": drive_search, "drive_read": drive_read, "apple_calendar_events": apple_calendar_events,
+       **connect_github._make(lambda: _load().get("github", {}).get("token", ""))}
 
 
 def tools() -> list[dict]:
