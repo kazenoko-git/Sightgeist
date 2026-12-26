@@ -20,7 +20,7 @@ MAP = "1234567890qwertyuiopasdfghjklzxcvbnm"
 START_LOW = 48  # C3, where the page starts
 LOW_MIN, LOW_MAX = 24, 72  # the lowest key can sit on C1..C5 (page: same bounds)
 MAX_BYTES = 2 * 1024 * 1024
-MAX_NOTES = 12000
+MAX_NOTES = 40000
 PIANO_URL = "https://sightgeist.wingit.tech/piano"
 
 
@@ -116,7 +116,7 @@ async def find(piece: str) -> tuple[bytes, str]:
 
 def notes(data: bytes) -> list[tuple[float, float, int]]:
     """(start s, length s, note) for every note in the piece, drums skipped."""
-    mid = mido.MidiFile(file=io.BytesIO(data))
+    mid = mido.MidiFile(file=io.BytesIO(data), clip=True)  # files from online sequencers often have stray bytes
     out, open_ = [], {}
     t = 0.0
     for msg in mid:  # merged tracks, times already in seconds

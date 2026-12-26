@@ -16,7 +16,7 @@ import threading
 import time
 
 MAX_EVENTS = 4000
-MAX_MS = 5 * 60 * 1000  # five minutes at most
+MAX_MS = 10 * 60 * 1000  # ten minutes at most
 DEFAULT_HOLD = 90  # ms a key stays down if no hold is given
 CLICK_HOLD = 25
 
@@ -107,7 +107,7 @@ TOOL = {"type": "function", "function": {"name": "burst", "description":
     "many targets you've located, playing music on a keyboard-mapped piano (chords = several keys in one "
     "event), or a repetitive known workflow. Look at the screen first, then send the whole sequence in "
     "one call. Plain keys only (letters, digits, punctuation, space, arrows), no cmd/ctrl shortcuts; "
-    "clicks are screen points from look_closer. Never use it to press a Send, Post, Buy or Delete button: those go through click, after the user says yes. Max 5 minutes. The user can stop it with Option+Esc.",
+    "clicks are screen points from look_closer. Never use it to press a Send, Post, Buy or Delete button: those go through click, after the user says yes. Max 10 minutes. The user can stop it with Option+Esc.",
     "parameters": {"type": "object", "properties": {"events": {"type": "array", "description":
         'e.g. [{"at":0,"keys":"a","hold":200},{"at":250,"keys":["c","e","g"],"hold":400},{"at":700,"click":[512,340]}]',
         "items": {"type": "object", "properties": {
