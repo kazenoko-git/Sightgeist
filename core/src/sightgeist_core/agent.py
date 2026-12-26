@@ -16,7 +16,7 @@ import asyncio
 import sys
 
 from . import memory, prefs, search
-from . import connectors
+from . import connectors, media
 
 if sys.platform == "darwin":
     from . import actions, vision
@@ -453,7 +453,7 @@ class Agent:
         self._request, self._recent, self._looks = text, [], 0
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
         tools = TOOLS + (ACTION_TOOLS + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
-        tools = tools + INFO_TOOLS + MEMORY_TOOLS + connectors.tools()
+        tools = tools + INFO_TOOLS + MEMORY_TOOLS + [media.TOOL] + connectors.tools()
         if search.available():
             tools = tools + SEARCH_TOOLS
 
@@ -677,6 +677,8 @@ class Agent:
             return ("forgot:\n" + "\n".join(f"- {t}" for t in gone)) if gone else "no matching memory"
         if name == "system_info":
             return await asyncio.to_thread(_system_info)
+        if name == "media_key":
+            return await asyncio.to_thread(media.press, args.get("action", ""))
         if name in connectors.RUN:
             label = {"gmail_search": "Checking Gmail", "gmail_read": "Reading the mail",
                      "calendar_events": "Checking your calendar", "drive_search": "Searching Drive",
