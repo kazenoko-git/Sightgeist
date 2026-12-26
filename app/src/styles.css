@@ -43,42 +43,67 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
 
 .bar {
   position: relative; flex: none;
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: center; gap: var(--s2);
   height: 46px; padding: 0 8px 0 10px;
   background: var(--glass);
   -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
   border: 1px solid var(--edge);
   border-radius: 23px;
+  transition: border-color var(--mid) var(--ease), background-color var(--mid) var(--ease);
 }
+.bar:hover { border-color: rgba(255,255,255,.14); }
+.bar:focus-within { border-color: color-mix(in srgb, var(--accent) 28%, var(--edge)); }
+
+/* thinking: a soft light sweeps across the pill (the eye breathes too) */
+.bar::before {
+  content: ""; position: absolute; inset: -1px; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(100deg, transparent 35%, color-mix(in srgb, var(--accent) 22%, transparent) 50%, transparent 65%) 0 0 / 250% 100% no-repeat;
+  opacity: 0; transition: opacity var(--slow) var(--ease);
+}
+body[data-thinking] .bar::before { opacity: 1; animation: shimmer 1.5s linear infinite; }
+@keyframes shimmer { from { background-position: 150% 0; } to { background-position: -50% 0; } }
 
 .close {
   position: absolute; left: -8px; top: -8px;
   width: 22px; height: 22px; border-radius: 50%;
   background: #3a3a3c; color: var(--muted); border: 1px solid var(--edge);
-  opacity: 0; transition: opacity .15s;
+  opacity: 0; transform: scale(.7);
+  transition: opacity var(--fast) var(--ease), transform var(--mid) var(--spring), color var(--fast);
 }
 .close svg { width: 12px; height: 12px; stroke-width: 2.4; }
-.bar:hover .close { opacity: 1; }
+.bar:hover .close, .close:focus-visible { opacity: 1; transform: none; }
+.close:hover { color: var(--text); background: #48484a; }
 
-.mode { width: 26px; height: 26px; border-radius: 50%; color: var(--accent); transition: color .25s; }
+/* round icon buttons in the pill share one hover */
+.mode, .speaker, .mic { position: relative; border-radius: 50%;
+  transition: color var(--mid) var(--ease), background-color var(--mid) var(--ease), transform var(--fast) var(--ease); }
+.mode:hover, .speaker:hover, .mic:hover { background-color: var(--hover); }
+
+.mode { width: 28px; height: 28px; color: var(--accent); }
 .mode svg { width: 17px; height: 17px; }
 
-#prompt { flex: 1; min-width: 0; background: none; border: none; outline: none; color: var(--text); font-size: 15px; user-select: text; }
-#prompt::placeholder { color: var(--muted); }
+#prompt { flex: 1; min-width: 0; background: none; border: none; outline: none; color: var(--text); font-size: 15px; user-select: text; caret-color: var(--accent); }
+#prompt::placeholder { color: var(--muted); transition: color var(--mid) var(--ease); }
+#prompt:focus::placeholder { color: rgba(242,242,245,.42); }
 
 /* speaker: muted (default) or reading every reply aloud */
-.speaker { width: 30px; height: 30px; border-radius: 50%; color: var(--muted); transition: color .2s; }
+.speaker { width: 30px; height: 30px; color: var(--muted); }
 .speaker:hover { color: var(--text); }
+.speaker svg { animation: pop var(--mid) var(--spring); }
 .speaker .on, body[data-speak] .speaker .off { display: none; }
 body[data-speak] .speaker .on { display: block; }
 body[data-speak] .speaker { color: var(--accent); }
+@keyframes pop { from { transform: scale(.6); opacity: .3; } }
 
-.mic { width: 30px; height: 30px; border-radius: 50%; color: var(--muted); transition: color .2s, background .2s; }
+.mic { width: 30px; height: 30px; color: var(--muted); }
 .mic:hover { color: var(--text); }
-/* while listening the ring follows your voice (--level is set from the mic) */
+/* while listening the ring follows your voice (--level is set from the mic) and a ripple says "I'm on" */
 body[data-listening] .mic { color: #111; background: var(--accent);
-  box-shadow: 0 0 0 calc(2px + var(--level, 0) * 7px) color-mix(in srgb, var(--accent) 35%, transparent); transition: box-shadow .08s; }
-@keyframes pulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 30%, transparent); } }
+  box-shadow: 0 0 0 calc(2px + var(--level, 0) * 7px) color-mix(in srgb, var(--accent) 35%, transparent);
+  transition: box-shadow .08s, background-color var(--mid) var(--ease), color var(--mid) var(--ease); }
+body[data-listening] .mic::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none;
+  border: 2px solid var(--accent); animation: ripple 1.4s var(--ease) infinite; }
+@keyframes ripple { from { opacity: .6; transform: scale(1); } to { opacity: 0; transform: scale(1.7); } }
 
 body[data-thinking] .mode { animation: breathe 1s ease-in-out infinite; }
 @keyframes breathe { 50% { opacity: .35; } }
