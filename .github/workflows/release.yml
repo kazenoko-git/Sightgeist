@@ -1,0 +1,70 @@
+# Builds Sightgeist for Windows and macOS and attaches the installers to a draft
+# GitHub Release. Runs on a version tag (git tag v0.2.0 && git push --tags) or by hand
+# from the Actions tab. No API keys are built in: the app asks for one on first launch.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write  # to create the release and upload files
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+          - os: macos-latest   # Apple silicon
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+
+      # The Python core, frozen into one executable that ships inside the app.
+      # Tauri wants it named with the target triple, e.g. sightgeist-core-x86_64-pc-windows-msvc.exe
+      - name: Freeze the core
+        working-directory: core
+        run: |
+          uv sync --dev
+          uv run pyinstaller --onefile --name sightgeist-core --noconfirm --log-level WARN \
+            --collect-submodules uvicorn --collect-submodules websockets --collect-submodules sightgeist_core \
+            --distpath dist sightgeist_entry.py
+          triple=$(rustc -vV | sed -n 's/^host: //p')
+          ext=""; [ "$RUNNER_OS" = "Windows" ] && ext=".exe"
+          mkdir -p ../app/src-tauri/binaries
+          cp "dist/sightgeist-core$ext" "../app/src-tauri/binaries/sightgeist-core-$triple$ext"
+          ls -la ../app/src-tauri/binaries
+
+      - name: Install app dependencies
+        working-directory: app
+        run: npm ci
+
+      - uses: tauri-apps/tauri-action@v0
+        with:
+          projectPath: app
+          args: --config src-tauri/tauri.release.conf.json
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
+          releaseName: Sightgeist ${{ github.ref_type == 'tag' && github.ref_name || format('build {0}', github.run_number) }}
+          releaseBody: |
+            Windows: run the .msi or -setup.exe. macOS (Apple silicon): open the .dmg and drag Sightgeist to Applications.
+            The Mac build is not notarised yet: the first time, right-click Sightgeist → Open.
+            On first launch, paste your Sarvam API key (free at dashboard.sarvam.ai). It stays on your computer.
+          releaseDraft: true
+          prerelease: true
