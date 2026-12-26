@@ -278,7 +278,11 @@ let needKey = false;
 const send = connectCore((e) => {
   switch (e.type) {
     case "status":
-      if (e.state === "thinking") body.dataset.thinking = ""; else { delete body.dataset.thinking; emitTo("overlay", "cursor-hide"); }
+      if (e.state === "thinking") body.dataset.thinking = "";
+      else {
+        delete body.dataset.thinking; emitTo("overlay", "cursor-hide");
+        if (input.placeholder.includes(" · ")) input.placeholder = expanded() ? "Message Sightgeist" : "Control computer";
+      }
       typing(e.state === "thinking");
       break;
     case "reply":
@@ -287,6 +291,11 @@ const send = connectCore((e) => {
       break;
     case "draw": emitTo("overlay", "draw", e.mark); break;
     case "cursor": emitTo("overlay", "cursor", e); break;
+    case "steps": {  // the planner's steps, shown in the pill as "2/5 · open Gmail"
+      const step = e.steps[e.at] ?? "";
+      input.placeholder = `${e.at + 1}/${e.steps.length} · ${step.length > 48 ? step.slice(0, 47) + "…" : step}`;
+      break;
+    }
     case "ink": emitTo("overlay", "ink", e.visible); break;
     case "update": emitTo("overlay", "update", e.patch); break;
     case "remove": emitTo("overlay", "remove", e.id); break;
