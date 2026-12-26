@@ -13,6 +13,8 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+import re
+
 import httpx
 
 from .config import SARVAM_BASE_URL
@@ -102,6 +104,70 @@ class Sarvam:
             data={"model": STT_MODEL, "mode": "transcribe", "language_code": language},
         )
         return data["transcript"], data.get("language_code") or "en-IN"
+
+    async def _get(self, path: str, **kwargs: Any) -> dict:
+        name, key = self.keys.current()
+        r = await self.http.get(path, headers={"api-subscription-key": key}, **kwargs)
+        if not r.is_success:
+            raise SarvamError(r.status_code, r.text)
+        return r.json()
+
+    # ---- Mayura: translation --------------------------------------------
+
+    async def translate(self, text: str, target: str, source: str = "auto", mode: str = "formal",
+                        script: str | None = None) -> tuple[str, str]:
+        """Translate with Mayura (1000 characters a call, so longer text goes in pieces).
+        Returns (translation, detected source language)."""
+        pieces, buf = [], ""
+        for para in text.split("\n"):
+            while len(para) > 950:  # one huge paragraph: cut at a space
+                cut = para.rfind(" ", 0, 950) if " " in para[:950] else 950
+                pieces.append(para[:cut]); para = para[cut:].lstrip()
+            if len(buf) + len(para) + 1 > 950:
+                pieces.append(buf); buf = ""
+            buf = f"{buf}\n{para}" if buf else para
+        if buf:
+            pieces.append(buf)
+        out, detected = [], source
+        for piece in pieces:
+            body = {"input": piece, "source_language_code": source, "target_language_code": target,
+                    "model": "mayura:v1", "mode": mode}
+            if script:
+                body["output_script"] = script
+            d = await self._post("/translate", json=body)
+            out.append(d["translated_text"])
+            detected = d.get("source_language_code") or detected
+        return "\n".join(out), detected
+
+    # ---- Document AI: read PDFs and scans --------------------------------
+
+    async def read_document(self, data: bytes, filename: str, language: str = "indic") -> str:
+        """Parse a PDF/image/docx (up to 20 pages) to Markdown with Sarvam Vision. It's a job:
+        submit, poll until done, then fetch the ZIP and take the Markdown out of it."""
+        import asyncio, io, zipfile
+        job = await self._post("/doc-ai/v1/job/parse", files={"file": (filename, data)},
+                               data={"language": language, "output_format": "md"})
+        jid = job["job_id"]
+        for _ in range(90):  # ~3 minutes
+            await asyncio.sleep(2)
+            st = (await self._get(f"/doc-ai/v1/job/{jid}/status")).get("status")
+            if st in ("completed", "partially_completed"):
+                break
+            if st in ("failed", "rejected"):
+                raise SarvamError(422, f"Document AI could not read it ({st})")
+        else:
+            raise SarvamError(504, "Document AI took too long")
+        url = (await self._get(f"/doc-ai/v1/job/{jid}/download-url"))["url"]
+        async with httpx.AsyncClient(timeout=60) as http:
+            z = (await http.get(url)).content
+        try:
+            with zipfile.ZipFile(io.BytesIO(z)) as zf:
+                mds = sorted(n for n in zf.namelist() if n.endswith(".md"))
+                text = "\n\n".join(zf.read(n).decode(errors="ignore") for n in mds)
+        except zipfile.BadZipFile:
+            text = z.decode(errors="ignore")
+        text = re.sub(r"!\[[^\]]*\]\(data:[^)]*\)", "[image]", text)  # drop embedded pictures
+        return text.strip() or "(no text found)"
 
     async def tts(self, text: str, language: str = "en-IN", speaker: str | None = None) -> str:
         """Return base64 WAV audio."""
