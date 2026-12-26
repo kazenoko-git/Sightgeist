@@ -28,6 +28,7 @@ elif sys.platform == "win32":
     from .perception_win import Screen
 else:  # Linux: chat, voice and opening apps work; computer control not yet
     from .desktop_stub import Screen, actions, vision
+from .config import STATE_DIR
 from .language import NAMES, detect
 from .sarvam import Sarvam
 
@@ -200,6 +201,32 @@ SEARCH_TOOLS = [
         "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}},
 ]
 
+def e_role(e) -> str | None:
+    return getattr(e, "role", None)
+
+
+ROUTINES = STATE_DIR / "routines.json"
+
+SKILL_TOOLS = [
+    {"type": "function", "function": {"name": "show_me", "description":
+        "Teach-me mode: point at the element the user should click next with a short note, then WAIT until they "
+        "do it (or 2 minutes pass). Use one call per step when the user asks to be shown how, instead of acting.",
+        "parameters": {"type": "object", "properties": {
+            "target": {"type": "string", "description": "element id, e.g. #12"},
+            "note": {"type": "string", "description": "what to do here, one short line"}},
+            "required": ["target", "note"]}}},
+    {"type": "function", "function": {"name": "save_routine", "description":
+        "Save what you just did (this task, or the previous one) as a named routine the user can replay later.",
+        "parameters": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}}},
+    {"type": "function", "function": {"name": "run_routine", "description":
+        "Replay a saved routine quickly, step by step. Call with no name to list the saved ones.",
+        "parameters": {"type": "object", "properties": {"name": {"type": "string"}}}}},
+    {"type": "function", "function": {"name": "undo", "description":
+        "Undo your last action when the user says undo: removes text you typed, closes a tab you opened, or goes "
+        "back to the app that was in front. Clicks can't be undone this way; say so.",
+        "parameters": {"type": "object", "properties": {}}}},
+]
+
 OPEN_TOOLS = [
     {"type": "function", "function": {"name": "open_app", "description": "Open or switch to an app by name.",
         "parameters": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}}},
@@ -300,6 +327,10 @@ class Agent:
         self._multistep = False  # Prism: does this need a planner?
         self._known: list[str] = []  # long-term memories recalled for this turn
         self._request = ""
+        self._turn_actions: list[dict] = []  # what this task did, for save_routine
+        self._last_actions: list[dict] = []
+        self._undo: list[tuple[str, str]] = []  # (kind, detail), newest last
+        self._steps: list[str] = []
 
     def _last_request(self) -> str:
         for t in reversed(self.turns):
@@ -505,7 +536,7 @@ class Agent:
         turn: list[dict] = [{"role": "user", "content": text}]
         self._request, self._recent, self._looks = text, [], 0
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
-        tools = TOOLS + (ACTION_TOOLS + [burst.TOOL, midi.TOOL] + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
+        tools = TOOLS + (ACTION_TOOLS + [burst.TOOL, midi.TOOL] + SKILL_TOOLS + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
         tools = tools + INFO_TOOLS + MEMORY_TOOLS + [media.TOOL] + documents.TOOLS + connectors.tools()
         if search.available():
             tools = tools + SEARCH_TOOLS
@@ -550,6 +581,10 @@ class Agent:
             log.info("planner started")
         self._opened_this_turn = {}
         self._done_log: list[str] = []
+        if self._turn_actions:
+            self._last_actions = self._turn_actions
+        self._turn_actions = []
+        self._steps = []
         clean_steps = 0  # actions that went fine; past 2, a late plan is out of date
         just_acted = done_said = False
         step = -1
@@ -577,6 +612,9 @@ class Agent:
                 try:
                     plan = planner.result()
                     log.info("plan: %s", plan[:400].replace("\n", " | "))
+                    self._steps = [m.group(1).strip() for m in re.finditer(r"^\s*\d+[.)]\s*(.+)$", plan, re.M)][:8]
+                    if self._steps:
+                        await emit({"type": "steps", "steps": self._steps, "at": min(clean_steps, len(self._steps) - 1)})
                     done_so_far = [f"{c['function']['name']} {c['function']['arguments'][:80]}"
                                    for m in turn if m.get("tool_calls") for c in m["tool_calls"]]
                     turn.append({"role": "user", "content": f"(system) Plan from the planner:\n{plan}\n"
@@ -621,6 +659,8 @@ class Agent:
                 stuck_run = stuck_run + 1 if stuck else 0
                 if not stuck and call["function"]["name"] in ("click", "click_point", "type_text", "press_keys", "open_url", "open_app"):
                     clean_steps += 1
+                    if self._steps:
+                        await emit({"type": "steps", "steps": self._steps, "at": min(clean_steps, len(self._steps) - 1)})
                 if stuck and planner is None and replans < 2:  # Prism may miss a task: getting stuck calls the planner too
                     replans += 1
                     progress = "\n".join(
@@ -905,6 +945,70 @@ class Agent:
             except asyncio.CancelledError:
                 stop.set()  # Option+Esc: the thread stops at its next event and lets go of every key
                 raise
+        if name == "show_me":
+            el = self.screen.get(args.get("target", ""))
+            if not el:
+                return "error: no such element on the screen now; use an id from the newest list"
+            await emit({"type": "draw", "mark": {"kind": "highlight", "id": "teach-hl", "target": args["target"]}})
+            await emit({"type": "draw", "mark": {"kind": "note", "id": "teach-note", "target": args["target"],
+                                                 "text": args.get("note", "")[:160]}})
+            before = await asyncio.to_thread(self.screen.signature)
+            for _ in range(240):  # up to 2 minutes
+                await asyncio.sleep(0.5)
+                if await asyncio.to_thread(self.screen.signature) != before:
+                    break
+            else:
+                await emit({"type": "remove", "id": "teach-hl"}); await emit({"type": "remove", "id": "teach-note"})
+                return "the user didn't do it within 2 minutes; ask if they're stuck"
+            await emit({"type": "remove", "id": "teach-hl"}); await emit({"type": "remove", "id": "teach-note"})
+            return "the user did it (the screen changed). Look at the new screen and show the next step, or say it's done."
+        if name == "save_routine":
+            steps = self._turn_actions or self._last_actions
+            if not steps:
+                return "error: nothing to save yet; do the task first, then ask to save it"
+            rname = (args.get("name") or "").strip().lower()[:40]
+            if not rname:
+                return "error: give the routine a name"
+            data = self._routines()
+            data[rname] = steps[-40:]
+            ROUTINES.write_text(json.dumps(data, indent=1))
+            return f"saved routine '{rname}' ({len(data[rname])} steps). Say \"run {rname}\" to replay it."
+        if name == "run_routine":
+            data = self._routines()
+            rname = (args.get("name") or "").strip().lower()
+            if rname not in data:
+                return ("saved routines: " + ", ".join(data) if data else "no routines saved yet") + \
+                    ("" if not rname else f" (none called '{rname}')")
+            done = 0
+            for st in data[rname]:
+                a2 = dict(st["args"])
+                if st.get("label") is not None:
+                    await asyncio.to_thread(self.screen.snapshot, *self.screen_size)
+                    hit = self._find_el(st["label"], st.get("role"))
+                    if hit is None:
+                        return f"ran {done} of {len(data[rname])} steps, then couldn't find \"{st['label']}\" on screen"
+                    a2["target"] = hit
+                self._recent = []
+                out = await self._run_tool({"id": "r", "function": {"name": st["name"], "arguments": json.dumps(a2)}}, emit)
+                if out.startswith(("error", "blocked")):
+                    return f"ran {done} of {len(data[rname])} steps, then: {out}"
+                done += 1
+                await asyncio.sleep(0.3)
+            return f"ran routine '{rname}': all {done} steps"
+        if name == "undo":
+            if not self._undo:
+                return "nothing to undo: I haven't typed, opened a tab or switched apps since you started"
+            kind, detail = self._undo.pop()
+            if kind == "type":
+                await asyncio.to_thread(actions.press, "cmd+z")
+                return f"undid the typing ({detail})"
+            if kind == "tab":
+                await asyncio.to_thread(actions.press, "cmd+w")
+                return f"closed the tab I opened ({detail})"
+            if kind == "app":
+                await asyncio.to_thread(actions.open_app, detail)
+                return f"switched back to {detail}"
+            return "that can't be undone"
         if name in ("click", "click_point", "drag", "type_text", "press_keys", "scroll", "open_app", "open_url"):
             # Loop guard: the same action twice in a row is almost always the
             # model not noticing the first one worked (e.g. re-clicking a field).
@@ -922,7 +1026,19 @@ class Agent:
                                   f" [window before: {self.screen.window_title[:60]}]")
             await self._show_cursor(name, args, emit)
             before = await asyncio.to_thread(self.screen.signature)
+            app_before = self.screen.app_name
             result = await asyncio.to_thread(self._act, name, args)
+            if not str(result).startswith("error"):
+                self._turn_actions.append({"name": name, "args": {k: v for k, v in args.items() if k != "target"},
+                                           "label": (tgt.label or tgt.value) if tgt else None,
+                                           "role": tgt.role if tgt else None})
+                if name == "type_text":
+                    self._undo.append(("type", f"“{args.get('text', '')[:30]}”"))
+                elif name == "open_url":
+                    self._undo.append(("tab", args.get("url", "")[:40]))
+                elif name == "open_app" and app_before:
+                    self._undo.append(("app", app_before))
+                self._undo = self._undo[-20:]
             await asyncio.sleep(0.5)  # let the app react before the next snapshot
             after = await asyncio.to_thread(self.screen.signature)
             if before and before == after and name == "click":
@@ -948,9 +1064,28 @@ class Agent:
                         r"empty trash)\b", re.I)
     _YES = re.compile(r"^(yes|yeah|yep|yup|sure|ok|okay|go ahead|do it|post it|send it|confirm|haan|ha|ji)\b", re.I)
 
+    def _find_el(self, label: str, role: str | None) -> str | None:
+        """The id of the on-screen element with this label (same role preferred), for replaying routines."""
+        els = getattr(self.screen, "elements", {}) or {}
+        same = [i for i, e in els.items() if (e.label or e.value) == label]
+        best = [i for i in same if e_role(els[i]) == role] or same
+        return f"#{best[0]}" if best else None
+
+    @staticmethod
+    def _routines() -> dict:
+        try:
+            return json.loads(ROUTINES.read_text())
+        except (OSError, ValueError):
+            return {}
+
+    _ID_NUMBER = re.compile(r"\b(\d{4}[ -]?\d{4}[ -]?\d{4}|[A-Z]{5}\d{4}[A-Z])\b")  # Aadhaar, PAN
+
     def _blocked(self, name: str, args: dict) -> str | None:
         """Refuse risky input: changing settings or password apps, quitting things."""
         app = self.screen.app_name or ""
+        if name == "type_text" and self._ID_NUMBER.search(args.get("text", "")) and not self._YES.match(self._request.strip()):
+            return ("blocked: that looks like an ID number (Aadhaar or PAN). Tell the user which number you're about "
+                    "to type and where, and type it only after they say yes.")
         if name in ("click", "click_point", "drag", "type_text", "press_keys") and app in self.PROTECTED:
             asked = any(w in self._request.lower() for w in ("setting", "turn on", "turn off", "enable",
                                                               "disable", "change", "password", "toggle"))
