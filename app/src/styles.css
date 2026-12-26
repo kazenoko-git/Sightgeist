@@ -182,3 +182,4 @@ body[data-leaving] .chat > * { opacity: 0; transition: opacity .12s; }
 .page.on { animation: fadein .18s ease-out; }
 .bad-note { color: #ff8a80; font-size: 13px; }
 .code { font: 600 14px ui-monospace, Menlo, monospace; letter-spacing: 1px; color: #fff; user-select: text; }
+.page.on > * { flex-shrink: 0; } /* let long lists overflow so the page scrolls, not squash them */
