@@ -10,18 +10,21 @@
   * { box-sizing: border-box; }
   body { margin: 0; height: 100vh; display: grid; grid-template-rows: auto 1fr auto; background: var(--bg);
          color: var(--fg); font: 15px -apple-system, "Segoe UI", sans-serif; user-select: none; overflow: hidden; }
-  header { display: flex; align-items: center; gap: 12px; padding: 18px 24px; }
+  header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; padding: 18px 24px; }
+  header b { white-space: nowrap; }
   header img { width: 34px; height: 34px; }
   header b { font-size: 18px; }
-  header .hint { margin-left: auto; opacity: .55; font-size: 13px; }
+  header .hint { margin-left: auto; opacity: .55; font-size: 13px; max-width: 520px; text-align: right; }
+  @media (max-width: 700px) { header .hint { margin-left: 0; text-align: left; flex-basis: 100%; } }
   #stage { display: grid; place-items: center; }
   #now { font-size: 64px; font-weight: 700; letter-spacing: -1px; min-height: 80px; color: var(--cv);
          transition: opacity .3s; text-shadow: 0 0 40px rgba(255,138,61,.35); }
   #count { opacity: .5; margin-top: 6px; font-variant-numeric: tabular-nums; }
   #keys { position: relative; height: 210px; margin: 0 16px 22px; }
   .k { position: absolute; bottom: 0; border-radius: 0 0 6px 6px; transition: background .06s, box-shadow .06s; }
-  .w { height: 100%; background: #f4f4f7; border: 1px solid #c9c9d2; z-index: 1; }
-  .b { height: 62%; background: #15151a; border: 1px solid #000; z-index: 2; }
+  .w { height: 100%; background: linear-gradient(#e9e9ee, #fafafc 85%, #e2e2e8); box-shadow: inset -1px 0 #a9a9b6; z-index: 1; border-radius: 0 0 3px 3px; }
+  .b { height: 62%; background: linear-gradient(#2a2a31, #0d0d10); z-index: 2; border-radius: 0 0 3px 3px;
+       box-shadow: 0 2px 3px rgba(0,0,0,.5); }
   .w.on { background: var(--cv); box-shadow: 0 0 22px rgba(255,138,61,.8); }
   .b.on { background: #ff6a10; box-shadow: 0 0 18px rgba(255,138,61,.9); }
   .zone { position: absolute; top: -8px; height: 4px; border-radius: 2px; background: var(--blue); opacity: .8;
