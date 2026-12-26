@@ -18,7 +18,7 @@ import re
 import sys
 
 from . import memory, prefs, search
-from . import burst, connectors, documents, media
+from . import burst, connectors, documents, media, midi
 
 if sys.platform == "darwin":
     from . import actions, vision
@@ -502,7 +502,7 @@ class Agent:
         turn: list[dict] = [{"role": "user", "content": text}]
         self._request, self._recent, self._looks = text, [], 0
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
-        tools = TOOLS + (ACTION_TOOLS + [burst.TOOL] + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
+        tools = TOOLS + (ACTION_TOOLS + [burst.TOOL, midi.TOOL] + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
         tools = tools + INFO_TOOLS + MEMORY_TOOLS + [media.TOOL] + documents.TOOLS + connectors.tools()
         if search.available():
             tools = tools + SEARCH_TOOLS
@@ -859,6 +859,29 @@ class Agent:
             ungrounded = self._ungrounded(name, args)
             if ungrounded:
                 return ungrounded
+        if name == "play_midi":
+            await emit({"type": "cursor", "label": "Getting the music"})
+            try:
+                ns = midi.notes(await midi.fetch(args.get("source", "")))
+            except Exception as e:
+                return f"error: {str(e)[:200]}"
+            if not ns:
+                return "error: that MIDI file has no notes"
+            events = midi.to_events(ns, float(args.get("speed") or 1))
+            timeline, err = burst.plan(events, self._BURST_KEYS, self.screen_size, max_events=3 * midi.MAX_NOTES)
+            if err:
+                return err
+            actions.open_url(midi.PIANO_URL)
+            await asyncio.sleep(3.5)  # let the page load and take focus
+            await self._hide_ink(emit)
+            await emit({"type": "cursor", "label": f"Playing {len(ns)} notes"})
+            stop = threading.Event()
+            try:
+                out = await asyncio.to_thread(burst.play, timeline, actions, stop)
+            except asyncio.CancelledError:
+                stop.set()
+                raise
+            return f"{out}. The piece is over: tell the user in one line."
         if name == "burst":
             app = self.screen.app_name or ""
             if app in self.PROTECTED:

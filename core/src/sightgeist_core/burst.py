@@ -21,12 +21,13 @@ DEFAULT_HOLD = 90  # ms a key stays down if no hold is given
 CLICK_HOLD = 25
 
 
-def plan(events: list, allowed_keys: set[str], screen: tuple[float, float]) -> tuple[list, str | None]:
+def plan(events: list, allowed_keys: set[str], screen: tuple[float, float],
+         max_events: int = MAX_EVENTS) -> tuple[list, str | None]:
     """Turn events into a sorted timeline of (seconds, kind, arg, down). Returns (timeline, error)."""
     if not isinstance(events, list) or not events:
         return [], "error: give a non-empty list of events"
-    if len(events) > MAX_EVENTS:
-        return [], f"error: at most {MAX_EVENTS} events per burst"
+    if len(events) > max_events:
+        return [], f"error: at most {max_events} events per burst"
     timeline = []
     w, h = screen
     for i, e in enumerate(events):
