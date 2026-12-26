@@ -109,6 +109,8 @@ async function collapse() {
   input.placeholder = "Control computer";
   await win.setResizable(false);
   await win.setAlwaysOnTop(true);
+  await win.setMinSize(null);
+  await win.setSize(new LogicalSize(PILL.w, PILL.h)); // exact pill size, whatever the glide left
   await invoke("set_persistent", { on: false }); // notes come back, the pill glides to its spot
   reportBox();
   input.focus();
@@ -197,7 +199,10 @@ $("#connections").addEventListener("click", (e) => {
   renderConnections();
 });
 
-const toggle = () => (expanded() ? collapse() : expand());
+// One transition at a time: a toggle pressed mid-glide runs after it, so a half-finished
+// opening can't leave its minimum size on the pill (the stretched, empty pill window).
+let moving: Promise<void> = Promise.resolve();
+const toggle = () => (moving = moving.then(() => (expanded() ? collapse() : expand())).catch(() => {}));
 
 /* ---------- chat log ---------- */
 
@@ -301,8 +306,8 @@ form.addEventListener("submit", (e) => {
 
 $("#close").addEventListener("click", () => { emitTo("overlay", "clear"); win.hide(); });
 $("#mode").addEventListener("click", toggle);
-$("#collapse").addEventListener("click", collapse);
-$("#widen").addEventListener("click", toggleWide);
+$("#collapse").addEventListener("click", () => { if (expanded()) toggle(); });
+$("#widen").addEventListener("click", () => { moving = moving.then(toggleWide).catch(() => {}); });
 /* ---------- speaker: read every reply aloud, or only when asked ---------- */
 
 const speakerBtn = $<HTMLButtonElement>("#speaker");
