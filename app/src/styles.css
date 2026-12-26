@@ -227,12 +227,13 @@ body[data-expanded]:not([data-page="chat"]) .bar { display: none; }
 .btn[disabled] { opacity: .4; cursor: default; }
 .btn[data-off]:hover { background: rgba(255,90,90,.16); color: #ff9b9b; }
 .list { display: flex; flex-direction: column; gap: 1px; border-radius: 12px; overflow: hidden; margin-top: 6px; }
-.item { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 14px; background: rgba(255,255,255,.04); font-size: 14px;
+.item { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 10px 14px; background: rgba(255,255,255,.04); font-size: 14px;
   transition: background-color var(--fast) var(--ease); }
 .item:hover { background: rgba(255,255,255,.06); }
 .item .sub { margin-top: 1px; line-height: 1.35; }
 
 /* Connections: a status dot says it at a glance (connected, signing in, available, coming soon) */
+#connections .item { min-height: 54px; }
 #connections .item::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%;
   box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.28); transition: background-color var(--mid), box-shadow var(--mid); }
 #connections .item:has([data-off])::before { background: #6fdc8c; box-shadow: 0 0 0 3px rgba(111,220,140,.16); }
