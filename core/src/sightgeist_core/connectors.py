@@ -22,7 +22,7 @@ from email.utils import parseaddr
 
 import httpx
 
-from . import connect_apple, connect_github
+from . import connect_apple, connect_github, connect_oauth
 from .config import STATE_DIR
 
 log = logging.getLogger("sightgeist.connectors")
@@ -55,7 +55,8 @@ def ready() -> dict:
     """Which services can be connected on this install."""
     g = configured()
     return {"gmail": g, "calendar": g, "drive": g, "github": connect_github.configured(),
-            "apple_calendar": connect_apple.AVAILABLE}
+            "apple_calendar": connect_apple.AVAILABLE,
+            **{s: connect_oauth.configured(s) for s in connect_oauth.PROVIDERS}}
 
 
 # ---------- storage ----------
@@ -82,6 +83,9 @@ def status() -> dict:
     st["github"] = {"connected": bool(gh.get("token")), "account": gh.get("login", "")}
     st["apple_calendar"] = {"connected": bool(data.get("apple_calendar")) and connect_apple.granted(),
                             "account": "this Mac"}
+    for s in connect_oauth.PROVIDERS:
+        rec = data.get(s) or {}
+        st[s] = {"connected": bool(rec.get("access_token")), "account": rec.get("account", "")}
     return st
 
 
@@ -109,6 +113,12 @@ async def connect(service: str, on_code=None, timeout: float = 300) -> dict:
                                "Privacy & Security → Calendars, then press Connect again.")
         data = _load()
         data["apple_calendar"] = True
+        _save(data)
+        return status()
+    if service in connect_oauth.PROVIDERS:
+        rec = await connect_oauth.sign_in(service)
+        data = _load()
+        data[service] = rec
         _save(data)
         return status()
     return await _connect_google(service, timeout)
@@ -182,7 +192,7 @@ async def _connect_google(service: str, timeout: float) -> dict:
 async def disconnect(service: str) -> dict:
     """Drop one service; when none is left, revoke the Google token entirely."""
     data = _load()
-    if service in ("github", "apple_calendar"):
+    if service in ("github", "apple_calendar", *connect_oauth.PROVIDERS):
         old = data.pop(service, None)
         if service == "github" and old:
             await connect_github.revoke(old.get("token", ""))
@@ -358,11 +368,25 @@ async def apple_calendar_events(**kw) -> str:
     return await asyncio.to_thread(connect_apple.events, **kw)
 
 
+async def _oauth_token(service: str) -> str:
+    data = _load()
+    rec = data.get(service) or {}
+    if not rec:
+        raise RuntimeError("not connected")
+    new = await connect_oauth.refresh(service, rec)
+    if new is not rec:
+        data[service] = new
+        _save(data)
+    return new["access_token"]
+
+
+TOOLS.update(connect_oauth.TOOLS)
 TOOLS["github"] = connect_github.TOOLS
 TOOLS["apple_calendar"] = connect_apple.TOOLS
 RUN = {"gmail_search": gmail_search, "gmail_read": gmail_read, "calendar_events": calendar_events,
        "drive_search": drive_search, "drive_read": drive_read, "apple_calendar_events": apple_calendar_events,
-       **connect_github._make(lambda: _load().get("github", {}).get("token", ""))}
+       **connect_github._make(lambda: _load().get("github", {}).get("token", "")),
+       **connect_oauth.make(_oauth_token)}
 
 
 def tools() -> list[dict]:

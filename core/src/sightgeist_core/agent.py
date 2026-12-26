@@ -682,7 +682,12 @@ class Agent:
                      "calendar_events": "Checking your calendar", "drive_search": "Searching Drive",
                      "drive_read": "Reading the file", "apple_calendar_events": "Checking your calendar",
                      "github_notifications": "Checking GitHub", "github_search": "Searching GitHub",
-                     "github_repos": "Listing your repos", "github_read": "Reading on GitHub"}.get(name, name)
+                     "github_repos": "Listing your repos", "github_read": "Reading on GitHub",
+                     "outlook_search": "Checking Outlook", "outlook_read": "Reading the mail",
+                     "outlook_events": "Checking your calendar", "spotify_now": "Checking Spotify",
+                     "spotify_control": "Spotify", "spotify_play": "Finding it on Spotify",
+                     "dropbox_search": "Searching Dropbox", "dropbox_read": "Reading the file",
+                     "notion_search": "Searching Notion", "notion_read": "Reading the page"}.get(name, name)
             await emit({"type": "cursor", "label": label})
             try:
                 return await connectors.RUN[name](**args)
