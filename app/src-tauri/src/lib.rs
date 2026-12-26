@@ -97,6 +97,21 @@ fn start_core() -> Option<Child> {
     if std::net::TcpStream::connect("127.0.0.1:8765").is_ok() {
         return None;
     }
+    // A packaged app ships the frozen core next to its own executable (Tauri "externalBin").
+    let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf()));
+    let bundled = exe_dir.as_ref().map(|d| d.join(if cfg!(windows) { "sightgeist-core.exe" } else { "sightgeist-core" }));
+    if let Some(core) = bundled.filter(|p| p.exists()) {
+        let mut cmd = Command::new(&core);
+        // the core exits by itself when this pid is gone (quit or crash)
+        cmd.env("SIGHTGEIST_PARENT", std::process::id().to_string());
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW: no console flashing up
+        }
+        return cmd.spawn().map_err(|e| eprintln!("could not start the bundled core: {e}")).ok();
+    }
+    // From source (npm run tauri dev): the repo's core folder.
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../core");
     // Run the venv's script directly (one process, so kill() really stops it);
     // fall back to `uv run` if the venv isn't there yet.
