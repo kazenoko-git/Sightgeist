@@ -97,7 +97,9 @@ def to_events(ns: list[tuple[float, float, int]], speed: float = 1.0) -> list[di
 
 
 TOOL = {"type": "function", "function": {"name": "play_midi", "description":
-    "Play a piano piece from a MIDI file on the Sightgeist piano page, with exact timing (uses burst). "
+    "Play a piano piece YOURSELF, note by note, on the Sightgeist piano page, with exact timing (uses burst). "
+    "Use this, not a video or music app, when the user says to play something on the piano or keys, or asks "
+    "you to play a piece while the 'Sightgeist piano' page is on screen. "
     "First find a direct link to a .mid file (web_search, e.g. 'Flight of the Bumblebee piano midi download'), or use a path on "
     "this computer. This opens the piano page itself and plays the whole piece; the user can stop it "
     "with Option+Esc. speed: 1 is the original tempo.",
