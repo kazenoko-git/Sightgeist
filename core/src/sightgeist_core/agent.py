@@ -20,7 +20,10 @@ from . import memory, prefs, search
 if sys.platform == "darwin":
     from . import actions, vision
     from .perception import Screen
-else:  # Windows/Linux: computer control is being ported; everything else works
+elif sys.platform == "win32":
+    from . import actions_win as actions, vision
+    from .perception_win import Screen
+else:  # Linux: chat, voice and opening apps work; computer control not yet
     from .desktop_stub import Screen, actions, vision
 from .language import NAMES, detect
 from .sarvam import Sarvam

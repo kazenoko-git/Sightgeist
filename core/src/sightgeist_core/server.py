@@ -79,7 +79,11 @@ async def ws(socket: WebSocket) -> None:
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO)
-    if sys.platform == "darwin":  # remembers the app the user was in (Mac only for now)
+    # remember the app the user was in, since the pill takes focus while they type
+    if sys.platform == "darwin":
         from .perception import start_front_tracking
+        start_front_tracking()
+    elif sys.platform == "win32":
+        from .perception_win import start_front_tracking
         start_front_tracking()
     uvicorn.run(app, host=HOST, port=PORT)
