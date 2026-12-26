@@ -330,7 +330,16 @@ async def drive_read(file_id: str) -> str:
             r = await http.get(f"https://www.googleapis.com/drive/v3/files/{file_id}",
                                params={"alt": "media"}, headers=headers)
         else:
-            return f"{meta.get('name')} is a {mt} file; I can only read Google Docs, Sheets, Slides and text files."
+            from . import documents
+            if not documents.readable(meta.get("name", "")) and not mt.startswith(("image/", "application/pdf")):
+                return f"{meta.get('name')} is a {mt} file; I can read Docs, Sheets, Slides, PDFs, images and text."
+            r = await http.get(f"https://www.googleapis.com/drive/v3/files/{file_id}",
+                               params={"alt": "media"}, headers=headers)
+            r.raise_for_status()
+            name = meta.get("name", "file")
+            if "." not in name:
+                name += ".pdf" if mt == "application/pdf" else ".png"
+            return await documents.read_bytes(r.content, name)
     r.raise_for_status()
     return f"{meta.get('name')}:\n{r.text[:6000]}"
 
@@ -359,7 +368,7 @@ TOOLS = {
             "description": "Search the user's Google Drive by text (read-only); empty query = recent files.",
             "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]}}},
         {"type": "function", "function": {"name": "drive_read",
-            "description": "Read a Drive file's text (Docs, Sheets, Slides, text files), by the id drive_search gave.",
+            "description": "Read a Drive file's text (Docs, Sheets, Slides, text, and PDFs or scans via Sarvam Document AI), by the id drive_search gave.",
             "parameters": {"type": "object", "properties": {"file_id": {"type": "string"}},
                            "required": ["file_id"]}}},
     ],

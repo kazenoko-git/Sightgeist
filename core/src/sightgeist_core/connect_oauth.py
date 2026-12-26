@@ -330,10 +330,13 @@ def make(token: Callable[[str], "asyncio.Future[str]"]) -> dict:
         if r.status_code == 409:
             return "error: no such file"
         r.raise_for_status()
+        from . import documents
+        if documents.readable(path):
+            return await documents.read_bytes(r.content, path.rsplit("/", 1)[-1])
         try:
             return f"{path}:\n{r.content[:200_000].decode()[:6000]}"
         except UnicodeDecodeError:
-            return f"{path} isn't a text file; I can only read text files from Dropbox."
+            return f"{path} isn't a text file, PDF, image or Word file, so I can't read it."
 
     # --- Notion ---
     nh = {"Notion-Version": "2022-06-28"}
@@ -470,7 +473,7 @@ TOOLS = {
     ],
     "dropbox": [
         _f("dropbox_search", "Search the user's Dropbox files by name (read-only).", {"query": S}, ["query"]),
-        _f("dropbox_read", "Read a text file from Dropbox by its path, e.g. '/Notes/todo.txt'.", {"path": S}, ["path"]),
+        _f("dropbox_read", "Read a Dropbox file by its path: text files, and PDFs, images or Word files via Sarvam Document AI.", {"path": S}, ["path"]),
     ],
     "slack": [
         _f("slack_search", "Search the user's Slack messages (read-only). Slack search syntax works: "
