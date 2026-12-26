@@ -19,6 +19,15 @@ STATE_DIR.mkdir(parents=True, exist_ok=True)
 USER_ENV = STATE_DIR / ".env"
 load_dotenv(USER_ENV)  # never overrides the repo .env (load_dotenv keeps existing values)
 
+# Release builds bake in the sign-in client IDs (core/src/sightgeist_core/builtin.py, written by
+# CI, never committed); anything set above wins.
+try:
+    from .builtin import DEFAULTS
+    for _k, _v in DEFAULTS.items():
+        os.environ.setdefault(_k, _v)
+except ImportError:
+    pass
+
 
 def save_key(name: str, value: str) -> None:
     """Store a key in ~/.sightgeist/.env (only readable by this user) and use it now."""

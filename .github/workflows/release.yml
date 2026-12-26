@@ -42,6 +42,30 @@ jobs:
 
       # The Python core, frozen into one executable that ships inside the app.
       # Tauri wants it named with the target triple, e.g. sightgeist-core-x86_64-pc-windows-msvc.exe
+      # Sign-in client IDs (public by design) and Google's desktop-app secret (Google says it isn't
+      # secret for installed apps). Notion, Slack and LinkedIn secrets stay on the site's worker.
+      - name: Bake in the sign-in client IDs
+        working-directory: core
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GITHUB_CLIENT_ID: ${{ secrets.GH_OAUTH_CLIENT_ID }}
+          MICROSOFT_CLIENT_ID: ${{ secrets.MICROSOFT_CLIENT_ID }}
+          DROPBOX_CLIENT_ID: ${{ secrets.DROPBOX_CLIENT_ID }}
+          NOTION_CLIENT_ID: ${{ secrets.NOTION_CLIENT_ID }}
+          SLACK_CLIENT_ID: ${{ secrets.SLACK_CLIENT_ID }}
+          LINKEDIN_CLIENT_ID: ${{ secrets.LINKEDIN_CLIENT_ID }}
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json, os
+          names = ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GITHUB_CLIENT_ID", "MICROSOFT_CLIENT_ID",
+                   "DROPBOX_CLIENT_ID", "NOTION_CLIENT_ID", "SLACK_CLIENT_ID", "LINKEDIN_CLIENT_ID"]
+          vals = {n: os.environ[n] for n in names if os.environ.get(n)}
+          open("src/sightgeist_core/builtin.py", "w").write("DEFAULTS = " + json.dumps(vals) + "\n")
+          print("baked in:", ", ".join(vals))
+          PY
+
       - name: Freeze the core
         working-directory: core
         run: |

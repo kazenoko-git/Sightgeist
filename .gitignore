@@ -10,3 +10,6 @@ node_modules/
 *.db
 docs/
 .wrangler/
+
+# written by the release build: sign-in client IDs
+core/src/sightgeist_core/builtin.py
