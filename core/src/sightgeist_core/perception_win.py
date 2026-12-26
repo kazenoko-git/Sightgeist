@@ -69,7 +69,8 @@ def _process_name(hwnd) -> str:
 # UI Automation is COM: its objects only work on the thread that made them. Every call
 # (reading, Invoke, SetFocus) goes through this one long-lived thread.
 def _init_thread() -> None:
-    auto.UIAutomationInitializerInThread().__enter__()  # stays initialised for the thread's life
+    import comtypes
+    comtypes.CoInitialize()  # once, for the thread's whole life (never uninitialised)
 
 
 _uia = ThreadPoolExecutor(max_workers=1, thread_name_prefix="uia", initializer=_init_thread)
