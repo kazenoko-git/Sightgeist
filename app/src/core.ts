@@ -16,6 +16,8 @@ export type CoreEvent =
   | { type: "settings"; [k: string]: unknown }
   | { type: "connections"; [k: string]: unknown }
   | { type: "connect_code"; [k: string]: unknown }
+  | { type: "account"; [k: string]: unknown }
+  | { type: "cloud_message"; role: "user" | "assistant"; text: string; device?: string }
   | { type: "dictated"; [k: string]: unknown }
   | { type: "stopped"; [k: string]: unknown }
   | { type: "steps"; steps: string[]; at: number }

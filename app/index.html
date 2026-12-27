@@ -68,6 +68,67 @@
           <p class="hint">Let Sightgeist read your mail, calendar and files. Reading is free; anything that sends, creates or deletes asks you first. Sign-ins stay on this computer.</p>
           <div class="list" id="connections"></div>
         </div>
+        <div class="page" id="page-tour">
+          <div class="tour-dots" id="tour-dots"></div>
+          <div class="tour-card" data-step="welcome">
+            <svg class="tour-ghost" viewBox="22 18 76 88" aria-hidden="true">
+              
+              <path d="M27 90 V56 a33 33 0 0 1 66 0 V90 q-5.5 7 -11 0 q-5.5 -7 -11 0 q-5.5 7 -11 0 q-5.5 -7 -11 0 q-5.5 7 -11 0 q-5.5 -7 -11 0z" fill="#f2f2f5"/>
+              <circle cx="47" cy="54" r="11.5" fill="#fff" stroke="#d6d6de" stroke-width="1.2"/>
+              <circle cx="50" cy="56" r="8" fill="#ff8a3d"/><circle cx="51.5" cy="56.5" r="3.6" fill="#1c1c1e"/><circle cx="53.5" cy="52.5" r="2" fill="#fff"/>
+              <circle cx="73" cy="54" r="11.5" fill="#fff" stroke="#d6d6de" stroke-width="1.2"/>
+              <circle cx="76" cy="56" r="8" fill="#7c9cff"/><circle cx="77.5" cy="56.5" r="3.6" fill="#1c1c1e"/><circle cx="79.5" cy="52.5" r="2" fill="#fff"/>
+            </svg>
+            <h2>Hi, I'm Sightgeist</h2>
+            <p>I live on your computer and on your phone. Two minutes of setup, then you'll try me out for real.</p>
+            <div class="row"><button type="button" class="btn" data-next>Let's go</button></div>
+          </div>
+          <div class="tour-card" data-step="account">
+            <h2>Sign in to Sightgeist</h2>
+            <p>Your account keeps one conversation, one memory and your reminders on every device: this computer, your phone and the web. I can also message you through the day, even when this computer is off.</p>
+            <div class="row"><button type="button" class="btn" id="tour-signin">Sign in with Google</button></div>
+            <p class="sub" id="tour-signin-msg"></p>
+          </div>
+          <div class="tour-card" data-step="key">
+            <h2>Connect my brain</h2>
+            <p>I run on Sarvam AI. Sign up free at <a href="#" data-open="https://dashboard.sarvam.ai">dashboard.sarvam.ai</a>, copy a key from "API Keys" and paste it here. It's saved on your account, so you paste it only once for all your devices.</p>
+            <div class="row"><input id="tour-key" type="password" placeholder="Paste the key here" autocomplete="off" spellcheck="false" /><button type="button" class="btn" id="tour-key-save">Save</button></div>
+            <p class="sub" id="tour-key-msg"></p>
+          </div>
+          <div class="tour-card" data-step="perms">
+            <h2>Let me see and use your Mac</h2>
+            <p>Two switches in System Settings. For each: press the button, then turn on <b>Sightgeist</b> in the list (your Mac may ask for your password).</p>
+            <div class="tour-list">
+              <div class="item"><span class="tick" id="tour-acc"></span><span class="grow">Use your apps <span class="sub">Accessibility</span></span><button type="button" class="btn ghost" data-perm="accessibility">Open</button></div>
+              <div class="item"><span class="tick" id="tour-scr"></span><span class="grow">See your screen <span class="sub">Screen Recording</span></span><button type="button" class="btn ghost" data-perm="screen">Open</button></div>
+            </div>
+            <p class="sub">macOS applies these after a restart. When both are on, press Restart: I'll pick up right here. If macOS offers to quit Sightgeist, choose "Later".</p>
+            <div class="row"><button type="button" class="btn" id="tour-restart">Restart Sightgeist</button><button type="button" class="btn ghost" data-next>Skip</button></div>
+          </div>
+          <div class="tour-card" data-step="mic">
+            <h2>Want to talk to me?</h2>
+            <p>Allow the microphone and you can speak instead of typing, in English, Hindi or 9 more Indian languages.</p>
+            <div class="row"><button type="button" class="btn" id="tour-mic">Allow the microphone</button><button type="button" class="btn ghost" data-next>Not now</button></div>
+          </div>
+          <div class="tour-card" data-step="pill">
+            <h2>Try it: the pill</h2>
+            <p>The pill at the bottom of your screen does things <i>on</i> your computer. Let's try one.</p>
+            <ol class="tour-do"><li>Press <b>Show me the pill</b>.</li><li>Type <code>open YouTube and search lofi</code> and press Return.</li><li>Watch me do it, then press <b>⌘ + .</b> to come back here.</li></ol>
+            <div class="row"><button type="button" class="btn" id="tour-pill">Show me the pill</button><button type="button" class="btn ghost" data-next>Skip</button></div>
+          </div>
+          <div class="tour-card" data-step="chat">
+            <h2>Try it: the chat</h2>
+            <p>This window is for talking: questions, your mail and calendar, reminders. Send this one:</p>
+            <div class="row"><button type="button" class="btn" id="tour-chat">Remind me in 2 minutes to stretch</button><button type="button" class="btn ghost" data-next>Skip</button></div>
+            <p class="sub">In 2 minutes it pops up here, and on your phone too once you have the app.</p>
+          </div>
+          <div class="tour-card" data-step="phone">
+            <h2>Take me with you</h2>
+            <p>On Android, install the Sightgeist app. On iPhone or any other computer, open <a href="#" data-open="https://sightgeist.wingit.tech/app">sightgeist.wingit.tech/app</a>. Sign in with the same Google account and it's the same conversation.</p>
+            <p class="sub">I'll check in in the morning, afternoon, evening and night, and warn you before meetings. Press <b>⌥ + Esc</b> any time to stop me, and I always ask before I send, post, buy or delete anything.</p>
+            <div class="row"><button type="button" class="btn" id="tour-done">Start using Sightgeist</button></div>
+          </div>
+        </div>
         <div class="page" id="page-setup">
           <h2>Get started</h2>
           <p class="hint">A few one-time steps, and Sightgeist is ready. Everything stays on this computer.</p>
@@ -103,6 +164,11 @@
         </div>
         <div class="page" id="page-settings">
           <h2>Settings</h2>
+          <section>
+            <h3>Sightgeist account</h3>
+            <p class="hint" id="account-status">…</p>
+            <div class="row"><button type="button" class="btn" id="account-btn">Sign in with Google</button><button type="button" class="btn ghost" id="tour-again">Show the tutorial again</button></div>
+          </section>
           <section>
             <h3>Sarvam key</h3>
             <p class="hint" id="key-status">…</p>

@@ -136,9 +136,21 @@ const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const X = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>';
 
 type Settings = { key: { name: string; hint: string; ok?: boolean }; facts: { id: number; text: string }[];
-  perms: { accessibility: boolean | null; screen: boolean | null }; platform: string; proactive?: boolean };
+  perms: { accessibility: boolean | null; screen: boolean | null }; platform: string; proactive?: boolean;
+  account?: Account };
+type Account = { signed_in: boolean; email: string; name?: string; waiting?: boolean; error?: string };
+let account: Account | null = null;
+
+function renderAccount() {
+  const a = account;
+  $("#account-status").textContent = !a ? "…" : a.signed_in ? `Signed in as ${a.email}. Same chat, memory and reminders on your phone and at sightgeist.wingit.tech/app.`
+    : a.waiting ? "Finish signing in in your browser…" : "Sign in to use the same chat on your phone and the web, and get check-ins even when this computer is off.";
+  $("#account-btn").textContent = a?.signed_in ? "Sign out" : a?.waiting ? "Waiting… retry" : "Sign in with Google";
+}
+$("#account-btn").addEventListener("click", () => send({ type: account?.signed_in ? "sign_out" : "sign_in" }));
 
 function renderSettings(s: Settings) {
+  if (s.account) { account = s.account; renderAccount(); }
   $("#key-status").textContent = s.key.name
     ? "Key saved ✓ Paste a new one below to replace it."
     : "No key yet: paste one below.";
@@ -314,13 +326,108 @@ register(DICTATE_KEY, (e) => {
   else dictation?.stop();
 }).catch((err) => console.warn("dictation shortcut unavailable", err));
 
+/* ---------- tutorial: every first launch, one hands-on step at a time ---------- */
+
+const TOUR = ["welcome", "account", "key", ...(isMac ? ["perms"] : []), "mic", "pill", "chat", "phone"];
+let tourAt = localStorage.getItem("tourStep") || "welcome";
+const tourOn = () => body.dataset.page === "tour";
+
+function renderTour() {
+  const i = Math.max(0, TOUR.indexOf(tourAt));
+  $("#tour-dots").innerHTML = TOUR.map((_, n) => `<i class="${n === i ? "on" : n < i ? "done" : ""}"></i>`).join("");
+  document.querySelectorAll<HTMLElement>(".tour-card").forEach((c) => c.classList.toggle("on", c.dataset.step === tourAt));
+  const s = lastSettings;
+  if (s) {
+    $("#tour-acc").classList.toggle("ok", !!s.perms.accessibility);
+    $("#tour-scr").classList.toggle("ok", !!s.perms.screen);
+  }
+  $("#tour-signin-msg").textContent = account?.error ? `⚠️ ${account.error}` : account?.waiting ? "Finish in your browser, then come back here." : "";
+}
+
+function tourGo(step: string) {
+  tourAt = step;
+  localStorage.setItem("tourStep", step);
+  renderTour();
+}
+
+function tourNext() {
+  let i = TOUR.indexOf(tourAt) + 1;
+  // Skip steps that are already done (signed in, key from the account, permissions granted).
+  const done = (st: string) => (st === "account" && account?.signed_in) || (st === "key" && lastSettings?.key.ok)
+    || (st === "perms" && lastSettings?.perms.accessibility && lastSettings?.perms.screen) || (st === "mic" && micOk);
+  while (i < TOUR.length - 1 && done(TOUR[i])) i++;
+  tourGo(TOUR[Math.min(i, TOUR.length - 1)]);
+}
+
+async function openTour() {
+  if (!expanded()) { opening ??= expand(); await opening; opening = null; }
+  showPage("tour");
+  renderTour();
+  send({ type: "settings" });
+  clearInterval(setupPoll);  // permissions granted in System Settings tick off by themselves
+  setupPoll = window.setInterval(() => { if (tourOn()) send({ type: "settings" }); else clearInterval(setupPoll); }, 2000);
+}
+
+document.querySelectorAll<HTMLElement>("#page-tour [data-next]").forEach((b) => b.addEventListener("click", tourNext));
+$("#tour-signin").addEventListener("click", () => send({ type: "sign_in" }));
+$("#tour-key-save").addEventListener("click", () => {
+  const k = $("#tour-key") as HTMLInputElement;
+  if (k.value.trim() && send({ type: "set_key", key: k.value.trim() })) { k.value = ""; $("#tour-key-msg").textContent = "Checking…"; }
+});
+($("#tour-key") as HTMLInputElement).addEventListener("keydown", (e) => { if (e.key === "Enter") $("#tour-key-save").click(); });
+document.querySelectorAll<HTMLElement>("#page-tour [data-perm]").forEach((b) => b.addEventListener("click", () => {
+  send({ type: "request_perm", which: b.dataset.perm! });
+  setTimeout(() => invoke("open_privacy", { pane: b.dataset.perm! }), 600);
+}));
+$("#tour-restart").addEventListener("click", () => {
+  tourGo("mic");  // after the restart, carry on from the next step
+  localStorage.setItem("tourResume", "1");
+  invoke("restart_app");
+});
+$("#tour-mic").addEventListener("click", async () => {
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+    st.getTracks().forEach((t) => t.stop());
+    micOk = true; localStorage.setItem("mic", "1");
+  } catch {
+    invoke("open_privacy", { pane: "microphone" });
+    return;
+  }
+  tourNext();
+});
+// Hands-on: the pill step finishes when a request from the pill is answered.
+$("#tour-pill").addEventListener("click", () => { localStorage.setItem("tourWatch", "pill"); collapse(); });
+$("#tour-chat").addEventListener("click", () => {
+  localStorage.setItem("tourWatch", "chat");
+  showPage("chat");
+  send({ type: "prompt", text: "Remind me in 2 minutes to stretch", mode: "persistent", speak: speaking() });
+  bubble("user", "Remind me in 2 minutes to stretch");
+});
+$("#tour-done").addEventListener("click", () => {
+  localStorage.setItem("tour", "done");
+  localStorage.setItem("setup", "done");
+  localStorage.removeItem("tourStep");
+  clearInterval(setupPoll);
+  showPage("chat");
+});
+$("#tour-again").addEventListener("click", () => { tourGo("welcome"); openTour(); });
+
+/** A reply arrived: if the tutorial was waiting for the user to try something, move it on. */
+function tourSawReply(fromPill: boolean) {
+  const w = localStorage.getItem("tourWatch");
+  if (!w || (w === "pill") !== fromPill) return;
+  localStorage.removeItem("tourWatch");
+  tourGo(w === "pill" ? "chat" : "phone");
+  if (w === "chat") setTimeout(() => openTour(), 2500);  // let them read the answer first
+}
+
 /* ---------- chat log ---------- */
 
 function bubble(role: "user" | "assistant", text: string, via?: string) {
   const el = document.createElement("div");
   el.className = `msg ${role}`;
   if (role === "assistant") el.innerHTML = md(text); else el.textContent = text;
-  if (via) { el.dataset.via = via; el.title = via === "cv" ? "From the pill" : ""; }
+  if (via) { el.dataset.via = via; el.title = via === "cv" ? "From the pill" : via === "phone" ? "From your phone or the web" : ""; }
   log.querySelector(".typing")?.remove();
   log.append(el);
   log.scrollTop = log.scrollHeight;
@@ -451,6 +558,7 @@ const send = connectCore((e) => {
       break;
     case "reply":
       bubble("assistant", e.text);
+      tourSawReply(!expanded());
       // (in the pill the core already drew it as a note: see "shown")
       break;
     case "draw": emitTo("overlay", "draw", e.mark); break;
@@ -503,6 +611,15 @@ const send = connectCore((e) => {
       lastSettings = e as unknown as Settings;
       renderSettings(lastSettings);
       if (body.dataset.page === "setup") renderSetup(lastSettings);
+      if (tourOn()) renderTour();
+      break;
+    case "account":
+      account = e as unknown as Account;
+      renderAccount();
+      if (tourOn()) { renderTour(); if (account.signed_in && tourAt === "account") tourNext(); }
+      break;
+    case "cloud_message":  // said on the phone or the web: the same conversation shows here
+      bubble((e as any).role, (e as any).text, (e as any).role === "user" ? "phone" : undefined);
       break;
     case "dictated": delete body.dataset.dictating; break;
     case "stopped": emitTo("overlay", "clear"); break;
@@ -513,13 +630,16 @@ const send = connectCore((e) => {
       // sent straight to the core and never shown as a chat bubble.
       needKey = true;
       input.placeholder = "Paste your Sarvam API key";
-      if (localStorage.getItem("setup") !== "done") openSetup();
+      if (tourOn()) $("#tour-key-msg").textContent = "Sarvam didn't accept that key. Copy it again from the dashboard.";
+      else if (localStorage.getItem("tour") !== "done") openTour();
+      else if (localStorage.getItem("setup") !== "done") openSetup();
       else say("Paste your Sarvam API key to start (get one free at dashboard.sarvam.ai). It stays on this computer.");
       break;
     case "key_saved":
       needKey = false;
       input.placeholder = expanded() ? "Message Sightgeist" : "Control computer";
       if (body.dataset.page === "setup") send({ type: "settings" });
+      else if (tourOn()) { $("#tour-key-msg").textContent = ""; send({ type: "settings" }); if (tourAt === "key") tourNext(); }
       else say("Key saved. Ask me anything!");
       break;
     case "error":
@@ -533,7 +653,10 @@ const send = connectCore((e) => {
     sendNow({ type: "hello", screen: [screen.width, screen.height] });
     reportBox();
     sendNow({ type: "connections" }); // a request made before the link was up was dropped
-    if (!everUp && (localStorage.getItem("setup") !== "done" || localStorage.getItem("setupResume"))) {
+    if (!everUp && (localStorage.getItem("tour") !== "done" || localStorage.getItem("tourResume"))) {
+      localStorage.removeItem("tourResume");
+      openTour();  // first launch (or back from the permission restart): the tutorial
+    } else if (!everUp && localStorage.getItem("setupResume")) {
       localStorage.removeItem("setupResume");
       openSetup();
     }

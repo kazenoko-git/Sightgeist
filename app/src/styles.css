@@ -361,3 +361,26 @@ body[data-nudge] .mode .ghost-mark { filter: drop-shadow(0 0 6px rgba(124,156,25
 body[data-nudge="urgent"] .mode .ghost-mark { filter: drop-shadow(0 0 7px rgba(255,138,61,.95)); }
 .title { display: inline-flex; align-items: center; gap: 7px; }
 .title .title-mark { width: 18px; height: 18px; flex: none; stroke: none; }
+
+/* ---------- tutorial: first launch, one step at a time ---------- */
+#page-tour { padding: 8px 28px 28px; gap: 14px; user-select: text; }
+#page-tour.on { display: flex; flex-direction: column; }
+.tour-dots { display: flex; gap: 6px; justify-content: center; margin-top: 6px; }
+.tour-dots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255,255,255,.16); transition: background .3s, width .3s; }
+.tour-dots i.on { width: 20px; border-radius: 4px; background: var(--persist); }
+.tour-dots i.done { background: rgba(111,220,140,.7); }
+.tour-card { display: none; flex-direction: column; gap: 12px; max-width: 520px; margin: 0 auto; width: 100%; animation: tour-in .35s ease; }
+.tour-card.on { display: flex; }
+.tour-card h2 { margin: 6px 0 0; font-size: 22px; }
+.tour-card p { margin: 0; line-height: 1.5; }
+.tour-card .sub { color: var(--muted); font-size: 13px; }
+.tour-card code { background: rgba(255,255,255,.08); padding: 1px 6px; border-radius: 6px; }
+.tour-ghost { width: 72px; height: 80px; margin: 8px auto 0; animation: tour-float 3s ease-in-out infinite; }
+.tour-card[data-step="welcome"] { text-align: center; align-items: center; }
+.tour-do { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.tour-list { display: flex; flex-direction: column; gap: 8px; }
+.tour-list .item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,.05); }
+.tour-list .tick { width: 18px; height: 18px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1.5px var(--muted); }
+.tour-list .tick.ok { background: #6fdc8c; box-shadow: none; }
+@keyframes tour-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes tour-float { 50% { transform: translateY(-5px); } }
