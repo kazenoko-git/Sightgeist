@@ -17,3 +17,4 @@ core/src/sightgeist_core/builtin.py
 .wrangler/
 .firebase-sa.json
 phone/src-tauri/gen/android/app/google-services.json
+Sightgeist-mac.zip
