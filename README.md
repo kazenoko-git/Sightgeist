@@ -13,12 +13,12 @@ Built for the [Sarvam Year-End Hackathon 2026](https://www.sarvam.ai/year-end-ha
 
 ## Download
 
-**[v0.3 - Sightgeist now has burst mode! Windows and macOS →](https://github.com/kazenoko-git/Sightgeist/releases/tag/v0.3)**
+**[v0.4 - Sightgeist now has an account and a phone app! macOS →](https://github.com/kazenoko-git/Sightgeist/releases/tag/v0.4)** · Windows: [v0.3](https://github.com/kazenoko-git/Sightgeist/releases/tag/v0.3)
 
 | | File | |
 |---|---|---|
 | 🪟 **Windows 10/11** | `Sightgeist_0.3.0_x64-setup.exe` (or the `.msi`) | Run it; Sightgeist appears in the Start menu. |
-| 🍎 **macOS (Apple silicon)** | `Sightgeist_0.3.0_aarch64.dmg` | Drag Sightgeist to Applications and open it. It isn't notarised yet, so macOS says it "can't be opened": press **Done**, then go to **System Settings → Privacy & Security**, scroll down and press **Open Anyway** (once). |
+| 🍎 **macOS (Apple silicon)** | `Sightgeist_0.4.0_aarch64.dmg` | Drag Sightgeist to Applications and open it. It isn't notarised yet, so macOS says it "can't be opened": press **Done**, then go to **System Settings → Privacy & Security**, scroll down and press **Open Anyway** (once). |
 
 On first launch a **Get started** screen walks you through it: paste your Sarvam API key ([free at dashboard.sarvam.ai](https://dashboard.sarvam.ai); stored only on your computer, in `~/.sightgeist/.env`), then on macOS turn on **Accessibility** and **Screen Recording** (each button opens the right Settings page and ticks itself off). No Python or anything else to install: the core ships inside the app. On Windows it works straight away.
 
