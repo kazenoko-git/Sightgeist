@@ -126,15 +126,19 @@ class Sarvam:
     # ---- Mayura: translation --------------------------------------------
 
     async def translate(self, text: str, target: str, source: str = "auto", mode: str = "formal",
-                        script: str | None = None) -> tuple[str, str]:
-        """Translate with Mayura (1000 characters a call, so longer text goes in pieces).
-        Returns (translation, detected source language)."""
+                        script: str | None = None, model: str = "mayura:v1") -> tuple[str, str]:
+        """Translate with Mayura (12 languages, styles, scripts; 1000 characters a call) or
+        Sarvam-Translate (all 22 scheduled languages, formal only; 2000 a call). Longer text
+        goes in pieces. Returns (translation, detected source language)."""
+        size = 1900 if model == "sarvam-translate:v1" else 950
+        if model == "sarvam-translate:v1" and source == "auto":  # it needs the source named
+            source = await self.identify(text[:1000]) or "en-IN"
         pieces, buf = [], ""
         for para in text.split("\n"):
-            while len(para) > 950:  # one huge paragraph: cut at a space
-                cut = para.rfind(" ", 0, 950) if " " in para[:950] else 950
+            while len(para) > size:  # one huge paragraph: cut at a space
+                cut = para.rfind(" ", 0, size) if " " in para[:size] else size
                 pieces.append(para[:cut]); para = para[cut:].lstrip()
-            if len(buf) + len(para) + 1 > 950:
+            if len(buf) + len(para) + 1 > size:
                 pieces.append(buf); buf = ""
             buf = f"{buf}\n{para}" if buf else para
         if buf:
@@ -142,13 +146,33 @@ class Sarvam:
         out, detected = [], source
         for piece in pieces:
             body = {"input": piece, "source_language_code": source, "target_language_code": target,
-                    "model": "mayura:v1", "mode": mode}
-            if script:
+                    "model": model, "mode": mode if model == "mayura:v1" else "formal"}
+            if script and model == "mayura:v1":
                 body["output_script"] = script
             d = await self._post("/translate", json=body)
             out.append(d["translated_text"])
             detected = d.get("source_language_code") or detected
         return "\n".join(out), detected
+
+    async def transliterate(self, text: str, target: str, source: str = "auto",
+                            spoken: bool = False) -> str:
+        """Same words, another script: 'kal milte hain' -> 'कल मिलते हैं' (or back to English letters)."""
+        out = []
+        for i in range(0, len(text), 900):
+            d = await self._post("/transliterate", json={
+                "input": text[i:i + 900], "source_language_code": source, "target_language_code": target,
+                "spoken_form": spoken and target != "en-IN"})
+            out.append(d["transliterated_text"])
+        return "".join(out)
+
+    async def identify(self, text: str) -> str | None:
+        """Sarvam's text language identification: a code like 'mr-IN', or None."""
+        try:
+            d = await self._post("/text-lid", json={"input": text[:1000]})
+            return d.get("language_code")
+        except Exception as e:
+            log.warning("text-lid failed: %s", e)
+            return None
 
     # ---- Document AI: read PDFs and scans --------------------------------
 

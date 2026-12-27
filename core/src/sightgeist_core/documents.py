@@ -11,6 +11,13 @@ LANGS = {"hindi": "hi-IN", "english": "en-IN", "bengali": "bn-IN", "gujarati": "
          "malayalam": "ml-IN", "marathi": "mr-IN", "odia": "od-IN", "punjabi": "pa-IN", "tamil": "ta-IN",
          "telugu": "te-IN"}
 
+MAYURA = set(LANGS.values())
+# The other scheduled languages: only Sarvam-Translate covers these.
+LANGS |= {"assamese": "as-IN", "bodo": "brx-IN", "dogri": "doi-IN", "konkani": "kok-IN", "kashmiri": "ks-IN",
+          "maithili": "mai-IN", "manipuri": "mni-IN", "meitei": "mni-IN", "nepali": "ne-IN", "sanskrit": "sa-IN",
+          "santali": "sat-IN", "sindhi": "sd-IN", "urdu": "ur-IN"}
+SCRIPTS = MAYURA  # transliteration covers Mayura's languages
+
 _sarvam = None  # set by the agent at start
 
 
@@ -43,13 +50,25 @@ async def read_file(path: str) -> str:
     return await read_bytes(p.read_bytes(), p.name)
 
 
-async def translate(text: str, to: str, style: str = "formal", script: str | None = None) -> str:
+async def translate(text: str, to: str, style: str = "formal", script: str | None = None,
+                    source: str | None = None) -> str:
     target = LANGS.get(to.lower().strip(), to)
     if target not in LANGS.values():
-        return f"error: Mayura translates to {', '.join(LANGS)}"
+        return f"error: I can translate to {', '.join(sorted(LANGS))}"
+    src = LANGS.get((source or "").lower().strip(), source) if source else "auto"
+    # Mayura when both ends are its languages (it does styles and scripts); else Sarvam-Translate.
+    wide = target not in MAYURA or (src != "auto" and src not in MAYURA)
+    model = "sarvam-translate:v1" if wide else "mayura:v1"
     mode = {"formal": "formal", "casual": "modern-colloquial", "code-mixed": "code-mixed"}.get(style, "formal")
-    out, src = await _sarvam.translate(text, target, mode=mode, script=script)
-    return f"{out}\n\n(from {src}, translated by Sarvam Mayura)"
+    out, src = await _sarvam.translate(text, target, source=src, mode=mode, script=script, model=model)
+    return f"{out}\n\n(from {src}, translated by Sarvam {'Translate' if wide else 'Mayura'})"
+
+
+async def transliterate(text: str, to: str, spoken: bool = False) -> str:
+    target = LANGS.get(to.lower().strip(), to)
+    if target not in SCRIPTS:
+        return "error: transliteration covers " + ", ".join(k for k, v in LANGS.items() if v in SCRIPTS)
+    return await _sarvam.transliterate(text, target, spoken=spoken)
 
 
 def _f(name, desc, props, req):
@@ -58,13 +77,19 @@ def _f(name, desc, props, req):
 
 
 TOOLS = [
-    _f("translate", "Translate text between English and Indian languages with Sarvam Mayura (handles "
-       "Hinglish and other code-mixed text). to: hindi, english, tamil, telugu, kannada, malayalam, "
-       "marathi, bengali, gujarati, punjabi or odia. style: formal, casual or code-mixed. "
-       "script: roman to write the result in English letters.",
-       {"text": {"type": "string"}, "to": {"type": "string"},
+    _f("translate", "Translate text between English and all 22 scheduled Indian languages (Sarvam Mayura, "
+       "and Sarvam-Translate for the rest; handles Hinglish). to: a language name, e.g. hindi, tamil, "
+       "assamese, urdu, santali, sanskrit, nepali, konkani, english. from: only when the text is in one of "
+       "assamese, bodo, dogri, konkani, kashmiri, maithili, manipuri, nepali, sanskrit, santali, sindhi, urdu. "
+       "style: formal, casual or code-mixed. script: roman to write the result in English letters.",
+       {"text": {"type": "string"}, "to": {"type": "string"}, "from": {"type": "string"},
         "style": {"type": "string", "enum": ["formal", "casual", "code-mixed"]},
         "script": {"type": "string", "enum": ["roman", "fully-native"]}}, ["text", "to"]),
+    _f("transliterate", "Write the same words in another script, not a translation: Hindi typed in English "
+       "letters ('kal milte hain') to Devanagari, or Tamil script to English letters. to: the language whose "
+       "script to use (hindi, tamil, ..., or english for Latin letters). Use before type_text when the user "
+       "wants text typed in a native script.",
+       {"text": {"type": "string"}, "to": {"type": "string"}, "spoken": {"type": "boolean"}}, ["text", "to"]),
     _f("read_document", "Read a document on this computer: PDFs, scans and photos of pages, Word files "
        "(any Indian language too), with Sarvam Document AI. Give the file path, e.g. ~/Downloads/notes.pdf. "
        "Takes ~10-30 s; first 20 pages.",
