@@ -96,7 +96,9 @@ async function expand() {
   await win.setAlwaysOnTop(false);
   await win.setResizable(true);
   await placeWindow(pill);
-  showPage(wide() ? body.dataset.page || "chat" : "chat");
+  // The tutorial isn't finished: always come back to it, however narrow the window.
+  const touring = localStorage.getItem("tour") !== "done" && body.dataset.page === "tour";
+  showPage(touring ? "tour" : wide() ? body.dataset.page || "chat" : "chat");
   reportBox();
   log.scrollTop = log.scrollHeight;
   input.focus();
@@ -396,7 +398,13 @@ $("#tour-mic").addEventListener("click", async () => {
   tourNext();
 });
 // Hands-on: the pill step finishes when a request from the pill is answered.
-$("#tour-pill").addEventListener("click", () => { localStorage.setItem("tourWatch", "pill"); collapse(); });
+$("#tour-pill").addEventListener("click", async () => {
+  localStorage.setItem("tourWatch", "pill");
+  await collapse();
+  input.placeholder = "Try: open YouTube and search lofi";
+  emitTo("overlay", "draw", { kind: "note", id: "tour-hint",
+    text: "**Your turn:** type `open YouTube and search lofi` in the pill below and press Return. I'll bring the tutorial back when I'm done." });
+});
 $("#tour-chat").addEventListener("click", () => {
   localStorage.setItem("tourWatch", "chat");
   showPage("chat");
@@ -418,7 +426,9 @@ function tourSawReply(fromPill: boolean) {
   if (!w || (w === "pill") !== fromPill) return;
   localStorage.removeItem("tourWatch");
   tourGo(w === "pill" ? "chat" : "phone");
-  if (w === "chat") setTimeout(() => openTour(), 2500);  // let them read the answer first
+  emitTo("overlay", "remove", "tour-hint");
+  // let them see what happened first, then carry on with the tutorial
+  setTimeout(() => openTour(), w === "pill" ? 3500 : 2500);
 }
 
 /* ---------- chat log ---------- */
@@ -552,6 +562,7 @@ const send = connectCore((e) => {
       if (e.state === "thinking") body.dataset.thinking = "";
       else {
         delete body.dataset.thinking; emitTo("overlay", "cursor-hide");
+        tourSawReply(!expanded());  // a task that ended without a reply still counts
         if (input.placeholder.includes(" · ") || input.placeholder.startsWith("● "))
           input.placeholder = expanded() ? "Message Sightgeist" : "Control computer";
       }
