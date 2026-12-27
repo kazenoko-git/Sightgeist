@@ -387,3 +387,10 @@ body[data-nudge="urgent"] .mode .ghost-mark { filter: drop-shadow(0 0 7px rgba(2
 
 /* always listening: a steady green dot on the mic */
 body[data-openmic] .mic { box-shadow: 0 0 0 2px #6fdc8c inset; }
+
+/* links in the app: the app's violet, not browser blue */
+.page a, .tour-card a { color: var(--persist); text-decoration: none; border-bottom: 1px solid color-mix(in srgb, var(--persist) 45%, transparent); }
+.page a:hover, .tour-card a:hover { border-bottom-color: var(--persist); }
+
+/* keep the blurred glass on its own layer, so page redraws can't make it flash */
+.stage, .chat { transform: translateZ(0); will-change: transform; }
