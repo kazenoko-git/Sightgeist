@@ -310,7 +310,7 @@ body[data-dictating="working"] .bar { animation: dictpulse 1s ease-in-out infini
 .msg.nudge { max-width: 88%; display: flex; flex-direction: column; gap: 4px; padding: 10px 13px;
   background: linear-gradient(180deg, rgba(124,156,255,.16), rgba(124,156,255,.07));
   box-shadow: inset 0 0 0 1px rgba(124,156,255,.32); border-radius: 16px; }
-.msg.nudge.meeting { background: linear-gradient(180deg, rgba(255,138,61,.18), rgba(255,138,61,.07)); box-shadow: inset 0 0 0 1px rgba(255,138,61,.4); }
+.msg.nudge.meeting, .msg.nudge.reminder { background: linear-gradient(180deg, rgba(255,138,61,.18), rgba(255,138,61,.07)); box-shadow: inset 0 0 0 1px rgba(255,138,61,.4); }
 .msg.nudge.none { opacity: .75; }
 .msg.nudge > b { font-size: 13.5px; }
 .msg.nudge .nudge-text { color: var(--muted); font-size: 13px; white-space: pre-line; }
