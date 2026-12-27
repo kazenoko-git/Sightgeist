@@ -82,7 +82,9 @@ export async function handle(request, env, url) {
     try {
       return json({ messages: await turn(env, user, text || "What is this?", user.device, images) });
     } catch (e) {
-      return json({ error: "Sightgeist couldn't answer just now. Try again in a moment.", detail: e.message }, 502);
+      const broke = /Sarvam 402|balance|exhaust/i.test(e.message);
+      return json({ error: broke ? "Your Sarvam key has run out of credit. Paste a key with credit in Settings, then ask again."
+        : "Sightgeist couldn't answer just now. Try again in a moment.", detail: e.message }, 502);
     }
   }
   if (p === "/api/facts" && m === "GET") {
