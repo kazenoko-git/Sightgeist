@@ -423,11 +423,14 @@ const send = connectCore((e) => {
       if (e.text.trim()) bubble("user", e.text, mode());
       else say("I didn't catch that. Try again?");
       break;
-    case "speak":
-      audio?.pause();
-      audio = new Audio(`data:audio/${e.format};base64,${e.audio}`);
-      audio.play();
+    case "speak": {
+      // A reply comes sentence by sentence: the first replaces whatever was playing, the rest queue.
+      const clip = new Audio(`data:audio/${e.format};base64,${e.audio}`);
+      if (!e.queue) { speechQueue.length = 0; audio?.pause(); audio = null; }
+      speechQueue.push(clip);
+      if (!audio || audio.ended || audio.paused) playNext();
       break;
+    }
     case "settings": renderSettings(e as unknown as Settings); break;
     case "dictated": delete body.dataset.dictating; break;
     case "stopped": emitTo("overlay", "clear"); break;
@@ -494,9 +497,16 @@ $("#widen").addEventListener("click", () => { moving = moving.then(toggleWide).c
 /* ---------- speaker: read every reply aloud, or only when asked ---------- */
 
 const speakerBtn = $<HTMLButtonElement>("#speaker");
+const speechQueue: HTMLAudioElement[] = [];
+function playNext() {
+  audio = speechQueue.shift() ?? null;
+  if (!audio) return;
+  audio.onended = playNext;
+  audio.play().catch(playNext);
+}
 const speaking = () => "speak" in body.dataset;
 function setSpeaking(on: boolean) {
-  if (on) body.dataset.speak = ""; else { delete body.dataset.speak; audio?.pause(); }
+  if (on) body.dataset.speak = ""; else { delete body.dataset.speak; speechQueue.length = 0; audio?.pause(); }
   speakerBtn.setAttribute("aria-pressed", String(on));
   speakerBtn.title = on ? "Reading replies aloud (click to mute)" : "Muted: replies are read aloud only when you ask";
   localStorage.setItem("speak", on ? "1" : "");
@@ -514,7 +524,7 @@ function say(text: string) {
 }
 
 async function startListening() {
-  audio?.pause(); // talking over Sightgeist interrupts it
+  speechQueue.length = 0; audio?.pause(); // talking over Sightgeist interrupts it
   try {
     rec = await record(async (wav) => {
       rec = null;

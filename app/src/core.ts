@@ -10,7 +10,7 @@ export type CoreEvent =
   | { type: "clear" }
   | { type: "ink"; visible: boolean }
   | { type: "cursor"; x?: number; y?: number; label: string; click?: boolean }
-  | { type: "speak"; audio: string; format: string }
+  | { type: "speak"; audio: string; format: string; queue?: boolean; last?: boolean }
   | { type: "need_key" }
   | { type: "key_saved" }
   | { type: "settings"; [k: string]: unknown }

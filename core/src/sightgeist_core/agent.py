@@ -724,8 +724,22 @@ class Agent:
             await emit({"type": "reply", "text": reply, "after_tools": drew, "spoken": voice, "shown": shown})
         if voice and reply:
             # Voice follows the language of the REPLY: "answer in Tamil" asked in English is read in Tamil.
-            await emit({"type": "speak", "audio": await self.sarvam.tts(_speakable(reply), _reply_language(reply, language)), "format": "wav"})
+            await self.speak(_speakable(reply), _reply_language(reply, language), emit)
         await emit({"type": "status", "state": "idle"})
+
+    async def speak(self, text: str, lang: str, emit: Emit) -> None:
+        """Read aloud sentence by sentence: every sentence's audio is requested at once and the
+        first plays as soon as it's ready (the app queues the rest), so a long reply starts
+        speaking in about the time a short one takes."""
+        parts = _sentences(text)
+        jobs = [asyncio.create_task(self.sarvam.tts(p, lang)) for p in parts]
+        try:
+            for i, job in enumerate(jobs):
+                await emit({"type": "speak", "audio": await job, "format": "wav",
+                            "queue": i > 0, "last": i == len(jobs) - 1})
+        finally:
+            for j in jobs:
+                j.cancel()
 
     async def simplify(self) -> None:
         """Keep memory small: merge duplicates, drop expired dated plans, and rewrite every
@@ -1276,6 +1290,20 @@ class Agent:
     def forget_mark(self, mark_id: str) -> None:
         """The user closed a mark with its ✕."""
         self.marks.pop(mark_id, None)
+
+
+def _sentences(text: str, first: int = 160, rest: int = 600) -> list[str]:
+    """Split for speaking: a short first piece (it decides when the voice starts), bigger after."""
+    import re
+    bits = [b for b in re.split(r"(?<=[.!?।॥])\s+", text) if b.strip()]
+    out: list[str] = []
+    for b in bits:
+        limit = first if not out else rest
+        if out and len(out[-1]) + len(b) + 1 <= limit and (len(out) > 1 or len(out[-1]) < 40):
+            out[-1] += " " + b
+        else:
+            out.append(b)
+    return out or [text]
 
 
 def _speakable(text: str) -> str:
