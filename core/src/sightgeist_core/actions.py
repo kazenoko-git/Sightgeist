@@ -8,6 +8,7 @@ the element's centre.
 from __future__ import annotations
 
 import subprocess
+import sys
 import time
 
 from ApplicationServices import (
@@ -137,7 +138,17 @@ def scroll(direction: str, amount: int = 5, at: tuple[float, float] | None = Non
     return f"scrolled {direction}"
 
 
+# What people call an app vs. its name on a Mac ("open the camera" -> Photo Booth).
+MAC_NAMES = {"camera": "Photo Booth", "webcam": "Photo Booth", "settings": "System Settings",
+             "system preferences": "System Settings", "app store": "App Store", "browser": "Safari",
+             "files": "Finder", "file explorer": "Finder", "explorer": "Finder", "word": "Microsoft Word",
+             "excel": "Microsoft Excel", "powerpoint": "Microsoft PowerPoint", "vscode": "Visual Studio Code",
+             "vs code": "Visual Studio Code", "chrome": "Google Chrome", "teams": "Microsoft Teams"}
+
+
 def open_app(name: str) -> str:
+    if sys.platform == "darwin":
+        name = MAC_NAMES.get(name.strip().lower().removeprefix("the ").removesuffix(" app"), name)
     r = subprocess.run(["open", "-a", name], capture_output=True, text=True)
     return f"opened {name}" if r.returncode == 0 else f"error: could not open {name}"
 
