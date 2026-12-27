@@ -330,7 +330,7 @@ register(DICTATE_KEY, (e) => {
 
 /* ---------- tutorial: every first launch, one hands-on step at a time ---------- */
 
-const TOUR = ["welcome", "account", "key", ...(isMac ? ["perms", "folders"] : []), "mic", "pill", "chat", "phone"];
+const TOUR = ["welcome", "account", "key", ...(isMac ? ["perms", "folders"] : []), "mic", "can", "pill", "chat", "phone"];
 let tourAt = localStorage.getItem("tourStep") || "welcome";
 const tourOn = () => body.dataset.page === "tour";
 
@@ -894,3 +894,12 @@ input.addEventListener("keydown", (e) => {
     input.value = input.placeholder.slice(5);
   }
 });
+
+// "What I can do": tapping a card tries it in the pill, and the tutorial waits for the answer like the pill step.
+document.querySelectorAll<HTMLElement>("#page-tour [data-try]").forEach((b) => b.addEventListener("click", async () => {
+  localStorage.setItem("tourWatch", "pill");
+  tourGo("pill");
+  await collapse();
+  input.value = b.dataset.try!;
+  form.requestSubmit();
+}));
