@@ -215,7 +215,14 @@ async function proactive(env, user, now) {
   // Check-ins: once per slot per day, from the slot's start time until its end.
   const slot = SLOTS.find(([, h, m, end]) => (z.hh > h || (z.hh === h && z.mm >= m)) && z.hh < end);
   st.checkins = st.checkins || {};
-  if (slot && st.checkins[slot[0]] !== z.date && !quiet(p, z.hm)) {
+  // A brand-new account starts after the check-in that's due, and a check-in never lands right
+  // after another message (a reminder that just fired): it waits for the next round.
+  if (slot && !user.created || slot && now - user.created < 20 * 60000) {
+    if (st.checkins[slot[0]] !== z.date) { st.checkins[slot[0]] = z.date; changed = true; }
+  }
+  const lastNudge = slot && st.checkins[slot[0]] !== z.date ? (await env.DB.prepare(
+    "SELECT MAX(ts) t FROM messages WHERE user_id = ? AND kind = 'nudge'").bind(user.id).first())?.t || 0 : 0;
+  if (slot && st.checkins[slot[0]] !== z.date && !quiet(p, z.hm) && now - lastNudge > 10 * 60000) {
     st.checkins[slot[0]] = z.date;
     changed = true;
     const key = await sarvamKey(env, user);
