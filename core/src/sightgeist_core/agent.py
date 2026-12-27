@@ -302,6 +302,13 @@ def _system_info() -> str:
             f"macOS {sh('sw_vers', '-productVersion')}; {free}")
 
 
+def _perm_note() -> str:
+    """Name the app macOS actually asks about: Sightgeist when installed, the terminal in dev."""
+    who = "Sightgeist" if getattr(sys, "frozen", False) else "your terminal app (the one running `npm run tauri dev`)"
+    return (f"Sightgeist can't see pixels yet. Allow **{who}** in System Settings → Privacy & Security → "
+            "**Screen & System Audio Recording**, then restart Sightgeist.")
+
+
 class Agent:
     def __init__(self, sarvam: Sarvam) -> None:
         self.sarvam = sarvam
@@ -570,8 +577,7 @@ class Agent:
                 self._looks += 1
             except vision.NoScreenRecording:
                 await emit({"type": "draw", "mark": {"kind": "note", "id": "perm-screen", "text":
-                    "Sightgeist can't see pixels yet. Allow **Terminal** in System Settings → Privacy & Security → "
-                    "**Screen & System Audio Recording**, then restart Sightgeist."}})
+                    _perm_note()}})
             except Exception as e:
                 log.warning("pre-look failed: %s", e)
 
@@ -881,8 +887,7 @@ class Agent:
             except vision.NoScreenRecording:
                 # Tell the user directly: the model tends to retry instead of explaining.
                 await emit({"type": "draw", "mark": {"kind": "note", "id": "perm-screen", "text":
-                    "Sightgeist can't see pixels yet. Allow **Terminal** in System Settings → Privacy & Security → "
-                    "**Screen & System Audio Recording**, then restart Sightgeist."}})
+                    _perm_note()}})
                 return ("error: Screen Recording permission is off, so you cannot look at pixels. A note telling "
                         "the user how to fix it is already on screen. Do not retry look_closer; reply briefly.")
             except Exception as e:  # model error, capture failure...
