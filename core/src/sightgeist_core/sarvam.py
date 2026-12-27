@@ -15,6 +15,8 @@ from typing import Any
 
 import re
 
+import asyncio
+
 import httpx
 
 from .config import SARVAM_BASE_URL
@@ -34,10 +36,32 @@ TTS_LANGUAGES = {"bn-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN", "mr-IN", 
 SPEAKER = "shubh_enhi_ads"
 
 
+# When a model is rate-limited, try these in order (all on Token Factory, all with tool calling).
+FALLBACK = {
+    "sarvam-105b": ["deepseekv4.1-flash-1214", "glm5.3-flash"],
+    "glm5.3-flash": ["deepseekv4.1-flash-1214", "gemma4"],
+}
+SEES = {"glm5.3-flash", "deepseekv4.1-flash-1214", "gemma4"}  # take images
+# Each model's reasoning levels: map ours onto what it accepts.
+EFFORTS = {
+    "deepseekv4.1-flash-1214": {"medium": "high"},
+    "glm5.3-flash": {"none": "low", "medium": "high"},
+}
+
+
+def _has_images(messages: list[dict]) -> bool:
+    return any(isinstance(m.get("content"), list) and any(p.get("type") == "image_url" for p in m["content"])
+               for m in messages)
+
+
 class SarvamError(RuntimeError):
     def __init__(self, status: int, body: str):
         super().__init__(f"Sarvam API {status}: {body[:300]}")
         self.status, self.body = status, body
+
+
+class RateLimited(SarvamError):
+    """429 that didn't clear after a few short waits."""
 
 
 class Sarvam:
@@ -48,7 +72,7 @@ class Sarvam:
     async def close(self) -> None:
         await self.http.aclose()
 
-    async def _post(self, path: str, **kwargs: Any) -> dict:
+    async def _post(self, path: str, retries: int = 4, **kwargs: Any) -> dict:
         """POST with the current key; on out-of-credit, switch key and retry."""
         busy = 0
         while True:
@@ -56,9 +80,11 @@ class Sarvam:
             r = await self.http.post(path, headers={"api-subscription-key": key}, **kwargs)
             if r.is_success:
                 return r.json()
-            if r.status_code == 429 and busy < 4:  # too many at once: wait a little and try again
+            if r.status_code == 429:  # too many at once: wait a little and try again
+                if busy >= retries:
+                    raise RateLimited(r.status_code, r.text)
                 busy += 1
-                await asyncio.sleep(0.6 * 2 ** busy)
+                await asyncio.sleep(0.5 * 2 ** busy)
                 continue
             if self.keys.is_out_of_credit(r.status_code, r.text):
                 log.warning("%s is out of credit, switching key", name)
@@ -67,6 +93,7 @@ class Sarvam:
             raise SarvamError(r.status_code, r.text)
 
     # ---- LLM -------------------------------------------------------------
+
 
     async def chat(
         self,
@@ -86,8 +113,23 @@ class Sarvam:
         # None = don't send it (other Token Factory models accept different values).
         if reasoning_effort is not None:
             body["reasoning_effort"] = reasoning_effort
-        data = await self._post("/v2/chat/completions", json=body)
-        return data["choices"][0]["message"]
+        # Sarvam rate-limits per model: if this one stays busy, the same request goes to the
+        # next Token Factory model that can do the job, so the user still gets an answer.
+        chain = [model] + [m for m in FALLBACK.get(model, []) if not (_has_images(messages) and m not in SEES)]
+        for i, m in enumerate(chain):
+            body["model"] = m
+            if m != model:
+                body.pop("reasoning_effort", None)
+                if reasoning_effort is not None and m in EFFORTS:
+                    body["reasoning_effort"] = EFFORTS[m].get(reasoning_effort, reasoning_effort)
+            try:
+                data = await self._post("/v2/chat/completions", retries=2 if i < len(chain) - 1 else 4, json=body)
+            except RateLimited:
+                if i == len(chain) - 1:
+                    raise
+                log.warning("%s is busy (429): using %s for this request", m, chain[i + 1])
+                continue
+            return data["choices"][0]["message"]
 
     # ---- Prism -----------------------------------------------------------
 
