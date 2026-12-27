@@ -336,14 +336,21 @@ const tourOn = () => body.dataset.page === "tour";
 
 function renderTour() {
   const i = Math.max(0, TOUR.indexOf(tourAt));
-  $("#tour-dots").innerHTML = TOUR.map((_, n) => `<i class="${n === i ? "on" : n < i ? "done" : ""}"></i>`).join("");
-  document.querySelectorAll<HTMLElement>(".tour-card").forEach((c) => c.classList.toggle("on", c.dataset.step === tourAt));
+  // Only touch the page when something changed: each repaint makes macOS redraw the blurred glass
+  // behind the window, which shows as a flash.
+  const dots = TOUR.map((_, n) => `<i class="${n === i ? "on" : n < i ? "done" : ""}"></i>`).join("");
+  if ($("#tour-dots").innerHTML !== dots) $("#tour-dots").innerHTML = dots;
+  document.querySelectorAll<HTMLElement>(".tour-card").forEach((c) => {
+    const on = c.dataset.step === tourAt;
+    if (c.classList.contains("on") !== on) c.classList.toggle("on", on);
+  });
   const s = lastSettings;
   if (s) {
     $("#tour-acc").classList.toggle("ok", !!s.perms.accessibility);
     $("#tour-scr").classList.toggle("ok", !!s.perms.screen);
   }
-  $("#tour-signin-msg").textContent = account?.error ? `⚠️ ${account.error}` : account?.waiting ? "Finish in your browser, then come back here." : "";
+  const msg = account?.error ? `⚠️ ${account.error}` : account?.waiting ? "Finish in your browser, then come back here." : "";
+  if ($("#tour-signin-msg").textContent !== msg) $("#tour-signin-msg").textContent = msg;
 }
 
 function tourGo(step: string) {
