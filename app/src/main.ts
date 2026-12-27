@@ -134,7 +134,7 @@ document.querySelectorAll<HTMLElement>(".side button").forEach((b) => b.addEvent
 const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 const X = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>';
 
-type Settings = { key: { name: string; hint: string }; facts: { id: number; text: string }[];
+type Settings = { key: { name: string; hint: string; ok?: boolean }; facts: { id: number; text: string }[];
   perms: { accessibility: boolean | null; screen: boolean | null }; platform: string; proactive?: boolean };
 
 function renderSettings(s: Settings) {
@@ -157,6 +157,72 @@ function renderSettings(s: Settings) {
         `<button type="button" class="x" data-forget="${f.id}" title="Forget this">${X}</button></div>`).join("")
     : '<div class="empty">Nothing remembered yet.</div>';
 }
+
+/* ---------- Get started: first launch walks through the key and each permission ---------- */
+
+let lastSettings: Settings | null = null;
+let micOk = localStorage.getItem("mic") === "1";
+let setupPoll = 0;
+const isMac = navigator.userAgent.includes("Mac");
+
+function renderSetup(s: Settings | null = lastSettings) {
+  const mark = (id: string, ok: boolean) => $(`#${id}`).classList.toggle("ok", ok);
+  const keyOk = !!s?.key.ok;
+  mark("step-key", keyOk);
+  document.querySelectorAll<HTMLElement>("#page-setup .mac").forEach((el) => { el.hidden = !isMac; });
+  mark("step-accessibility", !!s?.perms.accessibility);
+  mark("step-screen", !!s?.perms.screen);
+  mark("step-mic", micOk);
+  const left = [!keyOk && "the key", isMac && !s?.perms.accessibility && "Accessibility",
+                isMac && !s?.perms.screen && "Screen Recording"].filter(Boolean);
+  $("#setup-left").textContent = !s ? "Starting up…" : left.length ? `Still to do: ${left.join(", ")}` : "All set ✓";
+  ($("#setup-done") as HTMLButtonElement).textContent = left.length ? "Skip for now" : "I'm ready";
+}
+
+let opening: Promise<void> | null = null;
+async function openSetup() {
+  if (!expanded()) { opening ??= expand(); await opening; opening = null; }
+  showPage("setup");
+  renderSetup();
+  clearInterval(setupPoll);  // granted in Settings? tick it off without a click
+  setupPoll = window.setInterval(() => { if (body.dataset.page === "setup") send({ type: "settings" }); else clearInterval(setupPoll); }, 2000);
+  send({ type: "settings" });
+}
+
+document.querySelectorAll<HTMLElement>("#page-setup [data-perm]").forEach((b) => b.addEventListener("click", () => {
+  const which = b.dataset.perm!;
+  send({ type: "request_perm", which });  // macOS's own prompt adds Sightgeist to the list
+  setTimeout(() => invoke("open_privacy", { pane: which }), 600);
+}));
+$("#setup-restart").addEventListener("click", () => {
+  localStorage.setItem("setupResume", "1");
+  invoke("restart_app");
+});
+$("#setup-mic").addEventListener("click", async () => {
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+    st.getTracks().forEach((t) => t.stop());
+    micOk = true; localStorage.setItem("mic", "1");
+  } catch {
+    micOk = false;
+    invoke("open_privacy", { pane: "microphone" });
+  }
+  renderSetup();
+});
+$("#setup-key-save").addEventListener("click", () => {
+  const k = $("#setup-key") as HTMLInputElement;
+  if (k.value.trim() && send({ type: "set_key", key: k.value.trim() })) { k.value = ""; setTimeout(() => send({ type: "settings" }), 300); }
+});
+($("#setup-key") as HTMLInputElement).addEventListener("keydown", (e) => { if (e.key === "Enter") $("#setup-key-save").click(); });
+document.querySelectorAll<HTMLElement>("[data-open]").forEach((a) => a.addEventListener("click", (e) => {
+  e.preventDefault(); openUrl(a.dataset.open!).catch(() => {});
+}));
+$("#setup-done").addEventListener("click", () => {
+  localStorage.setItem("setup", "done");
+  clearInterval(setupPoll);
+  showPage("chat");
+});
+$("#setup-again").addEventListener("click", () => { openSetup(); });
 
 $("#facts").addEventListener("click", (e) => {
   const id = (e.target as HTMLElement).closest<HTMLElement>("[data-forget]")?.dataset.forget;
@@ -431,7 +497,11 @@ const send = connectCore((e) => {
       if (!audio || audio.ended || audio.paused) playNext();
       break;
     }
-    case "settings": renderSettings(e as unknown as Settings); break;
+    case "settings":
+      lastSettings = e as unknown as Settings;
+      renderSettings(lastSettings);
+      if (body.dataset.page === "setup") renderSetup(lastSettings);
+      break;
     case "dictated": delete body.dataset.dictating; break;
     case "stopped": emitTo("overlay", "clear"); break;
     case "connections": conn = e as unknown as Conn; waiting.clear(); renderConnections(); break;
@@ -441,12 +511,14 @@ const send = connectCore((e) => {
       // sent straight to the core and never shown as a chat bubble.
       needKey = true;
       input.placeholder = "Paste your Sarvam API key";
-      say("Welcome! Paste your Sarvam API key to start (get one free at dashboard.sarvam.ai). It stays on this computer.");
+      if (localStorage.getItem("setup") !== "done") openSetup();
+      else say("Paste your Sarvam API key to start (get one free at dashboard.sarvam.ai). It stays on this computer.");
       break;
     case "key_saved":
       needKey = false;
       input.placeholder = expanded() ? "Message Sightgeist" : "Control computer";
-      say("Key saved. Ask me anything!");
+      if (body.dataset.page === "setup") send({ type: "settings" });
+      else say("Key saved. Ask me anything!");
       break;
     case "error":
       if (expanded()) bubble("assistant", `⚠️ ${e.message}`);
@@ -459,6 +531,10 @@ const send = connectCore((e) => {
     sendNow({ type: "hello", screen: [screen.width, screen.height] });
     reportBox();
     sendNow({ type: "connections" }); // a request made before the link was up was dropped
+    if (!everUp && (localStorage.getItem("setup") !== "done" || localStorage.getItem("setupResume"))) {
+      localStorage.removeItem("setupResume");
+      openSetup();
+    }
     everUp = true;
   } else body.dataset.offline = "";
 });

@@ -61,6 +61,39 @@
           <p class="hint">Let Sightgeist read your mail, calendar and files. Reading is free; anything that sends, creates or deletes asks you first. Sign-ins stay on this computer.</p>
           <div class="list" id="connections"></div>
         </div>
+        <div class="page" id="page-setup">
+          <h2>Get started</h2>
+          <p class="hint">A few one-time steps, and Sightgeist is ready. Everything stays on this computer.</p>
+          <ol class="steps">
+            <li class="step" id="step-key">
+              <div class="step-head"><span class="tick"></span><b>Connect Sightgeist's brain</b></div>
+              <p class="sub">Sightgeist runs on Sarvam AI. Paste a Sarvam API key: sign up free at <a href="#" data-open="https://dashboard.sarvam.ai">dashboard.sarvam.ai</a>, then copy the key from "API Keys".</p>
+              <div class="row step-do"><input id="setup-key" type="password" placeholder="Paste the key here" autocomplete="off" spellcheck="false" /><button type="button" class="btn" id="setup-key-save">Save</button></div>
+            </li>
+            <li class="step mac" id="step-accessibility">
+              <div class="step-head"><span class="tick"></span><b>Let it use your apps</b> <span class="tag">Accessibility</span></div>
+              <p class="sub">So it can click and type for you when you ask. Press the button, then switch on <b>Sightgeist</b> in the list (your Mac may ask for your password).</p>
+              <div class="row step-do"><button type="button" class="btn" data-perm="accessibility">Open Accessibility settings</button></div>
+            </li>
+            <li class="step mac" id="step-screen">
+              <div class="step-head"><span class="tick"></span><b>Let it see your screen</b> <span class="tag">Screen Recording</span></div>
+              <p class="sub">So it can see what you see. Press the button, switch on <b>Sightgeist</b>, then press <b>Restart</b> here (macOS only applies this after a restart; choose "Later" if it offers to quit).</p>
+              <div class="row step-do"><button type="button" class="btn" data-perm="screen">Open Screen Recording settings</button><button type="button" class="btn ghost" id="setup-restart">Restart Sightgeist</button></div>
+            </li>
+            <li class="step" id="step-mic">
+              <div class="step-head"><span class="tick"></span><b>Let it hear you</b> <span class="tag">Microphone, optional</span></div>
+              <p class="sub">So you can talk instead of typing. Press the button and choose <b>Allow</b>.</p>
+              <div class="row step-do"><button type="button" class="btn" id="setup-mic">Allow the microphone</button></div>
+            </li>
+            <li class="step how" id="step-how">
+              <div class="step-head"><span class="tick done"></span><b>How it works</b></div>
+              <p class="sub"><b class="cv-word">The pill</b> at the bottom of your screen does things <i>on</i> your computer: "open YouTube", "play La Campanella on the piano", "fill this form".</p>
+              <p class="sub"><b class="pm-word">The chat</b> (press the 👁 eye, or ⌘ + .) is for talking: questions, your mail and calendar, reminders, meeting notes.</p>
+              <p class="sub">It always asks before it sends, posts, buys or deletes anything. Press <b>⌥ + Esc</b> to stop it at any time.</p>
+            </li>
+          </ol>
+          <div class="row setup-end"><button type="button" class="btn" id="setup-done">I'm ready</button><span class="sub" id="setup-left"></span></div>
+        </div>
         <div class="page" id="page-settings">
           <h2>Settings</h2>
           <section>
@@ -79,6 +112,7 @@
           </section>
           <section>
             <h3>Permissions</h3>
+            <div class="row"><button type="button" class="btn ghost" id="setup-again">Open Get started again</button></div>
             <div class="list" id="perms"></div>
           </section>
           <section>
