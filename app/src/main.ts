@@ -714,17 +714,63 @@ const downMsg = () => (!everUp && Date.now() - bootedAt < 45_000
   ? "Starting up… try again in a few seconds."
   : "Core isn't running. Restart Sightgeist.");
 
+/* Pictures: paste or drop one into the box; it goes with the next message to the vision model. */
+let pictures: string[] = [];
+const chip = document.createElement("span");
+chip.className = "pic-chip";
+chip.hidden = true;
+chip.title = "Click to remove";
+chip.addEventListener("click", () => { pictures = []; showChip(); });
+form.insertBefore(chip, input);
+function showChip() {
+  chip.hidden = !pictures.length;
+  chip.textContent = pictures.length ? `🖼 ${pictures.length}` : "";
+}
+function shrink(file: File): Promise<string> {
+  return new Promise((done, fail) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(img.src);
+      done(c.toDataURL("image/jpeg", 0.85));
+    };
+    img.onerror = fail;
+    img.src = URL.createObjectURL(file);
+  });
+}
+async function addPictures(files: File[]) {
+  for (const f of files.filter((f) => f.type.startsWith("image/")).slice(0, 4 - pictures.length)) {
+    try { pictures.push(await shrink(f)); } catch {}
+  }
+  showChip();
+  input.focus();
+}
+input.addEventListener("paste", (e) => {
+  const files = [...(e.clipboardData?.files || [])];
+  if (files.some((f) => f.type.startsWith("image/"))) { e.preventDefault(); addPictures(files); }
+});
+form.addEventListener("dragover", (e) => e.preventDefault());
+form.addEventListener("drop", (e) => {
+  const files = [...(e.dataTransfer?.files || [])];
+  if (files.length) { e.preventDefault(); addPictures(files); }
+});
+
 form.addEventListener("submit", (e) => {
   e.preventDefault();
   const text = input.value.trim();
-  if (!text) return;
+  if (!text && !pictures.length) return;
   if (needKey) {  // the key goes to the core only: no bubble, no history
     if (send({ type: "set_key", key: text })) input.value = "";
     return;
   }
-  if (send({ type: "prompt", text, mode: mode(), speak: speaking() })) {
+  const images = pictures;
+  if (send({ type: "prompt", text, mode: mode(), speak: speaking(), ...(images.length ? { images } : {}) })) {
     input.value = "";
-    bubble("user", text, mode());
+    pictures = []; showChip();
+    bubble("user", (images.length ? `🖼 ×${images.length} ` : "") + (text || "What is this?"), mode());
   } else if (expanded()) {
     bubble("assistant", downMsg());
   } else {

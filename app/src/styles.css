@@ -409,3 +409,6 @@ body[data-openmic] .mic { box-shadow: 0 0 0 2px #6fdc8c inset; }
 .can-grid button:hover { background: rgba(255,255,255,.1); border-color: var(--accent); }
 .can-grid b { font-size: 14px; }
 .can-grid span { font-size: 12px; opacity: .7; }
+
+.pic-chip { flex: none; align-self: center; margin-right: 6px; padding: 2px 8px; border-radius: 10px;
+  background: var(--persist); color: #fff; font-size: 12px; cursor: pointer; }
