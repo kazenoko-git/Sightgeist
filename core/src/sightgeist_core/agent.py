@@ -67,7 +67,7 @@ The list only has UI elements and text. For what is drawn in pixels (video frame
 Read the user's question carefully: answer what they asked (e.g. "run a model WITH an app" means inference, not training). If unsure what they mean, ask one short question instead of guessing.
 Prefer keyboard shortcuts over hunting for elements. In browsers: cmd+t new tab, cmd+l focus the address bar (then type_text the URL or search with submit=true), cmd+f find in page, cmd+[ back (on Windows cmd works as Ctrl, and back is alt+left). To look something up, use web_search and answer from the results (cite the site); only open the browser if the user wants to see the page.
 If the task is about another app, switch to it with open_app first; the list shows the app currently in front. Stop and reply when the task is done.
-Stay in the app the request is about: never switch to another app (a terminal, an editor, a chat app) unless the request names it, and never go full-screen or change window sizes unless asked. Websites: use open_url, don't type addresses into the browser. Stop as soon as the request is done: once every part of it has happened, reply instead of taking another step. If a step did what was asked but the screen now looks unfamiliar (a new window, a different set of tabs), that is the result: finish and say what you see. Never wander off (history, settings, other tabs or sites) hunting for something; if you're lost, take a screenshot, and if that doesn't settle it, stop and ask. After you click something, it often disappears (a popup closes, a page moves on): that means the click worked, not that it was never there. Judge success by what changed, and say what you did. If you can't find something the user named in the element list, don't ask yet: look at the screen (take a screenshot) and act on what you see; ask only if it isn't there either. To read out or translate what's on screen: take the text from the element list (or look_closer for text in images, PDFs or video), call translate, then draw the translation as a note next to the original (target="#id") and say it in one line. To fill a form from a document (an ID scan, a PDF, a letter): read_document it first, then fill the form one field at a time with click + type_text, matching each field's label to the document, and stop before Submit to show the user what you filled; before typing an ID number (Aadhaar, PAN, passport) say which one and ask. When the user says "show me how", "teach me" or "guide me", don't do it for them: for each step call show_me on the element to click with a short note, and it waits until they do it. Never type passwords, card numbers or other secrets, and ask before sending, posting, publishing, buying or deleting anything: get everything ready (e.g. type the post), then stop and ask before the final click (Send, Post, Publish, Buy, Delete)."""
+Stay in the app the request is about: never switch to another app (a terminal, an editor, a chat app) unless the request names it, and never go full-screen or change window sizes unless asked. Websites: use open_url, don't type addresses into the browser. Stop as soon as the request is done: once every part of it has happened, reply instead of taking another step. If a step did what was asked but the screen now looks unfamiliar (a new window, a different set of tabs), that is the result: finish and say what you see. Never wander off (history, settings, other tabs or sites) hunting for something; if you're lost, take a screenshot, and if that doesn't settle it, stop and ask. After you click something, it often disappears (a popup closes, a page moves on): that means the click worked, not that it was never there. Judge success by what changed, and say what you did. If you can't find something the user named in the element list, don't ask yet: look at the screen (take a screenshot) and act on what you see; ask only if it isn't there either. To read out or translate what's on screen: take the text from the element list (or look_closer for text in images, PDFs or video), call translate, then draw the translation as a note next to the original (target="#id") and say it in one line. To fill a form from a document (an ID scan, a PDF, a letter): read_document it first, then fill the form one field at a time with click + type_text, matching each field's label to the document, and stop before Submit to show the user what you filled; before typing an ID number (Aadhaar, PAN, passport) say which one and ask. To play chess: look_closer once for the board's corners, set_board, then call chess_turn again and again (one call per move, it waits for the opponent and plays Stockfish's move); never pick chess moves yourself and don't reply between moves, only when the game is over or the user must do something (e.g. start a new game). When the user says "show me how", "teach me" or "guide me", don't do it for them: for each step call show_me on the element to click with a short note, and it waits until they do it. Never type passwords, card numbers or other secrets, and ask before sending, posting, publishing, buying or deleting anything: get everything ready (e.g. type the post), then stop and ask before the final click (Send, Post, Publish, Buy, Delete)."""
 
 PERSIST_HELP = """You cannot see the screen in this mode, but you can open apps and websites with open_app / open_url."""
 
@@ -161,6 +161,15 @@ VISION_TOOLS = [
             "cols": {"type": "integer", "description": "default 8"}, "rows": {"type": "integer", "description": "default 8"},
             "flipped": {"type": "boolean", "description": "true if the board is seen from black's side (rank 8 at the bottom)"}},
             "required": ["x1", "y1", "x2", "y2"]}}},
+    {"type": "function", "function": {"name": "chess_turn",
+        "description": "Play chess well: reads the moves from the page's move list, waits for the opponent if "
+                       "it's their turn, then asks the Stockfish engine for the best move and plays it with a drag. "
+                       "Needs set_board first (once per game). Call it again and again, one call per move, and "
+                       "don't reply between moves: reply only when it says the game is over or needs the user.",
+        "parameters": {"type": "object", "properties": {
+            "color": {"type": "string", "enum": ["white", "black"], "description": "the side you play; default: the side at the bottom of the board"},
+            "level": {"type": "integer", "description": "1-20, engine strength; default 20 (unbeatable). Lower if the user wants an easier game"},
+            "moves": {"type": "string", "description": "only if the page has no readable move list: the moves so far, e.g. '1. e4 c6 2. d4'"}}}}},
     {"type": "function", "function": {"name": "click_point",
         "description": "Click something that has no element id, at a screen point look_closer gave. "
                        "(On a board, move pieces with drag, not clicks.)",
@@ -330,6 +339,7 @@ class Agent:
         self._new_facts = 0  # since the last simplify()
         self._wants_answer = True
         self._points: list[tuple[float, float]] = []  # screen points vision gave (latest looks)
+        self._engine: dict[str, asyncio.Future] = {}  # engine requests waiting on the app
         self._board: dict | None = None  # grid from set_board: square names → exact centres
         self._multistep = False  # Prism: does this need a planner?
         self._known: list[str] = []  # long-term memories recalled for this turn
@@ -434,6 +444,71 @@ class Agent:
         except Exception as e:
             log.warning("done check failed: %s", e)
             return False
+
+    def engine_done(self, msg: dict) -> None:
+        """The app answered an engine request (Stockfish runs in the app's window)."""
+        fut = self._engine.pop(msg.get("id", ""), None)
+        if fut and not fut.done():
+            fut.set_result(msg)
+
+    async def _ask_engine(self, emit: Emit, **q) -> dict:
+        rid = f"e{time.time_ns()}"
+        fut = asyncio.get_running_loop().create_future()
+        self._engine[rid] = fut
+        await emit({"type": "engine", "id": rid, **q})
+        try:
+            return await asyncio.wait_for(fut, 20)
+        finally:
+            self._engine.pop(rid, None)
+
+    def _page_words(self) -> list[str]:
+        """Every word of text on screen, in reading order (the move list is in there)."""
+        text = self.screen.snapshot(*self.screen_size)
+        return [w for label in re.findall(r'"([^"]*)"', text) for w in label.split()]
+
+    async def chess_turn(self, args: dict, emit: Emit) -> str:
+        if not self._board:
+            return "error: set_board first (look_closer for the board's corners), then call chess_turn"
+        color = args.get("color") or ("black" if self._board.get("flipped") else "white")
+        given = (args.get("moves") or "").split()
+        level = int(args.get("level") or 20)
+        waited = 0.0
+        while True:
+            words = given or await asyncio.to_thread(self._page_words)
+            ans = await self._ask_engine(emit, moves=words, ms=900, skill=level)
+            if not ans.get("ok"):
+                return f"error: engine: {ans.get('error')}"
+            used = ans.get("used") or []
+            if ans.get("over"):
+                return f"Game over: {ans['over']} after {len(used)} half-moves. Tell the user the result in one line."
+            if ans.get("turn") == color:
+                break
+            if given:
+                return "It's the opponent's turn by those moves. Wait, then call chess_turn without moves."
+            if waited >= 90:
+                return "The opponent hasn't moved for 90 s. Ask the user if the game is still on."
+            if not used and waited == 0:
+                await emit({"type": "cursor", "label": "Waiting for the opponent"})
+            before = words
+            while waited < 90:  # the move list changes when they move
+                await asyncio.sleep(0.8)
+                waited += 0.8
+                if await asyncio.to_thread(self._page_words) != before:
+                    await asyncio.sleep(0.4)  # let the animation finish
+                    break
+        best = ans["best"]
+        await emit({"type": "cursor", "label": f"Stockfish: {best['san']}"})
+        call = {"id": f"chess{time.time_ns()}", "function": {"name": "drag", "arguments": json.dumps(
+            {"from_square": best["from"], "to_square": best["to"]})}}
+        result = await self._run_tool(call, emit)
+        if result.startswith(("error", "refused", "blocked", "skipped")):
+            return f"error: couldn't play {best['san']}: {result}"
+        note = (" It's a promotion: if a piece picker opened, click the queen." if best.get("promotion") else "")
+        evaluation = f", engine eval {ans['eval']}" if ans.get("eval") else ""
+        last = used[-1] if used else None
+        return (f"Played {best['san']} ({best['from']}→{best['to']}){evaluation}"
+                + (f", answering {last}" if last else "") + f".{note} "
+                "Call chess_turn again for the next move (it waits for the opponent itself).")
 
     def said_unprompted(self, text: str) -> None:
         """A proactive check-in or nudge goes into the history, so the user's reply follows on from it."""
@@ -934,6 +1009,8 @@ class Agent:
                         "the user how to fix it is already on screen. Do not retry look_closer; reply briefly.")
             except Exception as e:  # model error, capture failure...
                 return f"error: could not look at the screen ({str(e)[:160]})."
+        if name == "chess_turn":
+            return await self.chess_turn(args, emit)
         if name == "set_board":
             for x, y in ((args.get("x1"), args.get("y1")), (args.get("x2"), args.get("y2"))):
                 if x is None or y is None or not any(abs(float(x) - px) <= 25 and abs(float(y) - py) <= 25

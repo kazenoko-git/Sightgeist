@@ -153,6 +153,8 @@ async def ws(socket: WebSocket) -> None:
                                 CGRequestScreenCaptureAccess()
                         await asyncio.to_thread(ask)
                     await emit(_settings())
+                elif msg["type"] == "engine_result":
+                    agent.engine_done(msg)
                 elif msg["type"] == "forget_fact":
                     from . import memory
                     memory.delete(int(msg.get("id", 0)))
