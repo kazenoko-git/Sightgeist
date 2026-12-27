@@ -591,6 +591,20 @@ class Agent:
         await emit({"type": "reply", "text": reply, "after_tools": False, "spoken": False, "shown": cv, "side": True})
         self.turns.append([{"role": "user", "content": text}, {"role": "assistant", "content": reply}])
 
+    async def _no_access_note(self, emit: Emit) -> None:
+        """Accessibility off: don't leave it to the model (it tends to say "I can't click" and stop
+        there). Show the fix on screen, every time, before it starts."""
+        import sys as _sys
+        from .perception import trusted
+        if _sys.platform != "darwin" or await asyncio.to_thread(trusted):
+            return
+        who = "Sightgeist" if getattr(_sys, "frozen", False) else "the app that started Sightgeist"
+        note = {"kind": "note", "id": "no-access", "text":
+                "⚠️ **I can't see or use your apps yet.** Turn on **" + who + "** in System Settings → Privacy & "
+                "Security → **Accessibility**, then **restart Sightgeist**. Until then I can only open apps and answer."}
+        self.marks[note["id"]] = note
+        await emit({"type": "draw", "mark": note})
+
     async def title(self, text: str) -> str:
         """A 2-5 word name for the task, shown in the pill while it runs ("Play 2048 autonomously")."""
         try:
@@ -809,6 +823,8 @@ class Agent:
             if t and self.task == text:
                 await emit({"type": "task", "title": t})
         namer = asyncio.create_task(name()) if mode == "cv" else None
+        if mode == "cv":
+            await self._no_access_note(emit)
         try:
             await self._turn(text, mode, emit, spoken, language, screen, speak)
         finally:
