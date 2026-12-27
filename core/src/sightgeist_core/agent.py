@@ -1285,11 +1285,9 @@ class Agent:
             return await background.watch(name, args)
         if name == "background_job":
             from . import background
-            try:
-                _, key = self.sarvam.keys.current()
-            except Exception:
+            if not self.sarvam.keys.has_any():
                 return "error: no Sarvam key, so no background worker"
-            return await background.start(key, args.get("task", ""), args.get("title") or "Background job",
+            return await background.start(self.sarvam.keys, args.get("task", ""), args.get("title") or "Background job",
                                           emit, getattr(self, "task_mode", "cv"))
         if name == "play_2048":
             from . import games

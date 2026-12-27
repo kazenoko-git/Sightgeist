@@ -100,13 +100,44 @@ def _run(key: str, task: str) -> tuple[str, list[Path]]:
     return text, files
 
 
-async def start(key: str, task: str, title: str, emit: Emit, mode: str) -> str:
+def _out_of_credit(key: str) -> bool:
+    """A failed job doesn't say why; one tiny chat call does (402 = the balance is gone)."""
+    try:
+        r = httpx.post("https://api.sarvam.ai/v2/chat/completions", timeout=15,
+                       headers={"api-subscription-key": key, "content-type": "application/json"},
+                       json={"model": "sarvam-105b", "messages": [{"role": "user", "content": "hi"}], "max_tokens": 1})
+        return r.status_code == 402 or "balance" in r.text.lower() and r.status_code >= 400
+    except Exception:
+        return False
+
+
+def _run_any(keys, task: str) -> tuple[str, list[Path]]:
+    """Run on the first key with credit left; a key that's out is marked, like the chat does."""
+    last = "no Sarvam key left with credit"
+    for _ in range(3):
+        try:
+            name, key = keys.current()
+        except Exception:
+            break
+        try:
+            text, files = _run(key, task)
+            if not text.startswith("The background job stopped") or not _out_of_credit(key):
+                return text, files
+        except Exception as e:
+            if "402" not in str(e) and "BALANCE" not in str(e).upper():
+                raise
+        log.warning("background: %s is out of credit, trying the next key", name)
+        keys.mark_exhausted(name)
+    return f"The background job couldn't run: {last}.", []
+
+
+async def start(keys, task: str, title: str, emit: Emit, mode: str) -> str:
     """Hand the job off and return at once; the result arrives as its own message later."""
     async def job() -> None:
         t = time.time()
         await emit({"type": "background", "state": "running", "title": title})
         try:
-            text, files = await asyncio.to_thread(_run, key, task)
+            text, files = await asyncio.to_thread(_run_any, keys, task)
         except Exception as e:
             log.exception("background job failed")
             text, files = f"⚠️ The background job \"{title}\" failed: {str(e)[:160]}", []
