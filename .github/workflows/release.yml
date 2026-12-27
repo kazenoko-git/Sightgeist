@@ -83,6 +83,12 @@ jobs:
         working-directory: app
         run: npm ci
 
+      # The "Sightgeist Dev" certificate lives only on the maintainer's Mac: GitHub's Mac signs ad hoc.
+      - name: Sign ad hoc on GitHub's Mac
+        if: runner.os == 'macOS'
+        working-directory: app
+        run: sed -i '' 's/"signingIdentity": "Sightgeist Dev"/"signingIdentity": "-"/' src-tauri/tauri.release.conf.json
+
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # GitHub's own per-run token, to upload the files
