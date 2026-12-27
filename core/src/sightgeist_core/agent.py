@@ -810,9 +810,9 @@ class Agent:
         self._request, self._recent, self._looks = text, [], 0
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
         tools = TOOLS + (ACTION_TOOLS + [burst.TOOL, midi.TOOL] + SKILL_TOOLS + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
-        from . import watchers as _w
+        from . import watchers as _w, games as _g
         if mode == "cv":
-            tools = tools + _w.TOOLS
+            tools = tools + _w.TOOLS + [_g.TOOL]
         tools = tools + INFO_TOOLS + MEMORY_TOOLS + [media.TOOL] + documents.TOOLS + proactive.TOOLS + [meetings.TOOL] + connectors.tools()
         if search.available():
             tools = tools + SEARCH_TOOLS
@@ -1202,6 +1202,13 @@ class Agent:
                 return f"error: could not look at the screen ({str(e)[:160]})."
         if name == "chess_turn":
             return await self.chess_turn(args, emit)
+        if name == "play_2048":
+            from . import games
+            await self._hide_ink(emit)
+            await emit({"type": "cursor", "label": "Playing 2048"})
+            return await games.play_2048(self.screen, self.screen_size, actions.press,
+                                         float(args.get("seconds") or 60), float(args.get("pace") or 0),
+                                         should_stop=lambda: bool(self.inbox))
         if name in ("watch", "stop_watching"):
             if name == "stop_watching":
                 return self.watchers.stop(args.get("mark"))
