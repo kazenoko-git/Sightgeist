@@ -887,9 +887,10 @@ class Agent:
         self._request, self._recent, self._looks = text, [], 0
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
         tools = TOOLS + (ACTION_TOOLS + [burst.TOOL, midi.TOOL] + SKILL_TOOLS + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
-        from . import watchers as _w, games as _g
+        from . import watchers as _w, games as _g, background as _bg
         if mode == "cv":
             tools = tools + _w.TOOLS + [_g.TOOL]
+        tools = tools + [_bg.TOOL]
         tools = tools + INFO_TOOLS + MEMORY_TOOLS + [media.TOOL] + documents.TOOLS + proactive.TOOLS + [meetings.TOOL] + connectors.tools()
         if search.available():
             tools = tools + SEARCH_TOOLS
@@ -1279,6 +1280,14 @@ class Agent:
                 return f"error: could not look at the screen ({str(e)[:160]})."
         if name == "chess_turn":
             return await self.chess_turn(args, emit)
+        if name == "background_job":
+            from . import background
+            try:
+                _, key = self.sarvam.keys.current()
+            except Exception:
+                return "error: no Sarvam key, so no background worker"
+            return await background.start(key, args.get("task", ""), args.get("title") or "Background job",
+                                          emit, getattr(self, "task_mode", "cv"))
         if name == "play_2048":
             from . import games
             await self._hide_ink(emit)
