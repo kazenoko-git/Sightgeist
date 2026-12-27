@@ -1,11 +1,11 @@
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { register } from "@tauri-apps/plugin-global-shortcut";
-import { openUrl } from "@tauri-apps/plugin-opener";
+import { openPath, openUrl } from "@tauri-apps/plugin-opener";
 import { currentMonitor, getCurrentWindow, LogicalPosition, LogicalSize } from "@tauri-apps/api/window";
 import { connectCore, type CoreEvent } from "./core";
 import { md } from "./md";
-import { record, toBase64, type Recording } from "./voice";
+import { record, recordLong, toBase64, type Recording } from "./voice";
 
 /**
  * One window, two shapes:
@@ -305,10 +305,67 @@ function typing(on: boolean) {
 }
 
 // New chat: an example prompt fills the box, ready to send (or edit first)
+document.querySelector(".chips [data-rec]")?.addEventListener("click", () => { toggleMeeting(); });
 document.querySelectorAll<HTMLElement>(".chips [data-ask]").forEach((b) => b.addEventListener("click", () => {
   input.value = b.dataset.ask!;
   input.focus();
 }));
+
+/* ---------- meeting recorder: pieces go to the core as they come, notes come back ---------- */
+
+let meeting: { id: string; stop: () => void; started: number; timer: number } | null = null;
+const recBtn = $<HTMLButtonElement>("#rec");
+const recLabel = $("#rec-label");
+const meetingCards = new Map<string, HTMLElement>();
+
+function meetingCard(id: string, title: string, text = "") {
+  let el = meetingCards.get(id);
+  if (!el) {
+    el = document.createElement("div");
+    el.className = "msg assistant nudge meeting-notes";
+    meetingCards.set(id, el);
+    log.append(el);
+  }
+  el.innerHTML = `<b></b>${text ? '<div class="nudge-text"></div>' : ""}`;
+  el.querySelector("b")!.textContent = title;
+  if (text) el.querySelector(".nudge-text")!.innerHTML = md(text);
+  log.scrollTop = log.scrollHeight;
+  return el;
+}
+
+async function toggleMeeting() {
+  if (meeting) {
+    const m = meeting;
+    meeting = null;
+    clearInterval(m.timer);
+    m.stop();  // sends the last piece
+    delete body.dataset.recording;
+    recLabel.textContent = "Record meeting";
+    setTimeout(() => send({ type: "meeting_end", id: m.id }), 300);
+    meetingCard(m.id, "Making notes…", "Transcribing with speaker labels. This takes about a minute per half hour.");
+    return;
+  }
+  const id = `m${Date.now()}`;
+  try {
+    const rec = await recordLong(async (wav, seq) => {
+      send({ type: "meeting_piece", id, seq, audio: await toBase64(wav) });
+    });
+    const started = Date.now();
+    const timer = window.setInterval(() => {
+      const s = Math.floor((Date.now() - started) / 1000);
+      recLabel.textContent = `Stop · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      if (s >= 2 * 3600) toggleMeeting();  // Sarvam's limit per recording
+    }, 1000);
+    meeting = { id, stop: rec.stop, started, timer };
+    body.dataset.recording = "";
+    recLabel.textContent = "Stop · 0:00";
+    showPage("chat");
+    meetingCard(id, "🔴 Recording", "Everything your microphone hears is recorded, including the other side of a call on speakers. Press Stop for notes.");
+  } catch {
+    bubble("assistant", "I couldn't use the microphone. Allow it for Sightgeist in System Settings → Privacy & Security → Microphone.");
+  }
+}
+recBtn.addEventListener("click", () => { toggleMeeting(); });
 
 /* ---------- core ---------- */
 
@@ -330,6 +387,19 @@ const send = connectCore((e) => {
       // (in the pill the core already drew it as a note: see "shown")
       break;
     case "draw": emitTo("overlay", "draw", e.mark); break;
+    case "meeting_status": meetingCard(e.id, e.error ? "⚠️ Meeting notes" : "Making notes…", e.text); break;
+    case "meeting_notes": {
+      const el = meetingCard(e.id, `📝 Notes · ${e.minutes} min`, e.text);
+      const row = document.createElement("div");
+      row.className = "chips nudge-acts";
+      const open = document.createElement("button");
+      open.type = "button"; open.textContent = "Open with transcript";
+      open.addEventListener("click", () => openPath(e.path).catch(() => {}));
+      row.append(open);
+      el.append(row);
+      meetingCards.delete(e.id);
+      break;
+    }
     case "nudge":
       nudgeCard(e);
       if (!expanded() && !e.quiet) {  // in the pill: the eye glows blue until the chat is opened

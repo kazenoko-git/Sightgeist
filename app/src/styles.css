@@ -321,3 +321,10 @@ body[data-nudge="urgent"] .mode { color: var(--cv); filter: drop-shadow(0 0 7px 
 @media (prefers-reduced-motion: reduce) { body[data-nudge] .mode { animation: none; } }
 
 .switch .sub { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+
+/* ---------- meeting recorder ---------- */
+.side .rec { margin-top: auto; }
+.side .rec .dot { fill: #ff5a5a; stroke: none; }
+body[data-recording] .side .rec { color: #ff7a7a; }
+body[data-recording] .side .rec .dot { animation: breathe 1.2s ease-in-out infinite; }
+.msg.nudge.meeting-notes .nudge-text { color: var(--text); white-space: normal; }

@@ -97,3 +97,43 @@ export async function toBase64(b: Blob) {
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
 }
+
+/**
+ * A long recording (a meeting or lecture), handed over in pieces so nothing large sits in
+ * memory or goes over the socket at once. Echo cancellation is off: the other side of a call
+ * comes out of the speakers, and it would otherwise be cancelled out of the recording.
+ */
+export async function recordLong(onPiece: (wav: Blob, seq: number) => void, pieceMs = 120_000,
+                                 onLevel?: (rms: number) => void): Promise<{ stop: () => void }> {
+  let stream: MediaStream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true } });
+  } catch (err) {
+    if ((err as Error).name === "NotAllowedError") throw err;
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  }
+  const ctx = new AudioContext();
+  const rate = ctx.sampleRate;
+  const src = ctx.createMediaStreamSource(stream);
+  const proc = ctx.createScriptProcessor(4096, 1, 1);
+  let chunks: Float32Array[] = [], since = performance.now(), seq = 0;
+  const flush = () => {
+    if (!chunks.length) return;
+    onPiece(toWav(resample(join(chunks), rate, RATE), RATE), seq++);
+    chunks = [];
+  };
+  proc.onaudioprocess = (ev) => {
+    const data = new Float32Array(ev.inputBuffer.getChannelData(0));
+    chunks.push(data);
+    if (onLevel) { let sum = 0; for (const v of data) sum += v * v; onLevel(Math.sqrt(sum / data.length)); }
+    if (performance.now() - since > pieceMs) { flush(); since = performance.now(); }
+  };
+  src.connect(proc);
+  proc.connect(ctx.destination);
+  return { stop: () => {
+    proc.disconnect(); src.disconnect();
+    stream.getTracks().forEach((t) => t.stop());
+    ctx.close();
+    flush();
+  } };
+}
