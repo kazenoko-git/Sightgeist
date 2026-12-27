@@ -3,6 +3,8 @@
   "name": "sightgeist",
   "main": "worker.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/demo.mp4", "/demo-tts.mp4", "/demo-x.mp4", "/oauth/token"] },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/demo.mp4", "/demo-tts.mp4", "/demo-x.mp4", "/oauth/token", "/api/*", "/auth/*"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "sightgeist", "database_id": "907c51c2-a2e3-4161-a1ee-4fca2d07301e" }],
+  "triggers": { "crons": ["* * * * *"] },
   "routes": [{ "pattern": "sightgeist.wingit.tech", "custom_domain": true }]
 }

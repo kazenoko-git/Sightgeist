@@ -1,3 +1,5 @@
+import { handle, tick } from "./cloud/api.js";
+
 // Static assets don't answer HTTP Range requests, and Safari won't play a
 // <video> without them. Serve the videos with proper 206 partial responses.
 // Sign-in helper for Notion, Slack and LinkedIn: their client secret can't ship inside the
@@ -34,8 +36,12 @@ async function broker(request, env) {
 }
 
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(tick(env, event.scheduledTime));
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/api/") || url.pathname.startsWith("/auth/")) return handle(request, env, url);
     if (url.pathname === "/oauth/token") return broker(request, env);
     if (!url.pathname.endsWith(".mp4")) return env.ASSETS.fetch(request);
 
