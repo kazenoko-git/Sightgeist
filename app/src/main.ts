@@ -861,8 +861,36 @@ async function reportBox() {
 listen<"top" | "bottom">("edge", (e) => { body.dataset.edge = e.payload; reportBox(); });
 // The user closed a mark with its ✕: let the core forget it.
 listen<string>("closed", (e) => send({ type: "closed", id: e.payload }));
+// A suggestion tapped on screen: run it as if typed in the pill.
+listen<string>("try", (e) => {
+  input.value = e.payload;
+  form.requestSubmit();
+});
 
 input.focus();
 
 document.getElementById("openmic-toggle")?.addEventListener("change", (e) => setOpenMic((e.target as HTMLInputElement).checked));
 if (localStorage.getItem("openMic") === "1") setTimeout(() => setOpenMic(true), 1500);
+
+/* ---------- the empty pill shows what it can do: a real task every few seconds ---------- */
+const EXAMPLES = [
+  "Play Für Elise on the piano", "Translate this page into Hindi", "Fill this form from my resume",
+  "Open play2048.co and play it yourself", "Show me how to turn on dark mode", "Summarise this page in 3 lines",
+  "Find the cheapest flight to Goa this weekend", "Play chess with me on chess.com", "Watch this video and tell me when the score changes",
+  "Save that as my morning routine", "Read this PDF and fill the form",
+];
+let exampleAt = Math.floor(Math.random() * EXAMPLES.length);
+const idlePill = () => !expanded() && !("thinking" in body.dataset) && !("listening" in body.dataset)
+  && !input.value && (input.placeholder === "Control computer" || input.placeholder.startsWith("Try: "));
+setInterval(() => {
+  if (!idlePill()) return;
+  exampleAt = (exampleAt + 1) % EXAMPLES.length;
+  input.placeholder = `Try: ${EXAMPLES[exampleAt]}`;
+}, 3500);
+// Tab fills in the example shown, so it's one key to try it.
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Tab" && !input.value && input.placeholder.startsWith("Try: ")) {
+    e.preventDefault();
+    input.value = input.placeholder.slice(5);
+  }
+});

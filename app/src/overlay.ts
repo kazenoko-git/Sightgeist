@@ -124,6 +124,18 @@ async function render(m: Mark) {
     el.className = "card note hit";
     if (m.text.length > 180) el.classList.add("long"); // smaller type for long notes
     el.innerHTML = md(m.text);
+    if (m.choices?.length) {
+      const row = document.createElement("div");
+      row.className = "choices";
+      for (const c of m.choices.slice(0, 4)) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = c;
+        b.addEventListener("click", () => { remove(m.id); emitTo("bar", "try", c); });
+        row.append(b);
+      }
+      el.append(row);
+    }
   } else if (m.kind === "drawing") {
     el.className = m.card === false ? "drawing bare hit" : "card drawing hit";
     const art = sanitizeSvg(m.svg);

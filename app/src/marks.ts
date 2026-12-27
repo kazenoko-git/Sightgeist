@@ -14,7 +14,8 @@ export interface Style {
 interface Base { id: string; style?: Style }
 
 /** A card with markdown-lite text (**bold**, *italic*, `code`, - lists). */
-export interface NoteMark extends Base { kind: "note"; text: string; x?: number; y?: number; /** place next to this mark */ near?: string }
+export interface NoteMark extends Base { kind: "note"; text: string; x?: number; y?: number; /** place next to this mark */ near?: string;
+  /** tap-to-try suggestions under the text: tapping one runs it as a task */ choices?: string[] }
 /** Bare text with no card, for labels next to things. */
 export interface TextMark extends Base { kind: "text"; text: string; x: number; y: number }
 /** A ring or box around a region, e.g. "click here". */

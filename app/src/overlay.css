@@ -87,3 +87,9 @@ body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Noto S
 }
 #cursor.press::before { animation: ripple .5s ease-out; }
 @keyframes ripple { from { opacity: .9; transform: scale(.3); } to { opacity: 0; transform: scale(1.8); } }
+
+/* tap-to-try suggestions under a note */
+.note .choices { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.note .choices button { font: inherit; font-size: 13px; padding: 6px 11px; border-radius: 999px; cursor: pointer;
+  color: #26245a; background: rgba(110, 120, 255, .12); border: 1px solid rgba(110, 120, 255, .45); }
+.note .choices button:hover { background: rgba(110, 120, 255, .25); }
