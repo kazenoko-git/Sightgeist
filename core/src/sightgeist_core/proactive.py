@@ -260,7 +260,10 @@ async def check(emit: Emit, chat: Chat, said: Callable[[str], None] | None = Non
     now = time.time()
     st = _state()
     found: list[dict] = []
-    for name, job in (("meetings", meetings(st, now)), ("mail", mail(st)), ("checkin", checkin(st, chat, now))):
+    from . import account
+    cloud = account.signed_in()  # the account sends check-ins and meeting warnings, even with this computer off
+    jobs = [("mail", mail(st))] if cloud else [("meetings", meetings(st, now)), ("mail", mail(st)), ("checkin", checkin(st, chat, now))]
+    for name, job in jobs:
         try:
             found += await job
         except Exception as e:  # a lapsed sign-in or an API hiccup must not stop the others
@@ -273,6 +276,8 @@ async def check(emit: Emit, chat: Chat, said: Callable[[str], None] | None = Non
             continue
         n["id"] = f"{n['kind']}-{int(now)}-{sent}"
         await emit({"type": "nudge", **n})
+        if cloud:
+            account.share_nudge(n["title"], n.get("text", ""), n.get("actions"))
         if said:
             said(n.get("say") or f"{n['title']}\n{n['text']}".strip())
         sent += 1

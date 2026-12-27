@@ -90,6 +90,8 @@ async def ws(socket: WebSocket) -> None:
                     if not watcher:  # proactive Persistent mode: check in the background while connected
                         from . import proactive
                         watcher.append(asyncio.create_task(proactive.run(emit, sarvam.chat, agent.said_unprompted)))
+                        from . import account
+                        watcher.append(asyncio.create_task(account.run(emit, agent.said_elsewhere)))
                     agent.screen_size = tuple(msg.get("screen", agent.screen_size))
                     if sys.platform == "win32":
                         from .actions_win import set_logical_width
@@ -105,6 +107,23 @@ async def ws(socket: WebSocket) -> None:
                     await emit({"type": "key_saved"} if sarvam.keys.has_any() else {"type": "need_key"})
                 elif msg["type"] == "settings":
                     await emit(_settings())
+                elif msg["type"] in ("sign_in", "sign_out"):  # the Sightgeist account
+                    from . import account
+
+                    async def acct(kind=msg["type"]) -> None:
+                        try:
+                            if kind == "sign_in":
+                                async def link(url: str) -> None:
+                                    await emit({"type": "account", **account.status(), "waiting": True, "url": url})
+                                await account.sign_in(link)
+                                await _use_account_key()
+                            else:
+                                await account.sign_out()
+                            await emit({"type": "account", **account.status()})
+                            await emit(_settings())
+                        except Exception as e:
+                            await emit({"type": "account", **account.status(), "error": str(e)[:200]})
+                    asyncio.create_task(acct())
                 elif msg["type"] == "set_proactive":
                     from . import proactive
                     proactive.set_enabled(bool(msg.get("on")))
@@ -203,6 +222,21 @@ async def ws(socket: WebSocket) -> None:
             t.cancel()
 
 
+async def _use_account_key() -> None:
+    """No key on this computer yet: use the one saved on the account."""
+    if sarvam.keys.has_any():
+        return
+    from . import account
+    try:
+        r = await account._call("GET", "/api/key") or {}
+        if r.get("key"):
+            from .config import save_key
+            save_key("SARVAM_API_KEY", r["key"])
+            sarvam.keys.reset()
+    except Exception as e:
+        log.warning("couldn't fetch the account's key: %s", e)
+
+
 def _settings() -> dict:
     """What the Settings page shows: key in use (masked), memory, permissions."""
     from . import memory
@@ -223,7 +257,8 @@ def _settings() -> dict:
         perms = {"accessibility": True, "screen": True}  # Windows needs no permission for either
     from . import proactive
     key_info["ok"] = sarvam.keys.has_any()
-    return {"type": "settings", "key": key_info, "facts": memory.listed(), "proactive": proactive.enabled(),
+    from . import account
+    return {"type": "settings", "key": key_info, "account": account.status(), "facts": memory.listed(), "proactive": proactive.enabled(),
             "perms": perms, "platform": sys.platform}
 
 

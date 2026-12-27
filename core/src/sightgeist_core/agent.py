@@ -509,6 +509,11 @@ class Agent:
                 + (f", answering {last}" if last else "") + f".{note} "
                 "Call chess_turn again for the next move (it waits for the opponent itself).")
 
+    def said_elsewhere(self, user_text: str, reply: str) -> None:
+        """A message from the phone, the web or a cloud check-in joins this conversation."""
+        self.turns.append([{"role": "user", "content": user_text or "(Sightgeist sent the next message on its own, unprompted.)"},
+                           {"role": "assistant", "content": reply}])
+
     def said_unprompted(self, text: str) -> None:
         """A proactive check-in or nudge goes into the history, so the user's reply follows on from it."""
         self.turns.append([{"role": "user", "content": "(Sightgeist sent the next message on its own, unprompted.)"},
@@ -779,6 +784,9 @@ class Agent:
         self.turns.append(turn)
         if reply:
             asyncio.create_task(self.memorise(text, reply))
+            if mode == "persistent":  # the same chat on the phone and the web
+                from . import account
+                account.share_turn(text, reply)
 
         if reply:
             # The UI decides where this goes: a chat bubble, or a note in cv mode
@@ -1074,6 +1082,9 @@ class Agent:
                 stop.set()  # Option+Esc: the thread stops at its next event and lets go of every key
                 raise
         if name in ("set_reminder", "list_reminders", "cancel_reminder"):
+            from . import account
+            if account.signed_in():  # the account keeps them, so the phone reminds too
+                return await account.reminder(name.split("_")[0], **args)
             if name == "set_reminder":
                 return proactive.add_reminder(args.get("text", ""), args.get("at"), args.get("in_minutes"))
             return proactive.list_reminders() if name == "list_reminders" else proactive.cancel_reminder(args.get("id", 0))

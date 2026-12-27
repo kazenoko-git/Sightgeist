@@ -29,7 +29,8 @@ def _db() -> sqlite3.Connection:
 _con = _db()
 
 
-def remember(text: str) -> int:
+def remember(text: str, share: bool = True) -> int:
+    """share: also copy it to the user's Sightgeist account (when signed in)."""
     text = text.strip()
     if not text:
         return 0
@@ -39,7 +40,10 @@ def remember(text: str) -> int:
             return 0
         cur = _con.execute("INSERT INTO facts(text, created) VALUES (?, ?)", (text, time.time()))
         _con.commit()
-        return cur.lastrowid or 0
+    if share:
+        from . import account
+        account.share_fact(text)
+    return cur.lastrowid or 0
 
 
 def forget(query: str) -> list[str]:
