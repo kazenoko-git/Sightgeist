@@ -11,6 +11,7 @@ and a signed-in user also gets it on their phone.
 from __future__ import annotations
 
 import asyncio
+import re
 import hashlib
 import logging
 import time
@@ -79,7 +80,7 @@ def _run(key: str, task: str) -> tuple[str, list[Path]]:
         return f"The background job stopped ({status.status}).", []
     turn = session.turns.get(status.id)
     texts = [p["text"] for m in turn.output for p in m.parts if p.get("type") == "text"]
-    text = (texts[-1] if texts else "").strip()
+    text = re.sub(r"\s*\[cite:[^\]]*\],?", "", texts[-1] if texts else "").strip()
     files: list[Path] = []
     try:
         arts = [a for a in session.artifacts.list().data if getattr(a, "role", "output") == "output"]
