@@ -77,7 +77,7 @@ const TOOLS = [
     parameters: { type: "object", properties: { start: { type: "string" }, end: { type: "string" } }, required: ["start", "end"] } } },
 ];
 
-async function runTool(env, user, name, a) {
+export async function runTool(env, user, name, a) {
   const tz = user.tz || "Asia/Kolkata";
   if (name === "remember") {
     const text = String(a.fact || "").trim().slice(0, 500);

@@ -2,7 +2,8 @@
 
 import { json, seal, CORS } from "./util.js";
 import * as auth from "./auth.js";
-import { turn, addMessage, tick } from "./brain.js";
+import { turn, addMessage, tick, runTool } from "./brain.js";
+import { open } from "./util.js";
 
 export { tick };
 
@@ -98,6 +99,16 @@ export async function handle(request, env, url) {
   if (p === "/api/reminders" && m === "GET") {
     return json({ reminders: (await env.DB.prepare("SELECT id, text, due FROM reminders WHERE user_id = ? AND done = 0 ORDER BY due").bind(user.id).all()).results });
   }
+  if (p === "/api/reminders" && m === "POST") {
+    const b = await body(request);
+    return json({ result: await runTool(env, user, "set_reminder", { text: b.text, at: b.at, minutes_from_now: b.in_minutes }) });
+  }
+  if (p.startsWith("/api/reminders/") && m === "DELETE") {
+    const r = await env.DB.prepare("UPDATE reminders SET done = 1 WHERE id = ? AND user_id = ?").bind(Number(p.split("/").pop()), user.id).run();
+    return json({ ok: r.meta.changes > 0 });
+  }
+  // A signed-in computer uses the key saved on the account, so it's pasted only once.
+  if (p === "/api/key" && m === "GET") return json({ key: await open(env, user.sarvam_key) });
   if (p === "/api/push" && m === "POST") {
     const token = String((await body(request)).token || "");
     if (token.length < 20 || token.length > 4096) return json({ error: "bad token" }, 400);
