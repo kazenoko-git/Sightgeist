@@ -89,7 +89,7 @@ async def ws(socket: WebSocket) -> None:
                 if msg["type"] == "hello":
                     if not watcher:  # proactive Persistent mode: check in the background while connected
                         from . import proactive
-                        watcher.append(asyncio.create_task(proactive.run(emit, sarvam.chat)))
+                        watcher.append(asyncio.create_task(proactive.run(emit, sarvam.chat, agent.said_unprompted)))
                     agent.screen_size = tuple(msg.get("screen", agent.screen_size))
                     if sys.platform == "win32":
                         from .actions_win import set_logical_width
@@ -111,7 +111,7 @@ async def ws(socket: WebSocket) -> None:
                     await emit(_settings())
                 elif msg["type"] == "proactive_now":  # check right away (Settings button, demos)
                     from . import proactive
-                    if not await proactive.check(emit, sarvam.chat):
+                    if not await proactive.check(emit, sarvam.chat, agent.said_unprompted):
                         await emit({"type": "nudge", "id": f"none-{id(msg)}", "kind": "none", "quiet": True,
                                     "title": "All clear", "text": "Nothing needs you right now.", "actions": []})
                 elif msg["type"] == "forget_fact":

@@ -428,6 +428,11 @@ class Agent:
             log.warning("done check failed: %s", e)
             return False
 
+    def said_unprompted(self, text: str) -> None:
+        """A proactive check-in or nudge goes into the history, so the user's reply follows on from it."""
+        self.turns.append([{"role": "user", "content": "(Sightgeist sent the next message on its own, unprompted.)"},
+                           {"role": "assistant", "content": text}])
+
     async def make_plan(self, request: str, screen: str, progress: str = "") -> str:
         """The planner: sarvam-105b WITH reasoning, no tools, runs in parallel with
         the fast executor. Called once per task, again only when the executor is stuck."""
