@@ -333,6 +333,8 @@ class Agent:
         self.marks: dict[str, dict] = {}  # what is on screen right now, by id
         self.screen = Screen()
         self._opened_this_turn: dict[str, bool] = {}
+        self.inbox: list[str] = []  # said by the user while a task runs: folded in at the next step
+        self.task = ""  # what the running task is about, for sorting what's said mid-task
         self._done_log: list[str] = []
         self._recent: list[tuple] = []  # actions taken in this task, for the loop guard
         self._looks = 0  # vision calls this turn (capped: they are slow)
@@ -473,6 +475,8 @@ class Agent:
         level = int(args.get("level") or 20)
         waited = 0.0
         while True:
+            if self.inbox:
+                return "paused: the user just said something. Do what they ask; call chess_turn again if the game should go on."
             words = given or await asyncio.to_thread(self._page_words)
             ans = await self._ask_engine(emit, moves=words, ms=900, skill=level)
             if not ans.get("ok"):
@@ -508,6 +512,92 @@ class Agent:
         return (f"Played {best['san']} ({best['from']}→{best['to']}){evaluation}"
                 + (f", answering {last}" if last else "") + f".{note} "
                 "Call chess_turn again for the next move (it waits for the opponent itself).")
+
+    # Said mid-task (typed or spoken): stop, steer the task, answer on the side, or queue as new.
+    KEYWORDS = {"left": "left", "right": "right", "up": "up", "down": "down", "space": "space",
+                "enter": "return", "return": "return", "escape": "escape", "back": "cmd+[", "jump": "space"}
+
+    def keys_only(self, text: str) -> list[str] | None:
+        """"Left. Down. Left." -> the keys, pressed at once with no model. None if it's not only keys."""
+        words = re.findall(r"[a-z]+", text.lower())
+        if not words or len(words) > 30 or any(w not in self.KEYWORDS for w in words):
+            return None
+        return [self.KEYWORDS[w] for w in words]
+
+    async def route(self, text: str, open_mic: bool = False) -> str:
+        """While a task runs (or the mic is always on), sort what was said:
+        ignore (not for Sightgeist), stop, steer (changes the running task), side (a question to
+        answer without stopping), new (a separate task, after this one)."""
+        if re.fullmatch(r"\s*(stop|wait|cancel|pause|ruko|bas|band karo)[\s.!]*", text.lower()):
+            return "stop"
+        q = {
+            "stop": {"type": "noul", "instructions": "Does the user want the assistant to stop or cancel what it is doing now?"},
+            "steer": {"type": "noul", "instructions": "Does this change, adjust, speed up or add to the task the assistant is doing right now "
+                      "(e.g. 'go faster', 'make it red', 'also mute it', 'no, the first one', 'play it yourself')?"},
+            "side": {"type": "noul", "instructions": "Is this a question or remark the assistant should answer in words without changing "
+                     "the task it's doing (e.g. 'what's this page about?', 'how long will it take?')?"},
+        }
+        if open_mic:
+            q["addressed"] = {"type": "noul", "instructions":
+                "The microphone is always on. Is this speech meant for the assistant (a request, question or reply to it), "
+                "rather than people talking to each other, someone narrating or explaining to an audience, a video or "
+                "music playing, or the assistant's own voice? Talk ABOUT the assistant is not meant for it."}
+        try:
+            a = await asyncio.wait_for(self.sarvam.decide(
+                {"said": text, "task_running": self.task or "(nothing running)", "last_request": self._last_request()}, q), 4)
+        except Exception as e:
+            log.warning("route failed (%s): treating as steer", e)
+            return "steer" if self.task else "new"
+        score = {k: v.get("noul", 0) for k, v in a.items()}
+        log.info("route %s | %s", {k: round(v, 2) for k, v in score.items()}, text[:60])
+        if open_mic and score.get("addressed", 1) < 0.5:
+            return "ignore"
+        if not self.task:
+            return "new"
+        if score["stop"] >= 0.7:
+            return "stop"
+        if score["side"] >= 0.6 and score["side"] > score["steer"]:
+            return "side"
+        if score["steer"] >= 0.4:
+            return "steer"
+        return "new"
+
+    async def side_answer(self, text: str, emit: Emit) -> None:
+        """Answer a question while the task keeps running: a quick look at the screen, one fast
+        reply, shown as a note (pill) or a bubble (chat). Never acts on the computer."""
+        cv = getattr(self, "task_mode", "cv") == "cv"
+        w, h = self.screen_size
+        seen = "(not looking at the screen in chat mode)"
+        if cv:
+            try:
+                seen = await asyncio.to_thread(self.screen.snapshot, w, h)
+            except Exception:
+                seen = "(screen unavailable)"
+        msg = await self.sarvam.chat([
+            {"role": "system", "content": "You are Sightgeist. You're in the middle of a task for the user; they asked "
+             "something on the side. Answer it in one or two short sentences. Don't act, don't say you'll stop.\n"
+             f"Task you're doing: {self.task}\nScreen now:\n{seen[:5000]}"},
+            *[m for t in self.turns[-4:] for m in t if m.get("role") in ("user", "assistant") and m.get("content")],
+            {"role": "user", "content": text}], reasoning_effort="none", max_tokens=300)
+        reply = (msg.get("content") or "").strip()
+        if not reply:
+            return
+        if cv:  # in the pill the answer is a note on screen; in the chat, a bubble
+            note = {"kind": "note", "id": self._new_id("side"), "text": reply}
+            self.marks[note["id"]] = note
+            await emit({"type": "draw", "mark": note})
+        await emit({"type": "reply", "text": reply, "after_tools": False, "spoken": False, "shown": cv, "side": True})
+        self.turns.append([{"role": "user", "content": text}, {"role": "assistant", "content": reply}])
+
+    async def title(self, text: str) -> str:
+        """A 2-5 word name for the task, shown in the pill while it runs ("Play 2048 autonomously")."""
+        try:
+            msg = await asyncio.wait_for(self.sarvam.chat([{"role": "user", "content":
+                f"Name this computer task in 2 to 5 words, like a to-do item, in the request's language. "
+                f"Only the name, no quotes.\nTask: {text[:300]}"}], reasoning_effort="none", max_tokens=20), 3)
+            return (msg.get("content") or "").strip().strip('"').split("\n")[0][:40]
+        except Exception:
+            return ""
 
     BROWSERS = ("zen", "arc", "ardia", "safari", "chrome", "firefox", "edge", "brave", "opera", "vivaldi", "orion", "dia", "comet")
 
@@ -666,6 +756,25 @@ class Agent:
 
     async def turn(self, text: str, mode: str, emit: Emit, spoken: bool = False,
                    language: str | None = None, screen: str = "", speak: bool = False) -> None:
+        """One request, start to finish. While it runs, self.task says what it's about, so what the
+        user says meanwhile can steer it instead of cancelling it."""
+        self.task, self.inbox, self.task_mode = text, [], mode
+        async def name() -> None:
+            t = await self.title(text)
+            if t and self.task == text:
+                await emit({"type": "task", "title": t})
+        namer = asyncio.create_task(name()) if mode == "cv" else None
+        try:
+            await self._turn(text, mode, emit, spoken, language, screen, speak)
+        finally:
+            if namer:
+                namer.cancel()
+            if self.task == text:
+                self.task = ""
+                await emit({"type": "task", "title": ""})
+
+    async def _turn(self, text: str, mode: str, emit: Emit, spoken: bool = False,
+                    language: str | None = None, screen: str = "", speak: bool = False) -> None:
         """speak: the pill's speaker button is on, so every reply is read aloud.
         Muted, a reply is only spoken when the user explicitly asks for it (Prism decides)."""
         # Typed text: guess from its script. Speech: STT already told us.
@@ -782,6 +891,13 @@ class Agent:
                 planner = None
             if self._looks and effort == "none":
                 effort = "low"  # it looked at the screen: reasoning over what it saw needs thought
+            while self.inbox:  # the user steered mid-task: take it in now, don't start over
+                said = self.inbox.pop(0)
+                log.info("steer: %s", said[:80])
+                done_said = False
+                turn.append({"role": "user", "content": f"(The user just said, while you work: \"{said}\". "
+                             "Fold it into the task right away: change course, speed up, add or drop a step as it asks. "
+                             "Keep everything else you were doing.)"})
             msg = await self.sarvam.chat([system, *past, *turn], tools=tools, reasoning_effort=effort,
                                          max_tokens=6000 if effort != "none" else 2048)
             calls = msg.get("tool_calls") or []

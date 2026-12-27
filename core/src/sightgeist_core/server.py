@@ -57,6 +57,7 @@ async def ws(socket: WebSocket) -> None:
         await socket.send_json(event)
 
     current: list[asyncio.Task] = []  # the running turn, so "stop" can cancel it mid-task
+    queued: list = []  # new tasks said while one runs: started in order once it's done
     watcher: list[asyncio.Task] = []  # the proactive checker for this connection
 
     def start_turn(coro) -> None:
@@ -67,6 +68,8 @@ async def ws(socket: WebSocket) -> None:
         async def run() -> None:
             try:
                 await coro
+                if queued:
+                    start_turn(queued.pop(0)())
             except asyncio.CancelledError:
                 log.info("turn stopped")
                 await emit({"type": "stopped"})
@@ -76,6 +79,44 @@ async def ws(socket: WebSocket) -> None:
                 await emit({"type": "error", "message": str(e)[:300]})
                 await emit({"type": "status", "state": "idle"})
         current.append(asyncio.create_task(run()))
+
+    def running() -> bool:
+        return any(not t.done() for t in current)
+
+    async def said(text: str, mode: str, speak: bool, spoken: bool = False, language: str | None = None,
+                   open_mic: bool = False) -> None:
+        """Something the user typed or said. Mid-task it doesn't cancel the task: it stops it,
+        steers it, gets answered on the side, or waits its turn. Bare key words ("left, down")
+        are pressed at once."""
+        keys = agent.keys_only(text) if mode == "cv" else None
+        if keys:
+            await emit({"type": "transcript", "text": text, "language": language or "en-IN", "keys": True})
+            for k in keys:
+                await asyncio.to_thread(actions.press, k)
+                await asyncio.sleep(0.04)
+            return
+        busy = running()
+        kind = await agent.route(text, open_mic) if (busy or open_mic) else "new"
+        if kind == "ignore":
+            log.info("open mic: not for us: %s", text[:60])
+            return
+        await emit({"type": "transcript", "text": text, "language": language or "en-IN", "route": kind})
+
+        def new_turn():
+            return agent.turn(text, mode, emit, spoken=spoken, language=language, speak=speak)
+        if kind == "stop":
+            for t in current:
+                t.cancel()
+            queued.clear()
+        elif kind == "steer" and busy:
+            agent.inbox.append(text)
+        elif kind == "side" and busy:
+            asyncio.create_task(agent.side_answer(text, emit))
+        elif busy:
+            queued.append(new_turn)
+            await emit({"type": "queued", "text": text})
+        else:
+            start_turn(new_turn())
 
     try:
         while True:
@@ -200,17 +241,23 @@ async def ws(socket: WebSocket) -> None:
                 elif msg["type"] == "closed":
                     agent.forget_mark(msg.get("id", ""))
                 elif msg["type"] == "prompt":
-                    start_turn(agent.turn(msg["text"], mode, emit, speak=bool(msg.get("speak"))))
+                    text = msg["text"]
+                    await said(text, mode, bool(msg.get("speak")))
                 elif msg["type"] == "dictate":  # hold-to-dictate: type the cleaned text where the cursor is
                     text, lang = await sarvam.dictate(base64.b64decode(msg["audio"]))
                     if text:
                         await asyncio.to_thread(actions.type_text, text)
                     await emit({"type": "dictated", "text": text, "language": lang})
                 elif msg["type"] == "audio":
-                    text, lang = await sarvam.stt(base64.b64decode(msg["audio"]), msg.get("filename", "speech.webm"))
-                    await emit({"type": "transcript", "text": text, "language": lang})
-                    if text.strip():
-                        start_turn(agent.turn(text, mode, emit, spoken=True, language=lang, speak=bool(msg.get("speak"))))
+                    open_mic = bool(msg.get("open_mic"))
+
+                    async def heard(msg=msg, mode=mode, open_mic=open_mic) -> None:
+                        text, lang = await sarvam.stt(base64.b64decode(msg["audio"]), msg.get("filename", "speech.webm"))
+                        if not text.strip():
+                            return
+                        await said(text, mode, bool(msg.get("speak")), spoken=True, language=lang, open_mic=open_mic)
+                    # Open mic: phrases keep coming while a task runs; transcribe without blocking the socket.
+                    asyncio.create_task(heard()) if open_mic else await heard()
             except Exception as e:  # keep the socket alive, tell the UI
                 log.exception("turn failed")
                 await emit({"type": "error", "message": str(e)[:300]})
