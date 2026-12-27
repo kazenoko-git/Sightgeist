@@ -5,6 +5,7 @@ import { openPath, openUrl } from "@tauri-apps/plugin-opener";
 import { currentMonitor, getCurrentWindow, LogicalPosition, LogicalSize } from "@tauri-apps/api/window";
 import { connectCore, type CoreEvent } from "./core";
 import { md } from "./md";
+import { ask as askEngine, type EngineAsk } from "./engine";
 import { record, recordLong, toBase64, type Recording } from "./voice";
 
 /**
@@ -466,6 +467,7 @@ const send = connectCore((e) => {
       meetingCards.delete(e.id);
       break;
     }
+    case "engine": askEngine(e as unknown as EngineAsk).then((r) => send({ type: "engine_result", ...r })); break;
     case "nudge":
       nudgeCard(e);
       if (!expanded() && !e.quiet) {  // in the pill: the eye glows blue until the chat is opened

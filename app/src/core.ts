@@ -21,6 +21,7 @@ export type CoreEvent =
   | { type: "steps"; steps: string[]; at: number }
   | { type: "meeting_status"; id: string; text: string; error?: boolean }
   | { type: "meeting_notes"; id: string; text: string; path: string; minutes: number }
+  | { type: "engine"; id: string; moves?: string[]; fen?: string; ms?: number; skill?: number }
   | { type: "nudge"; id: string; kind: string; title: string; text: string; urgent?: boolean; quiet?: boolean;
       actions: { label: string; prompt?: string; url?: string }[] }
   | { type: "error"; message: string };
