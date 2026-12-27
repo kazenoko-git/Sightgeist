@@ -537,7 +537,15 @@ class Agent:
         await emit({"type": "status", "state": "thinking"})
         # Recall is local SQLite (milliseconds), so it runs first and Prism judges
         # which facts actually matter, in the call it makes anyway: no added latency.
+        lid = None
+        if language == "hi-IN" and len(text.split()) >= 3:  # Devanagari: Hindi, Marathi, Nepali...
+            lid = asyncio.create_task(asyncio.wait_for(self.sarvam.identify(text), 2.5))
         known = await asyncio.to_thread(memory.search, f"{text} {self._last_request()}", 6)
+        if lid:
+            try:
+                language = await lid or language
+            except Exception:
+                pass
         voice, think, pixels = await self.plan(text, spoken, [t for _, t in known])
         voice = voice or speak
         think = think or (pixels and mode == "cv")  # reasoning over what was seen (e.g. chess) needs thought
@@ -822,7 +830,11 @@ class Agent:
             return ("forgot:\n" + "\n".join(f"- {t}" for t in gone)) if gone else "no matching memory"
         if name == "system_info":
             return await asyncio.to_thread(_system_info)
+        if name == "transliterate":
+            return await documents.transliterate(args.get("text", ""), args.get("to", "hindi"), bool(args.get("spoken")))
         if name in ("translate", "read_document"):
+            if name == "translate" and "from" in args:
+                args["source"] = args.pop("from")
             await emit({"type": "cursor", "label": "Translating" if name == "translate" else "Reading the document"})
             try:
                 return await (documents.translate(**args) if name == "translate" else documents.read_file(args.get("path", "")))
