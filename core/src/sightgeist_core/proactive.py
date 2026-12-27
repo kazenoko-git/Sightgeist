@@ -179,6 +179,79 @@ async def checkin(st: dict, chat: Chat, now: float) -> list[dict]:
     return [{"kind": "checkin", "slot": name, "title": title, "text": text, "say": text, "actions": []}]
 
 
+# ---- reminders the user asks for ("remind me at 4 to call mom") ----
+
+def add_reminder(text: str, at: str | None = None, in_minutes: float | None = None) -> str:
+    from datetime import datetime
+    now = time.time()
+    if in_minutes is not None:
+        when = now + float(in_minutes) * 60
+    elif at:
+        try:
+            d = datetime.fromisoformat(at.strip().replace("Z", "+00:00"))
+        except ValueError:
+            return "error: give 'at' as a local date and time like 2026-12-27T16:00, or use in_minutes"
+        when = d.timestamp()
+    else:
+        return "error: say when: at (local date and time) or in_minutes"
+    if when < now - 60:
+        return "error: that time has already passed; check the date"
+    st = _state()
+    rid = int(now * 1000) % 10**9
+    st.setdefault("reminders", []).append({"id": rid, "at": when, "text": text.strip()[:200]})
+    _save(st)
+    return f"reminder {rid} set for {time.strftime('%a %d %b, %I:%M %p', time.localtime(when))}: {text.strip()[:80]}"
+
+
+def list_reminders() -> str:
+    rs = sorted(_state().get("reminders", []), key=lambda r: r["at"])
+    return "\n".join(f"- {r['id']}: {time.strftime('%a %d %b, %I:%M %p', time.localtime(r['at']))} | {r['text']}"
+                     for r in rs) or "no reminders set"
+
+
+def cancel_reminder(rid: int) -> str:
+    st = _state()
+    before = len(st.get("reminders", []))
+    st["reminders"] = [r for r in st.get("reminders", []) if r["id"] != int(rid)]
+    _save(st)
+    return "cancelled" if len(st["reminders"]) < before else f"no reminder {rid}"
+
+
+async def due(emit: Emit, said: Callable[[str], None] | None = None) -> int:
+    """Fire reminders whose time has come (quiet hours don't apply: the user asked for these)."""
+    st = _state()
+    now = time.time()
+    fire = [r for r in st.get("reminders", []) if r["at"] <= now]
+    if not fire:
+        return 0
+    st["reminders"] = [r for r in st.get("reminders", []) if r["at"] > now]
+    _save(st)
+    for r in fire:
+        late = now - r["at"] > 5 * 60
+        text = r["text"] + (f" (due {time.strftime('%I:%M %p', time.localtime(r['at']))}; Sightgeist wasn't open then)" if late else "")
+        await emit({"type": "nudge", "id": f"rem-{r['id']}", "kind": "reminder", "urgent": True,
+                    "title": "⏰ Reminder", "text": text,
+                    "actions": [{"label": "Snooze 10 min", "prompt": f"Remind me again in 10 minutes: {r['text']}"},
+                                {"label": "Done", "prompt": f"Done: {r['text']}"}]})
+        if said:
+            said(f"⏰ Reminder: {text}")
+    return len(fire)
+
+
+TOOLS = [
+    {"type": "function", "function": {"name": "set_reminder", "description":
+        "Set a reminder that pops up at a time, as a message in the chat (Sightgeist must be open then). "
+        "Use for 'remind me ...'. Give either at (local date and time, ISO like 2026-12-27T16:00) or in_minutes.",
+        "parameters": {"type": "object", "properties": {
+            "text": {"type": "string", "description": "what to remind them of, in a short line"},
+            "at": {"type": "string"}, "in_minutes": {"type": "number"}}, "required": ["text"]}}},
+    {"type": "function", "function": {"name": "list_reminders", "description": "The reminders that are set.",
+        "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {"name": "cancel_reminder", "description": "Cancel a reminder by its id.",
+        "parameters": {"type": "object", "properties": {"id": {"type": "integer"}}, "required": ["id"]}}},
+]
+
+
 async def check(emit: Emit, chat: Chat, said: Callable[[str], None] | None = None) -> int:
     """One round. Returns how many nudges were sent. `said` puts each one into the chat history,
     so the user can simply reply to it."""
@@ -210,10 +283,21 @@ async def check(emit: Emit, chat: Chat, said: Callable[[str], None] | None = Non
 
 async def run(emit: Emit, chat: Chat, said: Callable[[str], None] | None = None) -> None:
     """Check now and then for as long as the app is connected (cancel the task to stop)."""
-    await asyncio.sleep(FIRST)
-    while True:
-        try:
-            await check(emit, chat, said)
-        except Exception:
-            log.exception("proactive check failed")
-        await asyncio.sleep(EVERY)
+    async def reminders() -> None:
+        while True:  # reminders need minute accuracy: check them far more often than the rest
+            try:
+                await due(emit, said)
+            except Exception:
+                log.exception("reminder check failed")
+            await asyncio.sleep(15)
+    rem = asyncio.create_task(reminders())
+    try:
+        await asyncio.sleep(FIRST)
+        while True:
+            try:
+                await check(emit, chat, said)
+            except Exception:
+                log.exception("proactive check failed")
+            await asyncio.sleep(EVERY)
+    finally:
+        rem.cancel()

@@ -18,7 +18,7 @@ import re
 import sys
 
 from . import memory, prefs, search
-from . import burst, connectors, documents, media, midi
+from . import burst, connectors, documents, media, midi, proactive
 
 if sys.platform == "darwin":
     from . import actions, vision
@@ -542,7 +542,7 @@ class Agent:
         self._request, self._recent, self._looks = text, [], 0
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
         tools = TOOLS + (ACTION_TOOLS + [burst.TOOL, midi.TOOL] + SKILL_TOOLS + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
-        tools = tools + INFO_TOOLS + MEMORY_TOOLS + [media.TOOL] + documents.TOOLS + connectors.tools()
+        tools = tools + INFO_TOOLS + MEMORY_TOOLS + [media.TOOL] + documents.TOOLS + proactive.TOOLS + connectors.tools()
         if search.available():
             tools = tools + SEARCH_TOOLS
 
@@ -950,6 +950,10 @@ class Agent:
             except asyncio.CancelledError:
                 stop.set()  # Option+Esc: the thread stops at its next event and lets go of every key
                 raise
+        if name in ("set_reminder", "list_reminders", "cancel_reminder"):
+            if name == "set_reminder":
+                return proactive.add_reminder(args.get("text", ""), args.get("at"), args.get("in_minutes"))
+            return proactive.list_reminders() if name == "list_reminders" else proactive.cancel_reminder(args.get("id", 0))
         if name == "show_me":
             el = self.screen.get(args.get("target", ""))
             if not el:
