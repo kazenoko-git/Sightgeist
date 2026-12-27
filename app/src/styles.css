@@ -412,3 +412,9 @@ body[data-openmic] .mic { box-shadow: 0 0 0 2px #6fdc8c inset; }
 
 .pic-chip { flex: none; align-self: center; margin-right: 6px; padding: 2px 8px; border-radius: 10px;
   background: var(--persist); color: #fff; font-size: 12px; cursor: pointer; }
+
+.task-chip { align-self: flex-start; margin: 2px 4px; font-size: 12px; opacity: .75; }
+.task-chip:not(.done) { animation: chipfade 1.6s ease-in-out infinite; }
+@keyframes chipfade { 50% { opacity: .4; } }
+.task-chip.link { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.msg + .msg.assistant { margin-top: -2px; }

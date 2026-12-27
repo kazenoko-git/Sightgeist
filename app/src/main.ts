@@ -459,6 +459,39 @@ function bubble(role: "user" | "assistant", text: string, via?: string) {
   log.scrollTop = log.scrollHeight;
 }
 
+/** A reply of a few short paragraphs reads better as separate bubbles, like a person texting.
+ *  Lists, code, tables and long answers stay in one. */
+function shortParts(text: string): string[] {
+  const parts = text.trim().split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+  const plain = (p: string) => p.length <= 320 && !/^(\s*[-*•]|\s*\d+[.)]|#|```|\|)/m.test(p);
+  return parts.length >= 2 && parts.length <= 4 && parts.every(plain) ? parts : [text];
+}
+
+/** Background jobs show as a small line in the chat: "◌ Laptops under ₹80k" while running,
+ *  "✓ …" when done (click it to show the file). */
+const chips = new Map<string, HTMLElement>();
+function taskChip(title: string, state: "running" | "done", files: string[]) {
+  let el = chips.get(title);
+  if (!el) {
+    el = document.createElement("div");
+    el.className = "task-chip";
+    log.querySelector(".typing")?.remove();
+    log.append(el);
+    chips.set(title, el);
+  }
+  el.classList.toggle("done", state === "done");
+  el.textContent = `${state === "done" ? "✓" : "◌"} ${title}${state === "done" ? "" : " · in the background"}`;
+  if (state === "done") {
+    chips.delete(title);
+    if (files.length) {
+      el.classList.add("link");
+      el.title = "Show the file";
+      el.addEventListener("click", () => openPath(files[0]).catch(() => {}));
+    }
+  }
+  log.scrollTop = log.scrollHeight;
+}
+
 /** Proactive Persistent mode: Sightgeist speaks first (a meeting soon, important mail, the morning brief). */
 function nudgeCard(n: Extract<CoreEvent, { type: "nudge" }>) {
   const el = document.createElement("div");
@@ -585,10 +618,12 @@ const send = connectCore((e) => {
       typing(e.state === "thinking");
       break;
     case "reply":
-      bubble("assistant", e.text);
+      if (e.background) bubble("assistant", e.text.replace(/^\*\*Done in the background: [^*]*\*\*\s*/, ""));
+      else for (const part of shortParts(e.text)) bubble("assistant", part);
       tourSawReply(!expanded());
       // (in the pill the core already drew it as a note: see "shown")
       break;
+    case "background": taskChip(e.title, e.state, e.files || []); break;
     case "draw": emitTo("overlay", "draw", e.mark); break;
     case "meeting_status": meetingCard(e.id, e.error ? "⚠️ Meeting notes" : "Making notes…", e.text); break;
     case "meeting_notes": {
