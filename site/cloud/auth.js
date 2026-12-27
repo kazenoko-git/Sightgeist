@@ -17,7 +17,9 @@ const CAL_SCOPE = "https://www.googleapis.com/auth/calendar.readonly";
 const LOGIN_TTL = 10 * 60 * 1000;
 
 function redirectUri(url) {
-  return `${url.origin}/auth/google/callback`;
+  // A page opened over plain http still has to send Google the https address it knows.
+  const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+  return `${local ? url.origin : `https://${url.host}`}/auth/google/callback`;
 }
 
 export async function newSession(env, userId, device) {
