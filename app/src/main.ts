@@ -158,6 +158,7 @@ function renderSettings(s: Settings) {
     : "No key yet: paste one below.";
   ($("#speak-toggle") as HTMLInputElement).checked = speaking();
   ($("#proactive-toggle") as HTMLInputElement).checked = s.proactive !== false;
+  ($("#offers-toggle") as HTMLInputElement).checked = (s as any).offers !== false;
   const perm = (label: string, ok: boolean | null, how: string) =>
     `<div class="item"><span class="grow">${label}<div class="sub">${ok ? "Granted" : how}</div></span>` +
     `<span class="${ok ? "ok" : "bad"}">${ok ? "✓" : "✕"}</span></div>`;
@@ -247,6 +248,7 @@ $("#key-save").addEventListener("click", () => {
   const k = ($("#key-input") as HTMLInputElement);
   if (k.value.trim() && send({ type: "set_key", key: k.value.trim() })) { k.value = ""; send({ type: "settings" }); }
 });
+$("#offers-toggle").addEventListener("change", (e) => send({ type: "set_offers", on: (e.target as HTMLInputElement).checked }));
 $("#speak-toggle").addEventListener("change", (e) => setSpeaking((e.target as HTMLInputElement).checked));
 $("#proactive-toggle").addEventListener("change", (e) => send({ type: "set_proactive", on: (e.target as HTMLInputElement).checked }));
 $("#proactive-now").addEventListener("click", () => { showPage("chat"); send({ type: "proactive_now" }); });

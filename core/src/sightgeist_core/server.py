@@ -137,6 +137,11 @@ async def ws(socket: WebSocket) -> None:
                         from . import account
                         watcher.append(asyncio.create_task(account.run(emit, agent.said_elsewhere)))
                         watcher.append(asyncio.create_task(agent.watchers.run()))  # understands the screen as it changes
+                        from .offers import Offers
+                        offers = Offers(sarvam, agent.screen, lambda: agent.screen_size,
+                                        lambda: agent.prefs.get("offers", True))
+                        offers.busy = running
+                        watcher.append(asyncio.create_task(offers.run(emit)))  # "you opened X: want me to…?"
                     agent.screen_size = tuple(msg.get("screen", agent.screen_size))
                     if sys.platform == "win32":
                         from .actions_win import set_logical_width
@@ -182,6 +187,11 @@ async def ws(socket: WebSocket) -> None:
                         except Exception as e:
                             await emit({"type": "account", **account.status(), "error": str(e)[:200]})
                     asyncio.create_task(acct())
+                elif msg["type"] == "set_offers":
+                    from . import prefs as _prefs
+                    agent.prefs["offers"] = bool(msg.get("on"))
+                    _prefs.save(agent.prefs)
+                    await emit(_settings())
                 elif msg["type"] == "set_proactive":
                     from . import proactive
                     proactive.set_enabled(bool(msg.get("on")))
@@ -309,6 +319,8 @@ def _settings() -> dict:
         key_info = {"name": name, "hint": f"…{key[-4:]}" if len(key) > 8 else ""}
     except Exception:
         key_info = {"name": "", "hint": ""}
+    from . import prefs as _prefs
+    offers_on = _prefs.load().get("offers", True)
     perms: dict[str, bool | None] = {"accessibility": None, "screen": None}
     if sys.platform == "darwin":
         try:
@@ -322,7 +334,7 @@ def _settings() -> dict:
     from . import proactive
     key_info["ok"] = sarvam.keys.has_any()
     from . import account
-    return {"type": "settings", "key": key_info, "account": account.status(), "facts": memory.listed(), "proactive": proactive.enabled(),
+    return {"type": "settings", "key": key_info, "account": account.status(), "offers": offers_on, "facts": memory.listed(), "proactive": proactive.enabled(),
             "perms": perms, "platform": sys.platform}
 
 

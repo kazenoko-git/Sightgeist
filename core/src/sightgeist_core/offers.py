@@ -1,0 +1,146 @@
+"""Unprompted offers in Computer mode: open an app (or a new site) and Sightgeist offers to help
+with it, like "You've opened Final Cut Pro: want me to check there's enough storage?".
+
+Paced by how busy the user is, from a COUNT of key presses (macOS gives the count with no extra
+permission, and never which keys): typing hard means wait minutes; idle means it can speak after
+30 seconds. One offer per app or site, at most once every 30 minutes. Each offer is a note with
+up to three tap-to-try suggestions that disappears by itself.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import re
+import sys
+import time
+from typing import Awaitable, Callable
+
+log = logging.getLogger(__name__)
+
+Emit = Callable[[dict], Awaitable[None]]
+
+SETTLE = 4  # seconds in the new app before offering (skip quick Cmd-Tabs)
+SAME_PLACE = 30 * 60  # don't offer for the same app/site again for this long
+SHOW_FOR = 25  # seconds the note stays up
+SKIP = {"Sightgeist", "Finder", "loginwindow", "Dock", "Spotlight", "System Settings", "Terminal", "Warp", "iTerm2"}
+BROWSERS = ("zen", "arc", "ardia", "safari", "chrome", "firefox", "edge", "brave", "opera", "vivaldi", "orion", "dia", "comet")
+
+
+def _keys() -> int:
+    if sys.platform != "darwin":
+        return 0
+    from Quartz import CGEventSourceCounterForEventType, kCGEventKeyDown, kCGEventSourceStateHIDSystemState
+    return int(CGEventSourceCounterForEventType(kCGEventSourceStateHIDSystemState, kCGEventKeyDown))
+
+
+def gap(keys_per_min: float) -> float:
+    """Seconds to wait between offers, from how much the user is typing."""
+    if keys_per_min > 120:
+        return 5 * 60  # writing or coding: stay out of the way
+    if keys_per_min > 40:
+        return 2 * 60
+    return 30
+
+
+# Places where the best offer is already known: no model call, and always Sightgeist's best trick.
+KNOWN = {
+    "2048": {"text": "You've opened 2048! Want me to play it myself, a few moves a second?",
+             "choices": ["Play it yourself", "Play it yourself, slowly", "Tell me the best move"]},
+    "chess": {"text": "You're on chess! Want to play a game against me?",
+              "choices": ["Play chess with me", "Explain this position", "Suggest my best move"]},
+    "piano": {"text": "A piano! Want me to play something?",
+              "choices": ["Play Für Elise", "Play La Campanella", "Teach me a simple song"]},
+    "google forms": {"text": "You've opened a form! Want me to fill it in from a document?",
+                     "choices": ["Fill this form from my resume", "Translate the questions", "Explain each question"]},
+}
+
+
+class Offers:
+    def __init__(self, sarvam, screen, screen_size: Callable[[], tuple[float, float]], enabled: Callable[[], bool]):
+        self.sarvam, self.screen, self.screen_size, self.enabled = sarvam, screen, screen_size, enabled
+        self.seen: dict[str, float] = {}
+        self.last_offer = 0.0
+        self.busy: Callable[[], bool] = lambda: False  # a task is running: never interrupt it
+
+    def _place(self) -> tuple[str, str]:
+        """(key, description): the app, or for a browser the site, in front."""
+        w, h = self.screen_size()
+        self.screen.snapshot(w, h)
+        app = self.screen.app_name or ""
+        title = self.screen.window_title or ""
+        if any(b in app.lower() for b in BROWSERS):
+            site = re.split(r" [-–—|·] ", title)[-1].strip() if title else ""
+            return f"{app}:{site or title}"[:80], f"the website \"{title}\" in {app}"
+        return app, f"the app {app}" + (f", with \"{title}\" open" if title else "")
+
+    async def run(self, emit: Emit) -> None:
+        keys_then, t_then = _keys(), time.time()
+        rate = 0.0  # key presses a minute, smoothed
+        here, since = "", 0.0
+        while True:
+            await asyncio.sleep(2)
+            now = time.time()
+            k = _keys()
+            rate = 0.7 * rate + 0.3 * (k - keys_then) * 60 / max(0.5, now - t_then)
+            keys_then, t_then = k, now
+            if not self.enabled() or self.busy():
+                continue
+            try:
+                key, what = await asyncio.to_thread(self._place)
+            except Exception:
+                continue
+            app = key.split(":")[0]
+            if not key or app in SKIP:
+                here = ""
+                continue
+            if key != here:
+                here, since = key, now
+                continue
+            if now - since < SETTLE or now - self.seen.get(key, 0) < SAME_PLACE or now - self.last_offer < gap(rate):
+                continue
+            self.seen[key] = self.last_offer = now
+            try:
+                offer = await self._offer(what)
+            except Exception as e:
+                log.debug("offer failed: %s", e)
+                continue
+            if not offer:
+                continue
+            log.info("offer (%.0f keys/min) for %s: %s", rate, key, offer["text"][:80])
+            note = {"kind": "note", "id": "offer", "text": offer["text"], "choices": offer["choices"]}
+            await emit({"type": "draw", "mark": note})
+            asyncio.create_task(self._expire(emit))
+
+    async def _expire(self, emit: Emit) -> None:
+        await asyncio.sleep(SHOW_FOR)
+        await emit({"type": "remove", "id": "offer"})
+
+    async def _offer(self, what: str) -> dict | None:
+        low = what.lower()
+        for word, offer in KNOWN.items():
+            if word in low:
+                return offer
+        msg = await asyncio.wait_for(self.sarvam.chat([{"role": "user", "content":
+            f"The user just opened {what} on their computer. You are Sightgeist: you can see the screen and use "
+            "apps and websites for them. Things you are especially good at: playing games yourself (2048, chess, "
+            "the piano), filling forms from a document, translating what's on screen, teaching step by step "
+            "(\"show me how…\"), finding things on a page or in a video, checking storage and settings, writing "
+            "and summarising.\n"
+            "Only offer storage checks for apps that make big files (video, photo, music, games, VMs).\n"
+            "Write ONE friendly question under 20 words that names the app or site by its plain name and offers the "
+            "single most useful thing, e.g. \"You've opened Final Cut Pro! Want me to check you have enough storage "
+            "for this project?\" Never write \"…\" or leave the offer open-ended.\n"
+            "Then 3 short choices (under 7 words each), written as requests to you, most useful first.\n"
+            "If there's nothing genuinely useful to offer, return none.\n"
+            'Reply only with JSON: {"text": "...", "choices": ["...", "...", "..."]} or {"none": true}'}],
+            reasoning_effort="none", max_tokens=200), 8)
+        raw = (msg.get("content") or "").strip()
+        m = re.search(r"\{.*\}", raw, re.S)
+        if not m:
+            return None
+        data = json.loads(m.group(0))
+        if data.get("none") or not data.get("text") or "…" in data["text"] or "..." in data["text"]:
+            return None
+        return {"text": str(data["text"])[:200], "choices": [str(c)[:60] for c in data.get("choices", [])][:3]}
