@@ -8,6 +8,7 @@ import { WATCH_TOOLS, addWatch, listWatches, stopWatch, startRuns, collect } fro
 
 const SARVAM = "https://api.sarvam.ai/v2/chat/completions";
 const MODEL = "sarvam-105b";
+const VISION = "glm5.3-flash";
 const HISTORY = 30;
 
 export async function sarvamKey(env, user) {
@@ -135,9 +136,25 @@ ${known.length ? "What you know about the user:\n- " + known.map((f) => f.text).
 }
 
 // One user turn: store it, think (with tools), store and return the reply.
-export async function turn(env, user, text, device) {
+// Pictures go to Sarvam's vision model first; the chat model gets what it read.
+async function readPictures(key, images, request) {
+  const content = [{ type: "text", text: `The user attached ${images.length > 1 ? "these pictures" : "this picture"} to the message: "${request}"\n` +
+    "Describe what's relevant to it precisely: all readable text, numbers, names, errors, and what the picture is. " +
+    "If the message asks a question about it, answer it. Under 250 words." },
+    ...images.map((url) => ({ type: "image_url", image_url: { url } }))];
+  const r = await fetch(SARVAM, { method: "POST", headers: { "content-type": "application/json", "api-subscription-key": key },
+    body: JSON.stringify({ model: VISION, messages: [{ role: "user", content }], max_tokens: 3000 }) });
+  if (!r.ok) return "(the vision model couldn't read it)";
+  const m = (await r.json()).choices[0].message;
+  return (m.content || m.reasoning_content || "").trim() || "(the vision model couldn't read it)";
+}
+
+export async function turn(env, user, text, device, images = []) {
   const key = await sarvamKey(env, user);
-  const mine = await addMessage(env, user.id, "user", text, "chat", { device });
+  const mine = await addMessage(env, user.id, "user", (images.length ? `🖼 ×${images.length} ` : "") + text, "chat", { device });
+  if (key && images.length) {
+    text = `${text}\n\n[The user attached ${images.length} picture(s). Sarvam's vision model read them: ${await readPictures(key, images, text)}]`;
+  }
   if (!key) {
     const r = await addMessage(env, user.id, "assistant", "Add your Sarvam API key in Settings first, then ask again.");
     return [mine, r];
@@ -146,6 +163,7 @@ export async function turn(env, user, text, device) {
     .bind(user.id, HISTORY).all()).results.reverse();
   const messages = [{ role: "system", content: system(user, await facts(env, user.id)) },
     ...hist.map((m) => ({ role: m.role, content: m.kind === "nudge" ? `(You messaged them first) ${m.text}` : m.text }))];
+  if (images.length) messages[messages.length - 1] = { role: "user", content: text };
   let reply = "";
   for (let i = 0; i < 5; i++) {
     const msg = await chat(key, messages, TOOLS);

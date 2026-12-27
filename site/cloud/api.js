@@ -75,10 +75,12 @@ export async function handle(request, env, url) {
     return json({ message: await addMessage(env, user.id, role, text, kind, { ...(b.meta || {}), device: user.device }) });
   }
   if (p === "/api/chat" && m === "POST") {
-    const text = String((await body(request)).text || "").trim().slice(0, 8000);
-    if (!text) return json({ error: "empty" }, 400);
+    const b = await body(request);
+    const text = String(b.text || "").trim().slice(0, 8000);
+    const images = (Array.isArray(b.images) ? b.images : []).filter((u) => typeof u === "string" && u.startsWith("data:image/")).slice(0, 4);
+    if (!text && !images.length) return json({ error: "empty" }, 400);
     try {
-      return json({ messages: await turn(env, user, text, user.device) });
+      return json({ messages: await turn(env, user, text || "What is this?", user.device, images) });
     } catch (e) {
       return json({ error: "Sightgeist couldn't answer just now. Try again in a moment.", detail: e.message }, 502);
     }
