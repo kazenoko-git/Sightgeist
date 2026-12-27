@@ -26,9 +26,9 @@ log = logging.getLogger(__name__)
 
 Emit = Callable[[dict], Awaitable[None]]
 
-EVERY = 2.0  # seconds between tiny-screenshot comparisons
+EVERY = 3.0  # seconds between tiny-screenshot comparisons
 CHANGED = 0.06  # mean pixel difference (0..1) that counts as "the screen changed"
-QUIET = 45  # describe at least this often while something keeps changing a little
+QUIET = 90  # describe at least this often while something keeps changing a little
 
 
 def _tiny(b64: str):
@@ -73,6 +73,8 @@ class Watchers:
             d = _diff(tiny, self._last)
             now = time.time()
             if d < CHANGED and not (d > 0.01 and now - self._said_at > QUIET):
+                continue
+            if now - self._said_at < 8:  # describe at most every 8 s, so it never crowds the main agent
                 continue
             self._last, self._said_at = tiny, now
             try:
