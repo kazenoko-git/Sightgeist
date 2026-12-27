@@ -31,7 +31,7 @@ use the sandbox to calculate, compare and make files (PDF, CSV, XLSX, charts) wh
 Never ask questions: make sensible assumptions and state them in one line.
 Reply with a short, skimmable result (under 150 words: the answer first, then key points), and name
 any files you made. Files you make are delivered to the user's computer automatically (Downloads ›
-Sightgeist): never tell them to save, download or move them. Cite sources briefly. Prices in INR for Indian users unless told otherwise."""
+Sightgeist): never tell them to save, download or move them, and never mention sandbox paths or folders. Cite sources briefly. Prices in INR for Indian users unless told otherwise."""
 VERSION = hashlib.sha256((INSTRUCTIONS + MODEL).encode()).hexdigest()[:8]  # new instructions -> new version
 MAX_WAIT = 8 * 60
 OUT = Path.home() / "Downloads" / "Sightgeist"

@@ -71,7 +71,7 @@ jobs:
         run: |
           uv sync --dev
           uv run pyinstaller --onefile --name sightgeist-core --noconfirm --log-level WARN \
-            --collect-submodules uvicorn --collect-submodules websockets --collect-submodules sightgeist_core \
+            --collect-submodules uvicorn --collect-submodules websockets --collect-submodules sightgeist_core --collect-submodules sarvam_managed_agents --collect-submodules sarvam_managed_agents \
             --distpath dist sightgeist_entry.py
           triple=$(rustc -vV | sed -n 's/^host: //p')
           ext=""; [ "$RUNNER_OS" = "Windows" ] && ext=".exe"
