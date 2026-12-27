@@ -114,3 +114,21 @@ async def look(sarvam, question: str, region: tuple[float, float, float, float] 
     return (to_screen(answer, frame) +
             f"\n(All (x, y) above are already SCREEN points: pass them straight to click_point or drag. "
             f"For small targets, look_closer again with zoom around the area. Took {time.perf_counter() - t:.1f}s.)")
+
+
+async def about(sarvam, images: list[str], request: str) -> str:
+    """Pictures the user attached to a chat message (data: URLs), read by the vision model with
+    their message in mind, so the text model can answer and act on them."""
+    content: list[dict] = [{"type": "text", "text":
+        f"The user attached {'this picture' if len(images) == 1 else 'these pictures'} to the message: \"{request}\"\n"
+        "Describe what's relevant to it precisely: all readable text, numbers, names, errors, code, and what the "
+        "picture is (screenshot of which app, photo of what). If the message asks a question about it, answer it. "
+        "Under 250 words."}]
+    content += [{"type": "image_url", "image_url": {"url": u}} for u in images[:4]]
+    for _ in range(2):
+        msg = await sarvam.chat([{"role": "user", "content": content}], model=VISION_MODEL,
+                                reasoning_effort=None, max_tokens=3000)
+        answer = (msg.get("content") or "").strip() or (msg.get("reasoning_content") or "").strip()
+        if answer:
+            return answer
+    return "(the vision model couldn't read it)"

@@ -32,6 +32,7 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from .agent import Agent, actions  # actions: this platform's typing and clicking
 from .config import HOST, PORT
 from .sarvam import Sarvam
+from . import vision
 
 log = logging.getLogger("sightgeist")
 app = FastAPI(title="Sightgeist core")
@@ -269,7 +270,15 @@ async def ws(socket: WebSocket) -> None:
                     agent.forget_mark(msg.get("id", ""))
                 elif msg["type"] == "prompt":
                     text = msg["text"]
-                    await said(text, mode, bool(msg.get("speak")))
+                    images = [u for u in (msg.get("images") or []) if isinstance(u, str) and u.startswith("data:image/")]
+                    if images:  # pictures go to the vision model first; the agent gets what it saw
+                        await emit({"type": "status", "state": "thinking"})
+                        seen = await vision.about(sarvam, images, text or "(no text)")
+                        text = (f"{text or 'What is this?'}\n\n[The user attached {len(images)} picture(s). "
+                                f"Sarvam's vision model read them: {seen}]")
+                        await said(text, mode, bool(msg.get("speak")))
+                    else:
+                        await said(text, mode, bool(msg.get("speak")))
                 elif msg["type"] == "dictate":  # hold-to-dictate: type the cleaned text where the cursor is
                     text, lang = await sarvam.dictate(base64.b64decode(msg["audio"]))
                     if text:
