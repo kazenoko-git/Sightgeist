@@ -1,0 +1,10 @@
+{
+  "name": "sightgeist-phone",
+  "private": true,
+  "version": "0.3.0",
+  "scripts": {
+    "page": "mkdir -p dist && cp ../site/public/app/index.html dist/index.html",
+    "tauri": "tauri"
+  },
+  "devDependencies": { "@tauri-apps/cli": "^2" }
+}
