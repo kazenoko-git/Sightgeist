@@ -107,6 +107,13 @@ export async function handle(request, env, url) {
     const r = await env.DB.prepare("UPDATE reminders SET done = 1 WHERE id = ? AND user_id = ?").bind(Number(p.split("/").pop()), user.id).run();
     return json({ ok: r.meta.changes > 0 });
   }
+  if (p === "/api/watches" && (m === "GET" || m === "POST")) {
+    const b = m === "POST" ? await body(request) : {};
+    return json({ result: await runTool(env, user, m === "POST" ? "add_watch" : "list_watches", b) });
+  }
+  if (p.startsWith("/api/watches/") && m === "DELETE") {
+    return json({ result: await runTool(env, user, "stop_watch", { id: Number(p.split("/").pop()) }) });
+  }
   // A signed-in computer uses the key saved on the account, so it's pasted only once.
   if (p === "/api/key" && m === "GET") return json({ key: await open(env, user.sarvam_key) });
   if (p === "/api/push" && m === "POST") {

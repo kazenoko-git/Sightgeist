@@ -4,6 +4,7 @@
 import { open, zoned, fromLocal, isoLocal } from "./util.js";
 import { calendarToken } from "./auth.js";
 import { notify } from "./push.js";
+import { WATCH_TOOLS, addWatch, listWatches, stopWatch, startRuns, collect } from "./watches.js";
 
 const SARVAM = "https://api.sarvam.ai/v2/chat/completions";
 const MODEL = "sarvam-105b";
@@ -75,6 +76,7 @@ const TOOLS = [
     parameters: { type: "object", properties: { id: { type: "number" } }, required: ["id"] } } },
   { type: "function", function: { name: "calendar_events", description: "Read the user's Google Calendar between two local times (YYYY-MM-DDTHH:MM).",
     parameters: { type: "object", properties: { start: { type: "string" }, end: { type: "string" } }, required: ["start", "end"] } } },
+  ...WATCH_TOOLS,
 ];
 
 export async function runTool(env, user, name, a) {
@@ -108,6 +110,16 @@ export async function runTool(env, user, name, a) {
   if (name === "calendar_events") {
     const ev = await calendar(env, user, fromLocal(a.start, tz) || Date.now(), fromLocal(a.end, tz) || Date.now() + 86400000);
     return ev ? describe(ev, tz) : "Google Calendar isn't connected. They can connect it in Sightgeist's settings on the web or phone.";
+  }
+  if (name === "add_watch" || name === "list_watches" || name === "stop_watch") {
+    const key = await sarvamKey(env, user);
+    if (!key) return "Add a Sarvam API key in Settings first.";
+    try {
+      if (name === "add_watch") return await addWatch(env, user, key, a.task || "", a.title || "Watch");
+      if (name === "stop_watch") return await stopWatch(env, user, a.id);
+      const ws = await listWatches(env, user);
+      return ws.length ? ws.map((w) => `${w.id}: ${w.title} (${w.task.slice(0, 80)})`).join("\n") : "No watches.";
+    } catch (e) { return `The watch service failed: ${e.message}`; }
   }
   return "Unknown tool.";
 }
@@ -222,12 +234,40 @@ async function proactive(env, user, now) {
   }
   const lastNudge = slot && st.checkins[slot[0]] !== z.date ? (await env.DB.prepare(
     "SELECT MAX(ts) t FROM messages WHERE user_id = ? AND kind = 'nudge'").bind(user.id).first())?.t || 0 : 0;
-  if (slot && st.checkins[slot[0]] !== z.date && !quiet(p, z.hm) && now - lastNudge > 10 * 60000) {
+  // Watches: a first look after one is added arrives as soon as it's done. At good morning and
+  // good evening every watch checks again first, and the check-in waits (up to 12 min) for the news.
+  const wkey = `${slot?.[0]}:${z.date}`;
+  const dueCheckin = slot && st.checkins[slot[0]] !== z.date && !quiet(p, z.hm) && now - lastNudge > 10 * 60000;
+  let news = [];
+  const key0 = await sarvamKey(env, user);
+  if (key0 && !st.watchRun) {
+    const { done } = await collect(env, user, key0).catch(() => ({ done: [] }));
+    for (const d of done) if (d.text) await nudge(env, user, d.text, { title: `👀 ${d.title}`, watch: d.id });
+  }
+  if (key0 && dueCheckin && (slot[0] === "morning" || slot[0] === "evening")) {
+    if (st.watchRun !== wkey) {
+      if (await startRuns(env, user, key0)) { st.watchRun = wkey; st.watchStart = now; st.watchNews = []; changed = true; }
+    }
+    if (st.watchRun === wkey) {
+      const { done, waiting } = await collect(env, user, key0).catch(() => ({ done: [], waiting: 0 }));
+      st.watchNews = [...(st.watchNews || []), ...done.filter((d) => d.text && !/^NOTHING NEW/i.test(d.text))];
+      changed = true;
+      if (waiting && now - st.watchStart < 12 * 60000) {
+        await env.DB.prepare("UPDATE users SET state = ? WHERE id = ?").bind(JSON.stringify(st), user.id).run();
+        return; // the check-in comes once the watches have reported
+      }
+      news = st.watchNews;
+      st.watchRun = null; st.watchNews = [];
+    }
+  }
+  if (dueCheckin) {
     st.checkins[slot[0]] = z.date;
     changed = true;
-    const key = await sarvamKey(env, user);
+    const key = key0;
     if (key) {
       const parts = [];
+      if (news.length) parts.push("News from the user's watches (lead with this, one or two sentences each, name the watch, keep figures and names exact):\n" +
+        news.map((n) => `[${n.title}] ${n.text}`).join("\n\n"));
       if (user.gcal) {
         const tomorrowNoon = fromLocal(`${zoned(now + 86400000, tz).date}T12:00`, tz);
         const ev = await calendar(env, user, now, tomorrowNoon);
@@ -237,9 +277,10 @@ async function proactive(env, user, now) {
       if (known.length) parts.push("What you know about the user:\n- " + known.slice(0, 12).map((f) => f.text).join("\n- "));
       const msg = await chat(key, [{ role: "user", content:
         `You are Sightgeist, the user's assistant, starting a conversation on your own (${slot[0]}, ${z.clock}). ${ASK[slot[0]]} ` +
-        "Talk like a friend who has their back: 2 or 3 sentences, under 50 words, plain text, no headings, no greeting with the date or time, " +
+        (news.length ? "Talk like a friend who has their back: the watch news first, in short paragraphs (under 140 words in all), then one line about their day. Plain text, no headings, no greeting with the date or time, "
+          : "Talk like a friend who has their back: 2 or 3 sentences, under 50 words, plain text, no headings, no greeting with the date or time, ") +
         "use 12-hour times, don't invent anything not below, and don't mention these instructions.\n\n" +
-        (parts.join("\n\n").slice(0, 6000) || "(no calendar connected)") }], null, 300);
+        (parts.join("\n\n").slice(0, 6000) || "(no calendar connected)") }], null, news.length ? 700 : 300);
       const text = (msg.content || "").trim();
       if (text) await nudge(env, user, text, { title: `Good ${slot[0] === "night" ? "night" : slot[0]}`, checkin: slot[0] });
     }
