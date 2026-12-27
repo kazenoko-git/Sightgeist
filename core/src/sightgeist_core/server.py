@@ -141,6 +141,18 @@ async def ws(socket: WebSocket) -> None:
                             return
                         meetings.discard(rec)  # notes and transcript are saved; drop the raw audio
                     asyncio.create_task(finish())
+                elif msg["type"] == "request_perm":  # Get started: show macOS's own permission prompt
+                    if sys.platform == "darwin":
+                        which = msg.get("which")
+                        def ask(which=which) -> None:
+                            if which == "accessibility":
+                                from .perception import trusted
+                                trusted(prompt=True)
+                            elif which == "screen":
+                                from Quartz import CGRequestScreenCaptureAccess
+                                CGRequestScreenCaptureAccess()
+                        await asyncio.to_thread(ask)
+                    await emit(_settings())
                 elif msg["type"] == "forget_fact":
                     from . import memory
                     memory.delete(int(msg.get("id", 0)))
@@ -208,6 +220,7 @@ def _settings() -> dict:
     elif sys.platform == "win32":
         perms = {"accessibility": True, "screen": True}  # Windows needs no permission for either
     from . import proactive
+    key_info["ok"] = sarvam.keys.has_any()
     return {"type": "settings", "key": key_info, "facts": memory.listed(), "proactive": proactive.enabled(),
             "perms": perms, "platform": sys.platform}
 

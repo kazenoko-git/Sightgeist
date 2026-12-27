@@ -127,6 +127,38 @@ struct Rect { x: f64, y: f64, w: f64, h: f64 }
 #[derive(Default)]
 struct HitAreas(Mutex<Vec<Rect>>);
 
+/// Open the exact Settings pane for a permission (Get started screen).
+#[tauri::command]
+fn open_privacy(pane: String) {
+    #[cfg(target_os = "macos")]
+    {
+        let anchor = match pane.as_str() {
+            "accessibility" => "Privacy_Accessibility",
+            "screen" => "Privacy_ScreenCapture",
+            "microphone" => "Privacy_Microphone",
+            "calendar" => "Privacy_Calendars",
+            _ => "General",
+        };
+        let _ = std::process::Command::new("open")
+            .arg(format!("x-apple.systempreferences:com.apple.preference.security?{anchor}"))
+            .spawn();
+    }
+    #[cfg(windows)]
+    {
+        let uri = if pane == "microphone" { "ms-settings:privacy-microphone" } else { "ms-settings:privacy" };
+        let _ = std::process::Command::new("cmd").args(["/C", "start", "", uri]).spawn();
+    }
+}
+
+/// Restart Sightgeist (macOS applies a new Screen Recording or Accessibility grant only then).
+#[tauri::command]
+fn restart_app(app: tauri::AppHandle) {
+    if let Some(mut child) = app.state::<Core>().0.lock().unwrap().take() {
+        let _ = child.kill();
+    }
+    app.restart();
+}
+
 #[tauri::command]
 fn set_hit_areas(rects: Vec<Rect>, state: tauri::State<HitAreas>) {
     *state.0.lock().unwrap() = rects;
@@ -229,7 +261,7 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(HitAreas::default())
         .manage(Core::default())
-        .invoke_handler(tauri::generate_handler![set_hit_areas, set_persistent])
+        .invoke_handler(tauri::generate_handler![set_hit_areas, set_persistent, open_privacy, restart_app])
         .setup(|app| {
             *app.state::<Core>().0.lock().unwrap() = start_core();
             let Some(bar) = app.get_webview_window("bar") else { return Ok(()) };
