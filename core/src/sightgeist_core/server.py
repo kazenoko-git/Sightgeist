@@ -114,6 +114,33 @@ async def ws(socket: WebSocket) -> None:
                     if not await proactive.check(emit, sarvam.chat, agent.said_unprompted):
                         await emit({"type": "nudge", "id": f"none-{id(msg)}", "kind": "none", "quiet": True,
                                     "title": "All clear", "text": "Nothing needs you right now.", "actions": []})
+                elif msg["type"] == "meeting_piece":  # a live recording arrives in pieces while it runs
+                    from . import meetings
+                    meetings.add_piece(msg.get("id", ""), int(msg.get("seq", 0)), base64.b64decode(msg["audio"]))
+                elif msg["type"] in ("meeting_end", "meeting_cancel"):
+                    from . import meetings
+                    rec = msg.get("id", "")
+                    if msg["type"] == "meeting_cancel":
+                        meetings.discard(rec)
+                        continue
+
+                    async def finish(rec=rec) -> None:
+                        async def progress(t: str) -> None:
+                            await emit({"type": "meeting_status", "id": rec, "text": t})
+                        try:
+                            await progress("Uploading the recording…")
+                            data, secs = meetings.join(rec)
+                            body, path = await meetings.notes(sarvam, data, "meeting.wav", progress=progress)
+                            agent.said_unprompted(f"Notes from the meeting just recorded ({path}):\n{body}")
+                            await emit({"type": "meeting_notes", "id": rec, "text": body, "path": str(path),
+                                        "minutes": round(secs / 60)})
+                        except Exception as e:
+                            log.exception("meeting notes failed")
+                            await emit({"type": "meeting_status", "id": rec, "error": True,
+                                        "text": f"Couldn't make notes: {str(e)[:160]}. The recording is kept; try again."})
+                            return
+                        meetings.discard(rec)  # notes and transcript are saved; drop the raw audio
+                    asyncio.create_task(finish())
                 elif msg["type"] == "forget_fact":
                     from . import memory
                     memory.delete(int(msg.get("id", 0)))

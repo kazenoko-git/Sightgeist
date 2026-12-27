@@ -18,7 +18,7 @@ import re
 import sys
 
 from . import memory, prefs, search
-from . import burst, connectors, documents, media, midi, proactive
+from . import burst, connectors, documents, media, meetings, midi, proactive
 
 if sys.platform == "darwin":
     from . import actions, vision
@@ -557,7 +557,7 @@ class Agent:
         self._request, self._recent, self._looks = text, [], 0
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
         tools = TOOLS + (ACTION_TOOLS + [burst.TOOL, midi.TOOL] + SKILL_TOOLS + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
-        tools = tools + INFO_TOOLS + MEMORY_TOOLS + [media.TOOL] + documents.TOOLS + proactive.TOOLS + connectors.tools()
+        tools = tools + INFO_TOOLS + MEMORY_TOOLS + [media.TOOL] + documents.TOOLS + proactive.TOOLS + [meetings.TOOL] + connectors.tools()
         if search.available():
             tools = tools + SEARCH_TOOLS
 
@@ -830,6 +830,22 @@ class Agent:
             return ("forgot:\n" + "\n".join(f"- {t}" for t in gone)) if gone else "no matching memory"
         if name == "system_info":
             return await asyncio.to_thread(_system_info)
+        if name == "meeting_notes":
+            import os
+            from pathlib import Path
+            p = Path(os.path.expanduser(args.get("path", "")))
+            if not p.is_file():
+                return f"error: no file at {p}"
+            if p.suffix.lower() not in meetings.AUDIO:
+                return "error: give an audio file (" + ", ".join(meetings.AUDIO) + ")"
+            if p.stat().st_size > 1024 * 1024 * 1024:
+                return "error: that file is over 1 GB"
+            async def progress(t: str) -> None:
+                await emit({"type": "cursor", "label": t})
+            await progress("Uploading the recording")
+            body, path = await meetings.notes(self.sarvam, p.read_bytes(), "audio" + p.suffix.lower(),
+                                              speakers=args.get("speakers"), progress=progress)
+            return f"{body}\n\n(saved with the full transcript to {path})"
         if name == "transliterate":
             return await documents.transliterate(args.get("text", ""), args.get("to", "hindi"), bool(args.get("spoken")))
         if name in ("translate", "read_document"):
