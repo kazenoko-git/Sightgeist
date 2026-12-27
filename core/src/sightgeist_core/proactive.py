@@ -3,7 +3,8 @@
 While the app is open it checks every few minutes, read-only:
 - a meeting starting soon (Google Calendar), once per meeting
 - new important unread mail (Gmail Primary), once per message
-- a short morning brief, once a day, the first time the app is open after 6 AM
+- check-ins that start a conversation: morning (with the day's brief), afternoon, evening and
+  night, once each per day; the user replies in the chat like to any message
 
 Each finding goes to the app as a "nudge" with one-tap follow-ups (plain prompts the user can
 send). Nothing is ever sent, replied to or changed from here. Off switch and quiet hours live in
@@ -122,39 +123,71 @@ async def mail(st: dict) -> list[dict]:
                          {"label": "Draft replies", "prompt": "Draft short replies to my new important unread emails. Don't send anything."}]}]
 
 
-async def brief(st: dict, chat: Chat, now: float) -> list[dict]:
+# Check-ins: Sightgeist starts a conversation a few times a day, once per slot, the first time the
+# app is open inside the slot's hours. The morning one carries the day's brief.
+SLOTS = [("morning", 6, 11), ("afternoon", 13, 16), ("evening", 17, 20), ("night", 21, 23)]
+_ASK = {
+    "morning": "Give the day's brief: what's on today (with times) and what mail needs them. End with one question about their plan for today.",
+    "afternoon": "A light midday check: what's still ahead today, anything in mail that needs them. End with one question, e.g. how the morning went or what they need help with next.",
+    "evening": "An evening check: what's left today and anything early tomorrow. End with one question about how the day went or what to wrap up.",
+    "night": "A short night check: tomorrow's first commitments and anything they should prepare. End with one gentle question, e.g. whether they want a reminder or a plan for tomorrow.",
+}
+
+
+def slot(now: float) -> str | None:
+    h = time.localtime(now).tm_hour
+    return next((name for name, a, b in SLOTS if a <= h < b), None)
+
+
+async def checkin(st: dict, chat: Chat, now: float) -> list[dict]:
+    name = slot(now)
     today = time.strftime("%Y-%m-%d", time.localtime(now))
-    if st.get("brief") == today or time.localtime(now).tm_hour < 6:
+    if not name or st.get("checkins", {}).get(name) == today:
         return []
+    st.setdefault("checkins", {})[name] = today
     parts = []
     if connectors.connected("calendar"):
-        parts.append("Calendar today:\n" + await connectors.calendar_events(
-            start=time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(now)) + connectors._offset(),
-            end=today + "T23:59:59" + connectors._offset()))
+        end = time.strftime("%Y-%m-%d", time.localtime(now + 86400)) + "T12:00:00" + connectors._offset()
+        parts.append("Calendar (now until tomorrow noon):\n" + await connectors.calendar_events(
+            start=time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(now)) + connectors._offset(), end=end))
     if connectors.connected("gmail"):
-        parts.append("Important unread mail:\n" + await connectors.gmail_search("is:unread is:important category:primary newer_than:2d", 6))
-    st["brief"] = today
-    if not parts:
-        return []
+        last = st.get("last_checkin", 0) if st.get("last_checkin_day") == today else 0
+        q = "is:unread is:important category:primary " + (f"after:{int(last)}" if last else "newer_than:2d")
+        found = await connectors.gmail_search(q, 6)
+        parts.append(("Important unread mail since the last check-in (earlier mail was already mentioned):\n"
+                      if last else "Important unread mail:\n") + found)
+    st["last_checkin"], st["last_checkin_day"] = now, today
+    try:
+        from . import memory
+        facts = [f["text"] for f in memory.listed()][:12]
+        if facts:
+            parts.append("What you know about the user:\n- " + "\n- ".join(facts))
+    except Exception:
+        pass
+    clock = time.strftime("%A %d %B, %I:%M %p", time.localtime(now))
     msg = await chat([{"role": "user", "content":
-                       "Write the user's morning brief from this, in at most 4 short lines: what's on today (times), "
-                       "what mail needs them, and one suggestion. Plain text, no greeting, no headings.\n\n"
-                       + "\n\n".join(parts)[:6000]}], reasoning_effort="none", max_tokens=400)
+                       f"You are Sightgeist, the user's assistant, starting a conversation on your own ({name}, {clock}). "
+                       f"{_ASK[name]} Talk like a friend who has their back: 2 or 3 sentences, under 50 words, plain text, no headings, "
+                       "no greeting with the date or time, use 12-hour times, skip mail if there's none new, don't invent anything not below, and don't mention these instructions.\n\n"
+                       + ("\n\n".join(parts)[:6000] or "(no calendar or mail connected)")}],
+                     reasoning_effort="none", max_tokens=300)
     text = (msg.get("content") or "").strip()
     if not text:
         return []
-    return [{"kind": "brief", "title": "Good morning ☀️", "text": text,
-             "actions": [{"label": "Plan my day", "prompt": "Plan my day around my calendar and the mail that needs me."}]}]
+    title = {"morning": "Good morning ☀️", "afternoon": "Afternoon check-in", "evening": "Evening check-in",
+             "night": "Before you sleep 🌙"}[name]
+    return [{"kind": "checkin", "slot": name, "title": title, "text": text, "say": text, "actions": []}]
 
 
-async def check(emit: Emit, chat: Chat) -> int:
-    """One round. Returns how many nudges were sent."""
+async def check(emit: Emit, chat: Chat, said: Callable[[str], None] | None = None) -> int:
+    """One round. Returns how many nudges were sent. `said` puts each one into the chat history,
+    so the user can simply reply to it."""
     if not enabled():
         return 0
     now = time.time()
     st = _state()
     found: list[dict] = []
-    for name, job in (("meetings", meetings(st, now)), ("mail", mail(st)), ("brief", brief(st, chat, now))):
+    for name, job in (("meetings", meetings(st, now)), ("mail", mail(st)), ("checkin", checkin(st, chat, now))):
         try:
             found += await job
         except Exception as e:  # a lapsed sign-in or an API hiccup must not stop the others
@@ -167,18 +200,20 @@ async def check(emit: Emit, chat: Chat) -> int:
             continue
         n["id"] = f"{n['kind']}-{int(now)}-{sent}"
         await emit({"type": "nudge", **n})
+        if said:
+            said(n.get("say") or f"{n['title']}\n{n['text']}".strip())
         sent += 1
     if found:
         log.info("proactive: %d found, %d sent%s", len(found), sent, " (quiet hours)" if quiet else "")
     return sent
 
 
-async def run(emit: Emit, chat: Chat) -> None:
+async def run(emit: Emit, chat: Chat, said: Callable[[str], None] | None = None) -> None:
     """Check now and then for as long as the app is connected (cancel the task to stop)."""
     await asyncio.sleep(FIRST)
     while True:
         try:
-            await check(emit, chat)
+            await check(emit, chat, said)
         except Exception:
             log.exception("proactive check failed")
         await asyncio.sleep(EVERY)
