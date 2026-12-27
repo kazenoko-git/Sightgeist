@@ -50,11 +50,16 @@ class Sarvam:
 
     async def _post(self, path: str, **kwargs: Any) -> dict:
         """POST with the current key; on out-of-credit, switch key and retry."""
+        busy = 0
         while True:
             name, key = self.keys.current()  # raises NoKeysLeft when none remain
             r = await self.http.post(path, headers={"api-subscription-key": key}, **kwargs)
             if r.is_success:
                 return r.json()
+            if r.status_code == 429 and busy < 4:  # too many at once: wait a little and try again
+                busy += 1
+                await asyncio.sleep(0.6 * 2 ** busy)
+                continue
             if self.keys.is_out_of_credit(r.status_code, r.text):
                 log.warning("%s is out of credit, switching key", name)
                 self.keys.mark_exhausted(name)

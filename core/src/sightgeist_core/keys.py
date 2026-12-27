@@ -15,7 +15,7 @@ ORDER = ["SARVAM_B_KEY", "SARVAM_A_KEY", "SARVAM_API_KEY"]
 _STATE = STATE_DIR / "keys.json"
 
 # Words Sarvam-style errors use when the balance is gone.
-_CREDIT_WORDS = ("credit", "quota", "balance", "insufficient", "exhaust", "limit exceeded")
+_CREDIT_WORDS = ("credit", "quota", "balance", "insufficient", "exhaust")
 
 
 class NoKeysLeft(RuntimeError):
@@ -55,7 +55,8 @@ class KeyManager:
     def is_out_of_credit(status: int, body: str) -> bool:
         if status == 402:
             return True
-        if status in (403, 429):
+        # 429 is "too many requests at once": slow down, the credit is still there.
+        if status == 403:
             text = body.lower()
             return any(w in text for w in _CREDIT_WORDS)
         return False
