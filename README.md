@@ -17,10 +17,10 @@ Built for the [Sarvam Year-End Hackathon 2026](https://www.sarvam.ai/year-end-ha
 
 | | File | |
 |---|---|---|
-| 🪟 **Windows 10/11** | `Sightgeist_0.1.0_x64-setup.exe` (or the `.msi`) | Run it; Sightgeist appears in the Start menu. |
-| 🍎 **macOS (Apple silicon)** | `Sightgeist_0.1.0_aarch64.dmg` | Drag Sightgeist to Applications. It isn't notarised yet: the first time, open it from **System Settings → Privacy & Security → Open Anyway**. |
+| 🪟 **Windows 10/11** | `Sightgeist_0.3.0_x64-setup.exe` (or the `.msi`) | Run it; Sightgeist appears in the Start menu. |
+| 🍎 **macOS (Apple silicon)** | `Sightgeist_0.3.0_aarch64.dmg` | Drag Sightgeist to Applications and open it. It isn't notarised yet, so macOS says it "can't be opened": press **Done**, then go to **System Settings → Privacy & Security**, scroll down and press **Open Anyway** (once). |
 
-On first launch, paste your Sarvam API key ([free at dashboard.sarvam.ai](https://dashboard.sarvam.ai)). It's stored only on your computer, in `~/.sightgeist/.env`. No Python or anything else to install: the core ships inside the app. To control your computer it also needs **Accessibility** and **Screen Recording** on macOS (it asks); on Windows it works straight away.
+On first launch a **Get started** screen walks you through it: paste your Sarvam API key ([free at dashboard.sarvam.ai](https://dashboard.sarvam.ai); stored only on your computer, in `~/.sightgeist/.env`), then on macOS turn on **Accessibility** and **Screen Recording** (each button opens the right Settings page and ticks itself off). No Python or anything else to install: the core ships inside the app. On Windows it works straight away.
 
 Sightgeist is an AI assistant at the edge of your screen. Ask it something and it answers with notes, highlights, arrows, LaTeX and diagrams drawn directly over your screen. Ask it to do something and it clicks, types and switches apps for you, with a visible cursor so you can follow along. It remembers what matters about you between sessions, and replies in the language you write in.
 
