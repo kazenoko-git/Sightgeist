@@ -621,6 +621,7 @@ const send = connectCore((e) => {
     case "transcript":
       if (!("thinking" in body.dataset)) input.placeholder = expanded() ? "Message Sightgeist" : "Control computer";
       if ((e as any).route === "steer" || (e as any).route === "side") flash(`↳ ${e.text}`);
+      if ((e as any).typed) break;  // already shown when it was sent
       if (e.text.trim()) bubble("user", e.text, mode());
       else say("I didn't catch that. Try again?");
       break;

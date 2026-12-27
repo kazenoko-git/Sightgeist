@@ -90,7 +90,8 @@ async def ws(socket: WebSocket) -> None:
         are pressed at once."""
         keys = agent.keys_only(text) if mode == "cv" else None
         if keys:
-            await emit({"type": "transcript", "text": text, "language": language or "en-IN", "keys": True})
+            await emit({"type": "transcript", "text": text, "language": language or "en-IN", "keys": True,
+                        "typed": not spoken})
             for k in keys:
                 await asyncio.to_thread(actions.press, k)
                 await asyncio.sleep(0.04)
@@ -100,7 +101,8 @@ async def ws(socket: WebSocket) -> None:
         if kind == "ignore":
             log.info("open mic: not for us: %s", text[:60])
             return
-        await emit({"type": "transcript", "text": text, "language": language or "en-IN", "route": kind})
+        await emit({"type": "transcript", "text": text, "language": language or "en-IN", "route": kind,
+                    "typed": not spoken})  # typed text is already in the chat
 
         def new_turn():
             return agent.turn(text, mode, emit, spoken=spoken, language=language, speak=speak)
