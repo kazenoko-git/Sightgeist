@@ -72,6 +72,8 @@ def _agent(key: str):
 def _run(key: str, task: str) -> tuple[str, list[Path]]:
     agent = _agent(key)
     session = agent.sessions.create()
+    task += ("\n\n(Any file you make is copied to the user's computer automatically, into Downloads › Sightgeist. "
+             "Don't tell them to save, download or move it, and don't mention folders or sandbox paths.)")
     status = session.turns.create(input=task, max_wait=MAX_WAIT)
     if status.status != "completed":
         return f"The background job stopped ({status.status}).", []
