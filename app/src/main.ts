@@ -387,6 +387,9 @@ $("#tour-key-save").addEventListener("click", () => {
 document.querySelectorAll<HTMLElement>("#page-tour [data-perm]").forEach((b) => b.addEventListener("click", () => {
   send({ type: "request_perm", which: b.dataset.perm! });
   setTimeout(() => invoke("open_privacy", { pane: b.dataset.perm! }), 600);
+  // Back from System Settings: say plainly that the switch only counts after a restart.
+  $("#tour-restart-cue").hidden = false;
+  $("#tour-restart").classList.add("pulse");
 }));
 $("#tour-restart").addEventListener("click", () => {
   tourGo(isMac ? "folders" : "mic");  // after the restart, carry on from the next step

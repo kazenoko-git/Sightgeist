@@ -394,3 +394,10 @@ body[data-openmic] .mic { box-shadow: 0 0 0 2px #6fdc8c inset; }
 
 /* keep the blurred glass on its own layer, so page redraws can't make it flash */
 .stage, .chat { transform: translateZ(0); will-change: transform; }
+
+/* after opening System Settings: the restart is the step people miss */
+.tour-cue { font-size: 15px; color: #fff; background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 60%, transparent); border-radius: 12px; padding: 10px 12px; }
+.btn.pulse { animation: pulse 1.4s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 70%, transparent); }
+  50% { box-shadow: 0 0 0 8px transparent; } }
