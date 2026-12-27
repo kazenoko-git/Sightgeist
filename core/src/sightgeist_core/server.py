@@ -57,6 +57,7 @@ async def ws(socket: WebSocket) -> None:
         await socket.send_json(event)
 
     current: list[asyncio.Task] = []  # the running turn, so "stop" can cancel it mid-task
+    watcher: list[asyncio.Task] = []  # the proactive checker for this connection
 
     def start_turn(coro) -> None:
         for t in current:
@@ -86,6 +87,9 @@ async def ws(socket: WebSocket) -> None:
             mode = msg.get("mode", "cv")
             try:
                 if msg["type"] == "hello":
+                    if not watcher:  # proactive Persistent mode: check in the background while connected
+                        from . import proactive
+                        watcher.append(asyncio.create_task(proactive.run(emit, sarvam.chat)))
                     agent.screen_size = tuple(msg.get("screen", agent.screen_size))
                     if sys.platform == "win32":
                         from .actions_win import set_logical_width
@@ -101,6 +105,15 @@ async def ws(socket: WebSocket) -> None:
                     await emit({"type": "key_saved"} if sarvam.keys.has_any() else {"type": "need_key"})
                 elif msg["type"] == "settings":
                     await emit(_settings())
+                elif msg["type"] == "set_proactive":
+                    from . import proactive
+                    proactive.set_enabled(bool(msg.get("on")))
+                    await emit(_settings())
+                elif msg["type"] == "proactive_now":  # check right away (Settings button, demos)
+                    from . import proactive
+                    if not await proactive.check(emit, sarvam.chat):
+                        await emit({"type": "nudge", "id": f"none-{id(msg)}", "kind": "none", "quiet": True,
+                                    "title": "All clear", "text": "Nothing needs you right now.", "actions": []})
                 elif msg["type"] == "forget_fact":
                     from . import memory
                     memory.delete(int(msg.get("id", 0)))
@@ -144,6 +157,9 @@ async def ws(socket: WebSocket) -> None:
                 await emit({"type": "status", "state": "idle"})
     except WebSocketDisconnect:
         pass
+    finally:
+        for t in watcher:
+            t.cancel()
 
 
 def _settings() -> dict:
@@ -164,7 +180,8 @@ def _settings() -> dict:
             pass
     elif sys.platform == "win32":
         perms = {"accessibility": True, "screen": True}  # Windows needs no permission for either
-    return {"type": "settings", "key": key_info, "facts": memory.listed(),
+    from . import proactive
+    return {"type": "settings", "key": key_info, "facts": memory.listed(), "proactive": proactive.enabled(),
             "perms": perms, "platform": sys.platform}
 
 
