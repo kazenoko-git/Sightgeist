@@ -243,6 +243,7 @@ class Screen:
         # Only small ones, and only a few elements each: full-size windows behind the front one just
         # flood the list (and shift every id) with things the user can't see.
         main = _frame(window) if window is not None else None
+        self.window_frame = main
         main_area = (main[2] * main[3]) if main else 0
         for other in (_attr(root, "AXWindows") or [])[:6]:
             if window is not None and CFEqual(other, window):
