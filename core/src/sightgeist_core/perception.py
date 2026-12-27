@@ -188,9 +188,12 @@ class Screen:
         """Read the frontmost app and return the text the model sees."""
         if not trusted():
             self.elements = {}
-            return ("(Screen access is OFF: Sightgeist needs permission to read and control apps. "
-                    "Tell the user to add the app running Sightgeist (e.g. Terminal) under System Settings → "
-                    "Privacy & Security → System & App Protection Override, then restart Sightgeist.)")
+            import sys as _sys
+            who = ("Sightgeist" if getattr(_sys, "frozen", False)
+                   else "the terminal app that started Sightgeist (Warp, Terminal...)")
+            return ("(Screen access is OFF: Sightgeist needs the Accessibility permission to read and control "
+                    f"apps. Tell the user, in one short line: open Settings → Get started in the chat, or turn on {who} "
+                    "under System Settings → Privacy & Security → Accessibility, then restart Sightgeist.)")
 
         app = frontmost_app()
         if app is None:
