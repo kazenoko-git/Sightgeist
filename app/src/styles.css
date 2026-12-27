@@ -384,3 +384,6 @@ body[data-nudge="urgent"] .mode .ghost-mark { filter: drop-shadow(0 0 7px rgba(2
 .tour-list .tick.ok { background: #6fdc8c; box-shadow: none; }
 @keyframes tour-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes tour-float { 50% { transform: translateY(-5px); } }
+
+/* always listening: a steady green dot on the mic */
+body[data-openmic] .mic { box-shadow: 0 0 0 2px #6fdc8c inset; }

@@ -552,7 +552,8 @@ const send = connectCore((e) => {
       if (e.state === "thinking") body.dataset.thinking = "";
       else {
         delete body.dataset.thinking; emitTo("overlay", "cursor-hide");
-        if (input.placeholder.includes(" · ")) input.placeholder = expanded() ? "Message Sightgeist" : "Control computer";
+        if (input.placeholder.includes(" · ") || input.placeholder.startsWith("● "))
+          input.placeholder = expanded() ? "Message Sightgeist" : "Control computer";
       }
       typing(e.state === "thinking");
       break;
@@ -585,6 +586,11 @@ const send = connectCore((e) => {
       }
       break;
     case "cursor": emitTo("overlay", "cursor", e); break;
+    case "task":  // the running task's name, like "Play 2048 autonomously"
+      taskName = (e as any).title || "";
+      if ("thinking" in body.dataset && taskName) input.placeholder = `● ${taskName}`;
+      break;
+    case "queued": flash(`Next: ${(e as any).text}`); break;
     case "steps": {  // the planner's steps, shown in the pill as "2/5 · open Gmail"
       const step = e.steps[e.at] ?? "";
       input.placeholder = `${e.at + 1}/${e.steps.length} · ${step.length > 48 ? step.slice(0, 47) + "…" : step}`;
@@ -595,7 +601,8 @@ const send = connectCore((e) => {
     case "remove": emitTo("overlay", "remove", e.id); break;
     case "clear": emitTo("overlay", "clear"); break;
     case "transcript":
-      input.placeholder = expanded() ? "Message Sightgeist" : "Control computer";
+      if (!("thinking" in body.dataset)) input.placeholder = expanded() ? "Message Sightgeist" : "Control computer";
+      if ((e as any).route === "steer" || (e as any).route === "side") flash(`↳ ${e.text}`);
       if (e.text.trim()) bubble("user", e.text, mode());
       else say("I didn't catch that. Try again?");
       break;
@@ -718,6 +725,15 @@ speakerBtn.addEventListener("click", () => setSpeaking(!speaking()));
 /* ---------- voice: tap the mic, speak, it stops on silence ---------- */
 
 let rec: Recording | null = null;
+let taskName = "";
+
+/** A short line in the pill for a moment ("↳ go faster" folded into the task), then back. */
+function flash(text: string) {
+  const before = input.placeholder;
+  input.placeholder = text.length > 50 ? text.slice(0, 49) + "…" : text;
+  setTimeout(() => { if (input.placeholder.startsWith(text.slice(0, 10)))
+    input.placeholder = "thinking" in body.dataset && taskName ? `● ${taskName}` : before; }, 2200);
+}
 
 function say(text: string) {
   if (expanded()) bubble("assistant", text);
@@ -749,7 +765,46 @@ async function startListening() {
   }
 }
 
-$("#mic").addEventListener("click", () => (rec ? rec.stop() : startListening()));
+$("#mic").addEventListener("click", () => {
+  if (openMic) return setOpenMic(false);  // a click while always listening turns it off
+  rec ? rec.stop() : startListening();
+});
+// Double-click the mic (or the Settings switch): keep listening. Every phrase goes to the core,
+// which works out whether it was meant for Sightgeist, and mid-task folds it into the task.
+$("#mic").addEventListener("dblclick", () => setOpenMic(!openMic));
+
+let openMic = false;
+function setOpenMic(on: boolean) {
+  openMic = on;
+  localStorage.setItem("openMic", on ? "1" : "");
+  if (on) body.dataset.openmic = ""; else delete body.dataset.openmic;
+  const sw = document.getElementById("openmic-toggle") as HTMLInputElement | null;
+  if (sw) sw.checked = on;
+  $("#mic").title = on ? "Always listening (click to stop)" : "Talk (double-click to keep listening)";
+  if (on) { rec?.cancel(); rec = null; micLoop(); } else { rec?.cancel(); rec = null; delete body.dataset.listening; }
+}
+
+async function micLoop() {
+  while (openMic) {
+    if (audio && !audio.paused) { await new Promise((r) => setTimeout(r, 250)); continue; }  // don't hear ourselves
+    let wav: Blob;
+    try {
+      wav = await new Promise<Blob>((resolve, reject) => {
+        record(resolve, (rms) => body.style.setProperty("--level", String(Math.min(1, rms * 12))))
+          .then((r) => { rec = r; body.dataset.listening = ""; }).catch(reject);
+      });
+    } catch (err) {
+      setOpenMic(false);
+      say(`I can't use the microphone (${(err as Error)?.message || err}).`);
+      return;
+    }
+    rec = null;
+    if (!openMic) break;
+    if (wav.size > 8000)  // more than a quarter second of sound
+      send({ type: "audio", audio: await toBase64(wav), filename: "speech.wav", mode: mode(), speak: speaking(), open_mic: true });
+  }
+  delete body.dataset.listening;
+}
 
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && rec) { rec.cancel(); rec = null; delete body.dataset.listening; return; }
@@ -774,3 +829,6 @@ listen<"top" | "bottom">("edge", (e) => { body.dataset.edge = e.payload; reportB
 listen<string>("closed", (e) => send({ type: "closed", id: e.payload }));
 
 input.focus();
+
+document.getElementById("openmic-toggle")?.addEventListener("change", (e) => setOpenMic((e.target as HTMLInputElement).checked));
+if (localStorage.getItem("openMic") === "1") setTimeout(() => setOpenMic(true), 1500);
