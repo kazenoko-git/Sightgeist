@@ -155,6 +155,13 @@ fn open_privacy(pane: String) {
 fn restart_app(app: tauri::AppHandle) {
     if let Some(mut child) = app.state::<Core>().0.lock().unwrap().take() {
         let _ = child.kill();
+        let _ = child.wait();
+    }
+    // The frozen core runs as two processes (launcher + Python); give the second a moment to
+    // let go of the port, so the new launch starts its own core.
+    let started = std::time::Instant::now();
+    while std::net::TcpStream::connect("127.0.0.1:8765").is_ok() && started.elapsed() < Duration::from_secs(4) {
+        std::thread::sleep(Duration::from_millis(150));
     }
     app.restart();
 }
@@ -190,9 +197,18 @@ fn watch_cursor(app: tauri::AppHandle, overlay: WebviewWindow) {
 struct Core(Mutex<Option<Child>>);
 
 fn start_core() -> Option<Child> {
-    // Already running (e.g. started by hand)? Leave it alone.
-    if std::net::TcpStream::connect("127.0.0.1:8765").is_ok() {
-        return None;
+    // Something on the port: either a core started by hand (leave it alone), or the last
+    // launch's core, still shutting down after a quit or restart (it notices the app is gone
+    // within ~2 s). Wait for that one to go, or we'd end up with no core at all.
+    let busy = || std::net::TcpStream::connect("127.0.0.1:8765").is_ok();
+    if busy() {
+        let started = std::time::Instant::now();
+        while busy() && started.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(200));
+        }
+        if busy() {
+            return None;
+        }
     }
     // A packaged app ships the frozen core next to its own executable (Tauri "externalBin").
     let exe_dir = std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.to_path_buf()));
@@ -263,7 +279,13 @@ pub fn run() {
         .manage(Core::default())
         .invoke_handler(tauri::generate_handler![set_hit_areas, set_persistent, open_privacy, restart_app])
         .setup(|app| {
-            *app.state::<Core>().0.lock().unwrap() = start_core();
+            // Start the core beside the window, not before it: the window shows at once even
+            // while the last launch's core is still letting go of the port.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                let child = start_core();
+                *handle.state::<Core>().0.lock().unwrap() = child;
+            });
             let Some(bar) = app.get_webview_window("bar") else { return Ok(()) };
             #[cfg(windows)]
             allow_microphone(&bar);
