@@ -13,7 +13,14 @@
            is fully paused here: no screen reading, and the notes overlay is hidden. -->
       <section class="chat" id="chat">
         <header data-tauri-drag-region>
-          <span class="title" data-tauri-drag-region>Sightgeist</span>
+          <span class="title" data-tauri-drag-region><svg class="ghost-mark title-mark" viewBox="22 18 76 88" aria-hidden="true">
+              
+              <path d="M27 90 V56 a33 33 0 0 1 66 0 V90 q-5.5 7 -11 0 q-5.5 -7 -11 0 q-5.5 7 -11 0 q-5.5 -7 -11 0 q-5.5 7 -11 0 q-5.5 -7 -11 0z" fill="#f2f2f5"/>
+              <circle cx="47" cy="54" r="11.5" fill="#fff" stroke="#d6d6de" stroke-width="1.2"/>
+              <circle cx="50" cy="56" r="8" fill="#ff8a3d"/><circle cx="51.5" cy="56.5" r="3.6" fill="#1c1c1e"/><circle cx="53.5" cy="52.5" r="2" fill="#fff"/>
+              <circle cx="73" cy="54" r="11.5" fill="#fff" stroke="#d6d6de" stroke-width="1.2"/>
+              <circle cx="76" cy="56" r="8" fill="#7c9cff"/><circle cx="77.5" cy="56.5" r="3.6" fill="#1c1c1e"/><circle cx="79.5" cy="52.5" r="2" fill="#fff"/>
+            </svg>Sightgeist</span>
           <span class="hbtns">
           <button type="button" class="collapse" id="widen" title="Expand: Connections and Settings" aria-label="Expand">
             <svg class="grow-ic" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>
@@ -128,7 +135,14 @@
           <svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>
         </button>
         <button type="button" class="mode" id="mode" title="Open chat (⌘.)" aria-label="Open chat">
-          <svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>
+          <svg class="ghost-mark" viewBox="22 18 76 88" aria-hidden="true">
+              
+              <path d="M27 90 V56 a33 33 0 0 1 66 0 V90 q-5.5 7 -11 0 q-5.5 -7 -11 0 q-5.5 7 -11 0 q-5.5 -7 -11 0 q-5.5 7 -11 0 q-5.5 -7 -11 0z" fill="#f2f2f5"/>
+              <circle cx="47" cy="54" r="11.5" fill="#fff" stroke="#d6d6de" stroke-width="1.2"/>
+              <circle cx="50" cy="56" r="8" fill="#ff8a3d"/><circle cx="51.5" cy="56.5" r="3.6" fill="#1c1c1e"/><circle cx="53.5" cy="52.5" r="2" fill="#fff"/>
+              <circle cx="73" cy="54" r="11.5" fill="#fff" stroke="#d6d6de" stroke-width="1.2"/>
+              <circle cx="76" cy="56" r="8" fill="#7c9cff"/><circle cx="77.5" cy="56.5" r="3.6" fill="#1c1c1e"/><circle cx="79.5" cy="52.5" r="2" fill="#fff"/>
+            </svg>
         </button>
 
         <input id="prompt" autocomplete="off" spellcheck="false" placeholder="Control computer" />

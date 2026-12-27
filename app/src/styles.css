@@ -351,3 +351,13 @@ body[data-recording] .side .rec .dot { animation: breathe 1.2s ease-in-out infin
 #page-setup .setup-end .sub { margin: 0; }
 body[data-expanded]:not([data-wide]) #page-setup { padding: 2px 18px 22px; }
 #page-setup .setup-end { padding-bottom: 4px; }
+
+/* ---------- the ghost logo: in the pill, and next to the name in the header ---------- */
+.mode .ghost-mark { width: 26px; height: 26px; stroke: none; fill: initial; transition: filter .3s, transform .3s var(--ease); }
+.mode:hover .ghost-mark { transform: translateY(-1px) scale(1.06); }
+body[data-thinking] .mode .ghost-mark { animation: breathe 1s ease-in-out infinite; }
+body[data-offline] .mode .ghost-mark { filter: grayscale(1) opacity(.5); }
+body[data-nudge] .mode .ghost-mark { filter: drop-shadow(0 0 6px rgba(124,156,255,.9)); }
+body[data-nudge="urgent"] .mode .ghost-mark { filter: drop-shadow(0 0 7px rgba(255,138,61,.95)); }
+.title { display: inline-flex; align-items: center; gap: 7px; }
+.title .title-mark { width: 18px; height: 18px; flex: none; stroke: none; }
