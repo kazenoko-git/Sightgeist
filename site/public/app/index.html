@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#0f1014">
+<title>Sightgeist</title>
+<link rel="icon" href="/favicon.svg">
+<style>
+:root { --bg:#0f1014; --card:#1a1b22; --line:#2a2b35; --text:#ececf1; --dim:#9a9aa8; --accent:#8b7cff; --me:#2d2a52; }
+* { box-sizing:border-box; }
+html,body { margin:0; height:100%; background:var(--bg); color:var(--text); font:16px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+button { font:inherit; color:inherit; cursor:pointer; }
+.screen { display:none; height:100%; flex-direction:column; }
+.screen.on { display:flex; }
+header { display:flex; align-items:center; gap:10px; padding:calc(env(safe-area-inset-top) + 12px) 16px 12px; border-bottom:1px solid var(--line); }
+header h1 { font-size:18px; margin:0; flex:1; display:flex; align-items:center; gap:8px; }
+.icon { background:none; border:0; font-size:20px; padding:6px; border-radius:8px; }
+.icon:hover { background:var(--card); }
+#log { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px; }
+.msg { max-width:85%; padding:10px 14px; border-radius:16px; white-space:pre-wrap; word-wrap:break-word; }
+.msg.user { align-self:flex-end; background:var(--me); border-bottom-right-radius:4px; }
+.msg.assistant { align-self:flex-start; background:var(--card); border-bottom-left-radius:4px; }
+.msg.nudge { border:1px solid #4b4380; }
+.msg .t { font-weight:600; font-size:14px; color:#c9c1ff; margin-bottom:4px; }
+.msg .acts { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+.msg .acts button, .msg .acts a { background:#2b2c38; border:1px solid var(--line); border-radius:999px; padding:4px 12px; font-size:14px; color:var(--text); text-decoration:none; }
+.msg .dev { font-size:11px; color:var(--dim); margin-top:4px; }
+.typing { color:var(--dim); font-size:14px; align-self:flex-start; }
+form#send { display:flex; gap:8px; padding:10px 12px calc(env(safe-area-inset-bottom) + 10px); border-top:1px solid var(--line); }
+#text { flex:1; background:var(--card); border:1px solid var(--line); color:var(--text); border-radius:20px; padding:10px 16px; font:inherit; resize:none; max-height:140px; }
+#text:focus { outline:none; border-color:var(--accent); }
+.go { background:var(--accent); border:0; border-radius:50%; width:44px; height:44px; font-size:18px; flex:none; }
+.center { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:24px; gap:14px; }
+.center p { color:var(--dim); max-width:340px; margin:0; }
+.big { background:var(--accent); border:0; border-radius:12px; padding:13px 22px; font-weight:600; font-size:16px; }
+.ghost { width:84px; height:84px; }
+.pane { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:14px; max-width:560px; width:100%; margin:0 auto; }
+.box { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:10px; }
+.box h3 { margin:0; font-size:15px; }
+.box p { margin:0; color:var(--dim); font-size:14px; }
+.row { display:flex; gap:8px; align-items:center; }
+.row input[type=password], .row input[type=text] { flex:1; background:var(--bg); border:1px solid var(--line); color:var(--text); border-radius:10px; padding:9px 12px; font:inherit; min-width:0; }
+.btn { background:#2b2c38; border:1px solid var(--line); border-radius:10px; padding:9px 14px; }
+.btn.primary { background:var(--accent); border-color:var(--accent); }
+.ok { color:#7ee2a8; }
+.err { color:#ff8f8f; font-size:14px; }
+.empty { color:var(--dim); text-align:center; margin:auto; max-width:300px; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs><symbol id="ghost" viewBox="0 0 64 64">
+  <path d="M32 6C19 6 11 15.5 11 28v26l7-5 7 5 7-5 7 5 7-5 7 5V28C53 15.5 45 6 32 6z" fill="#ececf1"/>
+  <circle cx="24" cy="28" r="4.5" fill="#0f1014"/><circle cx="40" cy="28" r="4.5" fill="#0f1014"/></symbol></defs></svg>
+
+<section class="screen" id="s-login">
+  <div class="center">
+    <svg class="ghost"><use href="#ghost"/></svg>
+    <h2 style="margin:0">Sightgeist</h2>
+    <p>Your assistant on every device. One conversation and one memory, on your phone, the web and your computer.</p>
+    <button class="big" id="signin">Sign in with Google</button>
+    <p id="login-msg"></p>
+  </div>
+</section>
+
+<section class="screen" id="s-chat">
+  <header>
+    <h1><svg width="22" height="22"><use href="#ghost"/></svg>Sightgeist</h1>
+    <button class="icon" id="open-settings" title="Settings" aria-label="Settings">⚙︎</button>
+  </header>
+  <div id="log"></div>
+  <form id="send">
+    <textarea id="text" rows="1" placeholder="Message Sightgeist" autocomplete="off"></textarea>
+    <button class="go" aria-label="Send">➤</button>
+  </form>
+</section>
+
+<section class="screen" id="s-settings">
+  <header>
+    <button class="icon" id="close-settings" aria-label="Back">←</button>
+    <h1>Settings</h1>
+  </header>
+  <div class="pane">
+    <div class="box"><h3>Account</h3><p id="who"></p></div>
+    <div class="box">
+      <h3>Sarvam API key</h3>
+      <p id="key-state"></p>
+      <div class="row"><input type="password" id="key" placeholder="Paste your key" autocomplete="off"><button class="btn primary" id="key-save">Save</button></div>
+      <p>Saved encrypted on your Sightgeist account, so all your devices use it. Get one free at <a href="https://dashboard.sarvam.ai" target="_blank" style="color:var(--accent)">dashboard.sarvam.ai</a>.</p>
+      <div class="err" id="key-err"></div>
+    </div>
+    <div class="box">
+      <h3>Google Calendar</h3>
+      <p id="cal-state"></p>
+      <div class="row"><button class="btn" id="cal">Connect</button></div>
+    </div>
+    <div class="box">
+      <h3>Check-ins</h3>
+      <p>Sightgeist messages you in the morning, afternoon, evening and night, and when a meeting is about to start. Never between 11 PM and 7 AM.</p>
+      <label class="row"><input type="checkbox" id="proactive"> Send me check-ins</label>
+    </div>
+    <div class="box"><div class="row"><button class="btn" id="signout">Sign out</button></div></div>
+  </div>
+</section>
+
+<script type="module">
+// One page for the web and the Android app. The Android app loads this from its own files, so it
+// talks to the API by full address, and signs in through the phone's browser (Google refuses
+// sign-in inside an app's web view).
+const API = location.hostname.endsWith("wingit.tech") || location.hostname === "localhost" && location.port === "8799"
+  ? location.origin : "https://sightgeist.wingit.tech";
+const IN_APP = !!window.__TAURI__ || !!window.SightgeistAndroid;
+const $ = (id) => document.getElementById(id);
+let token = localStorage.getItem("sg-token");
+let last = 0, me = null, busy = false, timer = null;
+
+function show(name) {
+  for (const s of document.querySelectorAll(".screen")) s.classList.toggle("on", s.id === `s-${name}`);
+}
+
+async function api(path, opts = {}) {
+  const r = await fetch(API + path, { ...opts, headers: { "content-type": "application/json",
+    ...(token ? { authorization: `Bearer ${token}` } : {}), ...(opts.headers || {}) } });
+  if (r.status === 401) { signedOut(); throw new Error("signed out"); }
+  return r.json();
+}
+
+function signedOut() {
+  token = null;
+  localStorage.removeItem("sg-token");
+  clearInterval(timer);
+  $("log").innerHTML = "";
+  last = 0;
+  show("login");
+}
+
+// ---- sign-in ----
+const hash = new URLSearchParams(location.hash.slice(1));
+if (hash.get("token")) { token = hash.get("token"); localStorage.setItem("sg-token", token); }
+if (hash.size) history.replaceState(null, "", location.pathname);
+
+$("signin").onclick = async () => {
+  if (!IN_APP) { location.href = `${API}/auth/google`; return; }
+  const { code, url } = await fetch(`${API}/auth/login`, { method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ device: "android" }) }).then((r) => r.json());
+  openOutside(url);
+  $("login-msg").textContent = "Finish signing in in your browser, then come back here.";
+  for (let i = 0; i < 200; i++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    const r = await fetch(`${API}/auth/login/poll?code=${code}`).then((r) => r.json()).catch(() => ({}));
+    if (r.token) { token = r.token; localStorage.setItem("sg-token", token); $("login-msg").textContent = ""; return start(); }
+    if (r.error) break;
+  }
+  $("login-msg").textContent = "That took too long. Tap Sign in to try again.";
+};
+
+function openOutside(url) {
+  if (window.SightgeistAndroid?.openUrl) return window.SightgeistAndroid.openUrl(url);
+  if (window.__TAURI__?.opener) return window.__TAURI__.opener.openUrl(url);
+  window.open(url, "_blank");
+}
+
+// ---- chat ----
+function esc(s) { return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]); }
+function md(s) {
+  return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<i>$2</i>")
+    .replace(/`([^`]+)`/g, "<code>$1</code>");
+}
+
+function add(m) {
+  if (m.id <= last) return;
+  last = m.id;
+  $("log").querySelector(".empty")?.remove();
+  const el = document.createElement("div");
+  el.className = `msg ${m.role}${m.kind === "nudge" ? " nudge" : ""}`;
+  const meta = m.meta || {};
+  el.innerHTML = (meta.title ? `<div class="t">${esc(meta.title)}</div>` : "") + md(m.text || "");
+  if (meta.actions?.length) {
+    const acts = document.createElement("div");
+    acts.className = "acts";
+    for (const a of meta.actions) {
+      if (a.url && /^https:\/\//.test(a.url)) {
+        const link = document.createElement("a");
+        link.href = a.url; link.target = "_blank"; link.rel = "noopener"; link.textContent = a.label;
+        if (IN_APP) link.onclick = (e) => { e.preventDefault(); openOutside(a.url); };
+        acts.append(link);
+      } else if (a.prompt) {
+        const b = document.createElement("button");
+        b.textContent = a.label;
+        b.onclick = () => send(a.prompt);
+        acts.append(b);
+      }
+    }
+    el.append(acts);
+  }
+  if (m.role === "user" && meta.device && meta.device !== "web" && meta.device !== "android") {
+    el.insertAdjacentHTML("beforeend", `<div class="dev">from your ${meta.device === "mac" ? "Mac" : meta.device === "windows" ? "PC" : meta.device}</div>`);
+  }
+  $("log").append(el);
+}
+
+function toBottom() { const l = $("log"); l.scrollTop = l.scrollHeight; }
+
+async function poll() {
+  if (busy) return;
+  try {
+    const { messages } = await api(`/api/messages${last ? `?after=${last}` : ""}`);
+    if (messages.length) { messages.forEach(add); toBottom(); }
+  } catch {}
+}
+
+async function send(text) {
+  text = text.trim();
+  if (!text || busy) return;
+  busy = true;
+  const tmp = document.createElement("div");
+  tmp.className = "msg user";
+  tmp.textContent = text;
+  const dots = document.createElement("div");
+  dots.className = "typing";
+  dots.textContent = "Sightgeist is thinking…";
+  $("log").append(tmp, dots);
+  toBottom();
+  try {
+    const r = await api("/api/chat", { method: "POST", body: JSON.stringify({ text }) });
+    tmp.remove(); dots.remove();
+    if (r.messages) r.messages.forEach(add);
+    else add({ id: last + 0.001, role: "assistant", text: r.error || "Something went wrong.", meta: {} });
+  } catch {
+    dots.textContent = "Couldn't reach Sightgeist. Check your internet and try again.";
+  }
+  busy = false;
+  toBottom();
+}
+
+$("send").onsubmit = (e) => { e.preventDefault(); const t = $("text").value; $("text").value = ""; grow(); send(t); };
+$("text").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey && !matchMedia("(pointer: coarse)").matches) { e.preventDefault(); $("send").requestSubmit(); }
+});
+function grow() { const t = $("text"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 140) + "px"; }
+$("text").addEventListener("input", grow);
+
+// ---- settings ----
+async function refreshMe() {
+  me = await api("/api/me");
+  $("who").textContent = `${me.name || ""} · ${me.email}`;
+  $("key-state").innerHTML = me.key ? '<span class="ok">✓ Your key is saved.</span>'
+    : me.builtin ? "Using Sightgeist's shared key for now. Add your own so you never hit its limits." : "No key yet: add one to start chatting.";
+  $("cal-state").innerHTML = me.calendar ? '<span class="ok">✓ Connected (read-only).</span>' : "Lets check-ins mention what's on your day.";
+  $("cal").textContent = me.calendar ? "Disconnect" : "Connect";
+  $("proactive").checked = me.prefs.proactive !== false;
+}
+
+$("open-settings").onclick = async () => { show("settings"); refreshMe(); };
+$("close-settings").onclick = () => { show("chat"); toBottom(); };
+$("key-save").onclick = async () => {
+  $("key-err").textContent = "";
+  const r = await api("/api/key", { method: "POST", body: JSON.stringify({ key: $("key").value }) });
+  if (r.error) $("key-err").textContent = r.error; else { $("key").value = ""; refreshMe(); }
+};
+$("cal").onclick = async () => {
+  if (me?.calendar) { await api("/api/calendar", { method: "DELETE" }); return refreshMe(); }
+  const url = `${API}/auth/google?calendar=1`;
+  if (IN_APP) { openOutside(url); $("cal-state").textContent = "Finish in your browser, then come back."; setTimeout(refreshMe, 15000); }
+  else location.href = url;
+};
+$("proactive").onchange = () => api("/api/me", { method: "POST", body: JSON.stringify({ prefs: { proactive: $("proactive").checked } }) });
+$("signout").onclick = async () => { await api("/api/logout", { method: "POST" }).catch(() => {}); signedOut(); };
+
+// ---- start ----
+async function start() {
+  show("chat");
+  try {
+    await api("/api/me", { method: "POST", body: JSON.stringify({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }) });
+    if (window.SightgeistAndroid?.pushToken) {
+      const t = window.SightgeistAndroid.pushToken();
+      if (t) api("/api/push", { method: "POST", body: JSON.stringify({ token: t }) });
+    }
+  } catch { return; }
+  await poll();
+  if (!last) $("log").innerHTML = '<p class="empty">Say hi. Sightgeist will also check in on its own through the day.</p>';
+  toBottom();
+  clearInterval(timer);
+  timer = setInterval(poll, 4000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+}
+
+if (token) start(); else show("login");
+</script>
+</body>
+</html>
