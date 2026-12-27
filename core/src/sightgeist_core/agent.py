@@ -603,6 +603,42 @@ class Agent:
 
     BROWSERS = ("zen", "arc", "ardia", "safari", "chrome", "firefox", "edge", "brave", "opera", "vivaldi", "orion", "dia", "comet")
 
+    def _running_browser(self) -> str:
+        try:
+            from AppKit import NSWorkspace
+            for a in NSWorkspace.sharedWorkspace().runningApplications():
+                n = a.localizedName() or ""
+                if a.activationPolicy() == 0 and any(b in n.lower() for b in self.BROWSERS):
+                    return n
+        except Exception:
+            pass
+        return ""
+
+    async def _front_is(self, word: str, wait: float = 8) -> bool:
+        """Wait until the browser page in front has `word` in its title. If Sightgeist (or another
+        app) took the front, bring the browser back. False if it never gets there."""
+        end = time.time() + wait
+        tried = False
+        while time.time() < end:
+            await asyncio.sleep(0.4)
+            try:
+                w, h = self.screen_size
+                await asyncio.to_thread(self.screen.snapshot, w, h)
+            except Exception:
+                continue
+            app = self.screen.app_name or ""
+            if any(b in app.lower() for b in self.BROWSERS):
+                self._last_browser = app
+                if word in (self.screen.window_title or "").lower():
+                    await asyncio.sleep(0.6)  # let the page finish taking the keyboard
+                    return True
+            elif not tried:
+                tried = True
+                name = getattr(self, "_last_browser", "") or self._running_browser()
+                if name:
+                    await asyncio.to_thread(actions.open_app, name)
+        return False
+
     async def _open_tab(self, word: str) -> str:
         """Is a page about `word` (e.g. "chess", "piano") already open in the browser in front?
         If it's the page in front, say so; if it's another tab, click that tab. "" = not open."""
@@ -612,6 +648,7 @@ class Agent:
             app = (self.screen.app_name or "").lower()
             if not any(b in app for b in self.BROWSERS):
                 return "", None
+            self._last_browser = self.screen.app_name
             if word in (self.screen.window_title or "").lower():
                 return "front", None
             for e in self.screen.elements.values():
@@ -1263,7 +1300,10 @@ class Agent:
                 return err
             if not (await self._open_tab("piano")):  # the piano already open in a tab: play there
                 actions.open_url(midi.PIANO_URL)
-            await asyncio.sleep(3.5)  # let the page load and take focus
+            # Never play into the wrong window (it would type the notes into Sightgeist's own bar).
+            if not await self._front_is("piano"):
+                return ("error: the piano page didn't come to the front, so nothing was played (the notes would "
+                        "have gone into another window). Ask the user to click the piano tab, then try again.")
             await self._hide_ink(emit)
             await emit({"type": "cursor", "label": f"Playing {len(ns)} notes"})
             stop = threading.Event()
