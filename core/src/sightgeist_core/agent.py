@@ -463,8 +463,7 @@ class Agent:
 
     def _page_words(self) -> list[str]:
         """Every word of text on screen, in reading order (the move list is in there)."""
-        text = self.screen.snapshot(*self.screen_size)
-        return [w for label in re.findall(r'"([^"]*)"', text) for w in label.split()]
+        return [w for t in self.screen.page_text() for w in t.split()]
 
     async def chess_turn(self, args: dict, emit: Emit) -> str:
         if not self._board:

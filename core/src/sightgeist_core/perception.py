@@ -289,6 +289,33 @@ class Screen:
             return head + "\n(no readable elements: this app may not support Accessibility)"
         return head + "\n" + "\n".join(e.line() for e in found)
 
+    def page_text(self, max_nodes: int = 6000) -> list[str]:
+        """All text in the front window, in reading order, with no element cap and no visibility
+        filter (a chess move list scrolled half out of view still counts). Read-only."""
+        app = frontmost_app()
+        if app is None or not trusted():
+            return []
+        root = AXUIElementCreateApplication(app.processIdentifier())
+        window = _attr(root, "AXFocusedWindow") or _attr(root, "AXMainWindow")
+        out: list[str] = []
+        seen = 0
+
+        def walk(el, depth: int) -> None:
+            nonlocal seen
+            if depth > 60 or seen > max_nodes:
+                return
+            seen += 1
+            role = _attr(el, "AXRole") or ""
+            if role in ("AXStaticText", "AXCell", "AXButton", "AXGroup", "AXLink"):
+                t = _text(_attr(el, "AXValue")) or (_text(_attr(el, "AXTitle")) if role != "AXGroup" else "")
+                if t:
+                    out.append(t)
+            for child in _attr(el, "AXChildren") or []:
+                walk(child, depth + 1)
+        if window is not None:
+            walk(window, 0)
+        return out
+
     def signature(self) -> tuple:
         """Cheap fingerprint of what the user sees: app, window title, focused element.
 
