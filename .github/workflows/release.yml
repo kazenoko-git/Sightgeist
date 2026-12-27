@@ -93,7 +93,7 @@ jobs:
           releaseName: Sightgeist ${{ github.ref_type == 'tag' && github.ref_name || format('build {0}', github.run_number) }}
           releaseBody: |
             Windows: run the .msi or -setup.exe. macOS (Apple silicon): open the .dmg and drag Sightgeist to Applications.
-            The Mac build is not notarised yet: the first time, right-click Sightgeist → Open.
-            On first launch, paste your Sarvam API key (free at dashboard.sarvam.ai). It stays on your computer.
+            The Mac build is not notarised yet: if macOS says it can't be opened, press Done, then go to System Settings → Privacy & Security, scroll down and press Open Anyway (once).
+            On first launch, the Get started screen walks you through your Sarvam API key (free at dashboard.sarvam.ai; it stays on your computer) and the Mac permissions.
           releaseDraft: true
           prerelease: true
