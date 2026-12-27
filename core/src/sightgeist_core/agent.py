@@ -591,6 +591,25 @@ class Agent:
         await emit({"type": "reply", "text": reply, "after_tools": False, "spoken": False, "shown": cv, "side": True})
         self.turns.append([{"role": "user", "content": text}, {"role": "assistant", "content": reply}])
 
+    CAN_DO = (
+        "**I use your computer for you, step by step.** Opening apps is the least of it:\n"
+        "- 🌐 **Websites:** \"Search YouTube for lofi and play it\", \"Find the cheapest flight to Goa\"\n"
+        "- 📝 **Forms and documents:** \"Fill this form from my resume\", \"Read this PDF\"\n"
+        "- 👆 **Teach me:** \"Show me how to turn on dark mode\": I point at each step\n"
+        "- 🎹 **Play:** the piano, chess with you, 2048 by myself\n"
+        "- 🌏 **Translate** what's on screen into 10 Indian languages\n"
+        "- 👀 **Watch:** \"What's on my screen?\", live scores, \"tell me when it's done\"\n"
+        "- ⏰ **Remember and remind:** in the chat, also on your phone\n"
+        "Talk to me while I work: \"faster\", \"also mute it\", \"stop\".")
+    CAN_TRY = ["Search YouTube for lofi and play it", "Show me how to turn on dark mode", "Play Für Elise on the piano"]
+
+    async def _can_do(self, mode: str, emit: Emit) -> None:
+        if mode == "cv":
+            note = {"kind": "note", "id": "can-do", "text": self.CAN_DO, "choices": self.CAN_TRY}
+            self.marks[note["id"]] = note
+            await emit({"type": "draw", "mark": note})
+        await emit({"type": "reply", "text": self.CAN_DO, "after_tools": False, "spoken": False, "shown": mode == "cv"})
+
     async def _no_access_note(self, emit: Emit) -> None:
         """Accessibility off: don't leave it to the model (it tends to say "I can't click" and stop
         there). Show the fix on screen, every time, before it starts."""
@@ -822,6 +841,11 @@ class Agent:
             t = await self.title(text)
             if t and self.task == text:
                 await emit({"type": "task", "title": t})
+        if re.fullmatch(r"\s*(what (else )?can (you|u) do|what do (you|u) do|help|what are (you|u) able to do|"
+                        r"how can (you|u) help( me)?|what can sightgeist do)\s*[?!.]*\s*", text.lower()):
+            await self._can_do(mode, emit)
+            self.task = ""
+            return
         namer = asyncio.create_task(name()) if mode == "cv" else None
         if mode == "cv":
             await self._no_access_note(emit)
