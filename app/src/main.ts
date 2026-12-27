@@ -386,8 +386,16 @@ const send = connectCore((e) => {
     sendNow({ type: "hello", screen: [screen.width, screen.height] });
     reportBox();
     sendNow({ type: "connections" }); // a request made before the link was up was dropped
+    everUp = true;
   } else body.dataset.offline = "";
 });
+
+/** At launch the core takes a few seconds to start: say so instead of "isn't running". */
+const bootedAt = Date.now();
+let everUp = false;
+const downMsg = () => (!everUp && Date.now() - bootedAt < 45_000
+  ? "Starting up… try again in a few seconds."
+  : "Core isn't running. Restart Sightgeist.");
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
@@ -401,9 +409,9 @@ form.addEventListener("submit", (e) => {
     input.value = "";
     bubble("user", text, mode());
   } else if (expanded()) {
-    bubble("assistant", "Core isn't running. Restart Sightgeist.");
+    bubble("assistant", downMsg());
   } else {
-    emitTo("overlay", "draw", { kind: "note", id: "error", text: "Core isn't running. Restart Sightgeist." });
+    emitTo("overlay", "draw", { kind: "note", id: "error", text: downMsg() });
   }
 });
 
@@ -444,7 +452,7 @@ async function startListening() {
       if (!wav.size) return; // tapped but said nothing
       input.placeholder = "Transcribing…";
       if (!send({ type: "audio", audio: await toBase64(wav), filename: "speech.wav", mode: mode(), speak: speaking() }))
-        say("Core isn't running. Restart Sightgeist.");
+        say(downMsg());
     }, (rms) => body.style.setProperty("--level", String(Math.min(1, rms * 12))));
     body.dataset.listening = "";
   } catch (err) {
