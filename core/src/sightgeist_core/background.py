@@ -124,8 +124,7 @@ async def start(key: str, task: str, title: str, emit: Emit, mode: str) -> str:
                     "background": True})
         try:
             from . import account
-            if account.signed_in():
-                await account.share_nudge(body[:1500], f"Done: {title}")
+            account.share_nudge(f"Done: {title}", body[:1500])  # phone too, when signed in
         except Exception as e:
             log.debug("phone notify: %s", e)
         if files:
@@ -150,3 +149,32 @@ TOOL = {"type": "function", "function": {"name": "background_job", "description"
         "task": {"type": "string", "description": "the full job, self-contained: everything the worker needs to know (it can't see the chat or the screen), including the user's location/preferences if relevant"},
         "title": {"type": "string", "description": "2-5 word name, e.g. 'Laptops under ₹80k'"}},
         "required": ["task", "title"]}}}
+
+
+WATCH_TOOLS = [
+    {"type": "function", "function": {"name": "add_watch", "description":
+        "Keep watch on something for the user and report news with every good-morning and good-evening check-in "
+        "(\"keep a competition watch for ML competitions\", \"tell me when new open-source models come out\"). "
+        "A Sarvam-hosted agent with web search does the checking, even when this computer is off.",
+        "parameters": {"type": "object", "properties": {
+            "task": {"type": "string", "description": "what to watch, self-contained, with the user's interests and location if relevant"},
+            "title": {"type": "string", "description": "2-4 words"}}, "required": ["task", "title"]}}},
+    {"type": "function", "function": {"name": "list_watches", "description": "List what the user is watching.",
+                                      "parameters": {"type": "object", "properties": {}}}},
+    {"type": "function", "function": {"name": "stop_watch", "description": "Stop a watch by its id.",
+                                      "parameters": {"type": "object", "properties": {"id": {"type": "number"}}, "required": ["id"]}}},
+]
+
+
+async def watch(name: str, args: dict) -> str:
+    """Watches live in the account (the check-ins come from there), so they need sign-in."""
+    from . import account
+    if not account.signed_in():
+        return "error: watches need a Sightgeist account. Tell the user to sign in under Settings › Account first."
+    if name == "add_watch":
+        r = await account._call("POST", "/api/watches", json=args)
+    elif name == "stop_watch":
+        r = await account._call("DELETE", f"/api/watches/{int(args.get('id', 0))}")
+    else:
+        r = await account._call("GET", "/api/watches")
+    return (r or {}).get("result", "error: the account didn't answer")

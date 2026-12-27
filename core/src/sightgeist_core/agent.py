@@ -890,7 +890,7 @@ class Agent:
         from . import watchers as _w, games as _g, background as _bg
         if mode == "cv":
             tools = tools + _w.TOOLS + [_g.TOOL]
-        tools = tools + [_bg.TOOL]
+        tools = tools + [_bg.TOOL] + _bg.WATCH_TOOLS
         tools = tools + INFO_TOOLS + MEMORY_TOOLS + [media.TOOL] + documents.TOOLS + proactive.TOOLS + [meetings.TOOL] + connectors.tools()
         if search.available():
             tools = tools + SEARCH_TOOLS
@@ -1280,6 +1280,9 @@ class Agent:
                 return f"error: could not look at the screen ({str(e)[:160]})."
         if name == "chess_turn":
             return await self.chess_turn(args, emit)
+        if name in ("add_watch", "list_watches", "stop_watch"):
+            from . import background
+            return await background.watch(name, args)
         if name == "background_job":
             from . import background
             try:
