@@ -1,0 +1,244 @@
+// Persistent mode in the cloud: the same conversation, memory and reminders on every device,
+// and check-ins that arrive even when the user's computer is off.
+
+import { open, zoned, fromLocal, isoLocal } from "./util.js";
+import { calendarToken } from "./auth.js";
+import { notify } from "./push.js";
+
+const SARVAM = "https://api.sarvam.ai/v2/chat/completions";
+const MODEL = "sarvam-105b";
+const HISTORY = 30;
+
+export async function sarvamKey(env, user) {
+  return (await open(env, user.sarvam_key)) || env.SARVAM_KEY || null;
+}
+
+async function chat(key, messages, tools, maxTokens = 1200) {
+  const body = { model: MODEL, messages, max_tokens: maxTokens, reasoning_effort: "none" };
+  if (tools) Object.assign(body, { tools, tool_choice: "auto" });
+  const r = await fetch(SARVAM, { method: "POST", body: JSON.stringify(body),
+    headers: { "content-type": "application/json", "api-subscription-key": key } });
+  if (!r.ok) throw new Error(`Sarvam ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  return (await r.json()).choices[0].message;
+}
+
+function prefs(user) {
+  try { return { proactive: true, quiet: ["23:00", "07:00"], ...JSON.parse(user.prefs || "{}") }; } catch { return { proactive: true, quiet: ["23:00", "07:00"] }; }
+}
+
+export async function addMessage(env, userId, role, text, kind = "chat", meta = {}) {
+  const ts = Date.now();
+  const r = await env.DB.prepare("INSERT INTO messages (user_id, role, text, kind, meta, ts) VALUES (?, ?, ?, ?, ?, ?)")
+    .bind(userId, role, text, kind, JSON.stringify(meta), ts).run();
+  return { id: r.meta.last_row_id, role, text, kind, meta, ts };
+}
+
+async function facts(env, userId) {
+  const r = await env.DB.prepare("SELECT id, text FROM facts WHERE user_id = ? ORDER BY id DESC LIMIT 80").bind(userId).all();
+  return r.results;
+}
+
+// ---- Google Calendar (read-only) ----
+
+async function calendar(env, user, startMs, endMs) {
+  const refresh = await open(env, user.gcal);
+  if (!refresh) return null;
+  const token = await calendarToken(env, refresh);
+  if (!token) return null;
+  const q = new URLSearchParams({ timeMin: new Date(startMs).toISOString(), timeMax: new Date(endMs).toISOString(),
+    singleEvents: "true", orderBy: "startTime", maxResults: "15" });
+  const r = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?${q}`,
+    { headers: { authorization: `Bearer ${token}` } });
+  if (!r.ok) return null;
+  return (await r.json()).items || [];
+}
+
+function describe(events, tz) {
+  if (!events.length) return "Nothing on the calendar.";
+  return events.map((e) => {
+    const s = e.start?.dateTime ? zoned(Date.parse(e.start.dateTime), tz).clock : `${e.start?.date} (all day)`;
+    return `- ${s}: ${e.summary || "(no title)"}${e.location ? ` @ ${e.location}` : ""}`;
+  }).join("\n");
+}
+
+// ---- tools the cloud brain can use ----
+
+const TOOLS = [
+  { type: "function", function: { name: "remember", description: "Save a lasting fact about the user (preferences, people, plans) to memory.",
+    parameters: { type: "object", properties: { fact: { type: "string" } }, required: ["fact"] } } },
+  { type: "function", function: { name: "forget", description: "Delete remembered facts that contain these words.",
+    parameters: { type: "object", properties: { words: { type: "string" } }, required: ["words"] } } },
+  { type: "function", function: { name: "set_reminder", description: "Remind the user later. Give minutes_from_now for relative times (\"in 20 minutes\"), or at as local time YYYY-MM-DDTHH:MM.",
+    parameters: { type: "object", properties: { text: { type: "string" }, minutes_from_now: { type: "number" }, at: { type: "string" } }, required: ["text"] } } },
+  { type: "function", function: { name: "list_reminders", description: "List the user's upcoming reminders.", parameters: { type: "object", properties: {} } } },
+  { type: "function", function: { name: "cancel_reminder", description: "Cancel a reminder by its id.",
+    parameters: { type: "object", properties: { id: { type: "number" } }, required: ["id"] } } },
+  { type: "function", function: { name: "calendar_events", description: "Read the user's Google Calendar between two local times (YYYY-MM-DDTHH:MM).",
+    parameters: { type: "object", properties: { start: { type: "string" }, end: { type: "string" } }, required: ["start", "end"] } } },
+];
+
+async function runTool(env, user, name, a) {
+  const tz = user.tz || "Asia/Kolkata";
+  if (name === "remember") {
+    const text = String(a.fact || "").trim().slice(0, 500);
+    if (text) await env.DB.prepare("INSERT INTO facts (user_id, text, ts) VALUES (?, ?, ?)").bind(user.id, text, Date.now()).run();
+    return "Saved.";
+  }
+  if (name === "forget") {
+    const words = String(a.words || "").toLowerCase().split(/\s+/).filter((w) => w.length > 2);
+    if (!words.length) return "Nothing matched.";
+    const gone = (await facts(env, user.id)).filter((f) => words.every((w) => f.text.toLowerCase().includes(w)));
+    for (const f of gone) await env.DB.prepare("DELETE FROM facts WHERE id = ? AND user_id = ?").bind(f.id, user.id).run();
+    return gone.length ? `Forgot: ${gone.map((f) => f.text).join("; ")}` : "Nothing matched.";
+  }
+  if (name === "set_reminder") {
+    const due = a.minutes_from_now != null ? Date.now() + Number(a.minutes_from_now) * 60000 : fromLocal(a.at, tz);
+    if (!due || Number.isNaN(due)) return "I couldn't tell when. Ask the user for a time.";
+    const r = await env.DB.prepare("INSERT INTO reminders (user_id, text, due) VALUES (?, ?, ?)").bind(user.id, String(a.text).slice(0, 300), due).run();
+    return `Reminder ${r.meta.last_row_id} set for ${zoned(due, tz).clock}.`;
+  }
+  if (name === "list_reminders") {
+    const r = await env.DB.prepare("SELECT id, text, due FROM reminders WHERE user_id = ? AND done = 0 ORDER BY due").bind(user.id).all();
+    return r.results.length ? r.results.map((x) => `${x.id}: ${x.text} (${zoned(x.due, tz).clock})`).join("\n") : "No reminders.";
+  }
+  if (name === "cancel_reminder") {
+    const r = await env.DB.prepare("UPDATE reminders SET done = 1 WHERE id = ? AND user_id = ?").bind(a.id, user.id).run();
+    return r.meta.changes ? "Cancelled." : "No such reminder.";
+  }
+  if (name === "calendar_events") {
+    const ev = await calendar(env, user, fromLocal(a.start, tz) || Date.now(), fromLocal(a.end, tz) || Date.now() + 86400000);
+    return ev ? describe(ev, tz) : "Google Calendar isn't connected. They can connect it in Sightgeist's settings on the web or phone.";
+  }
+  return "Unknown tool.";
+}
+
+function system(user, known) {
+  const tz = user.tz || "Asia/Kolkata";
+  return `You are Sightgeist, the user's friendly assistant, chatting in the Sightgeist app on their phone or the web.
+Keep replies short and warm. Reply in the language of the user's latest message: English gets English; only if they write Hindi in Latin letters (Hinglish) reply in Hinglish. Markdown is fine.
+Right now it is ${zoned(Date.now(), tz).clock} (${tz}, ${isoLocal(Date.now(), tz)}).
+You can remember facts, set and cancel reminders${user.gcal ? " and read their Google Calendar" : ""}. On this device you cannot see or control the computer; if they want that, tell them to use Computer mode on their Mac or PC.
+When the user tells you something lasting about themselves, call remember.
+${known.length ? "What you know about the user:\n- " + known.map((f) => f.text).join("\n- ") : ""}`;
+}
+
+// One user turn: store it, think (with tools), store and return the reply.
+export async function turn(env, user, text, device) {
+  const key = await sarvamKey(env, user);
+  const mine = await addMessage(env, user.id, "user", text, "chat", { device });
+  if (!key) {
+    const r = await addMessage(env, user.id, "assistant", "Add your Sarvam API key in Settings first, then ask again.");
+    return [mine, r];
+  }
+  const hist = (await env.DB.prepare("SELECT role, text, kind, meta FROM messages WHERE user_id = ? ORDER BY id DESC LIMIT ?")
+    .bind(user.id, HISTORY).all()).results.reverse();
+  const messages = [{ role: "system", content: system(user, await facts(env, user.id)) },
+    ...hist.map((m) => ({ role: m.role, content: m.kind === "nudge" ? `(You messaged them first) ${m.text}` : m.text }))];
+  let reply = "";
+  for (let i = 0; i < 5; i++) {
+    const msg = await chat(key, messages, TOOLS);
+    if (!msg.tool_calls?.length) { reply = (msg.content || "").trim(); break; }
+    messages.push({ role: "assistant", content: msg.content || "", tool_calls: msg.tool_calls });
+    for (const c of msg.tool_calls) {
+      let args = {};
+      try { args = JSON.parse(c.function.arguments || "{}"); } catch {}
+      messages.push({ role: "tool", tool_call_id: c.id, content: await runTool(env, user, c.function.name, args) });
+    }
+  }
+  const r = await addMessage(env, user.id, "assistant", reply || "Done.");
+  return [mine, r];
+}
+
+// ---- proactive: runs from the cron trigger every minute ----
+
+const SLOTS = [["morning", 8, 30, 11], ["afternoon", 13, 30, 16], ["evening", 18, 30, 20], ["night", 21, 30, 23]];
+const ASK = {
+  morning: "Give the day's brief: what's on today (with times). End with one question about their plan for today.",
+  afternoon: "A light midday check: what's still ahead today. End with one question, e.g. how the morning went or what they need help with next.",
+  evening: "An evening check: what's left today and anything early tomorrow. End with one question about how the day went or what to wrap up.",
+  night: "A short night check: tomorrow's first commitments and anything to prepare. End with one gentle question, e.g. whether they want a reminder or a plan for tomorrow.",
+};
+
+function quiet(p, hm) {
+  const [s, e] = p.quiet || ["23:00", "07:00"];
+  return s > e ? s <= hm || hm < e : s <= hm && hm < e;
+}
+
+async function nudge(env, user, text, meta) {
+  const m = await addMessage(env, user.id, "assistant", text, "nudge", meta);
+  await notify(env, user.id, meta.title || "Sightgeist", text).catch(() => {});
+  return m;
+}
+
+export async function tick(env, now = Date.now()) {
+  // Reminders first: they're urgent and ignore quiet hours.
+  const due = (await env.DB.prepare(
+    "SELECT r.id, r.text, r.user_id FROM reminders r WHERE r.done = 0 AND r.due <= ? LIMIT 50").bind(now).all()).results;
+  for (const r of due) {
+    await env.DB.prepare("UPDATE reminders SET done = 1 WHERE id = ?").bind(r.id).run();
+    await nudge(env, { id: r.user_id }, r.text, { title: "⏰ Reminder", urgent: true, actions: [
+      { label: "Snooze 10 min", prompt: `Remind me again in 10 minutes: ${r.text}` }, { label: "Done", prompt: `Done: ${r.text}` }] });
+  }
+  if (new Date(now).getUTCMinutes() % 5) return; // check-ins and meetings every 5 minutes
+
+  const users = (await env.DB.prepare("SELECT * FROM users").all()).results;
+  await Promise.all(users.map((u) => proactive(env, u, now).catch((e) => console.log("proactive", u.id, e.message))));
+}
+
+async function proactive(env, user, now) {
+  const p = prefs(user);
+  if (p.proactive === false) return;
+  const tz = user.tz || "Asia/Kolkata";
+  const z = zoned(now, tz);
+  let st = {};
+  try { st = JSON.parse(user.state || "{}"); } catch {}
+  st.seen = st.seen || [];
+  let changed = false;
+
+  // A meeting within 15 minutes, once per meeting (urgent: ignores quiet hours).
+  if (user.gcal) {
+    const ev = (await calendar(env, user, now, now + 15 * 60000)) || [];
+    for (const e of ev) {
+      const start = e.start?.dateTime;
+      const k = `cal:${e.id}:${start}`;
+      if (!start || st.seen.includes(k) || e.status === "cancelled") continue;
+      st.seen.push(k);
+      changed = true;
+      const mins = Math.max(0, Math.round((Date.parse(start) - now) / 60000));
+      const title = e.summary || "(no title)";
+      const link = e.hangoutLink;
+      await nudge(env, user, e.location || "", { title: `${title} ${mins <= 1 ? "starts now" : `in ${mins} min`}`, urgent: true,
+        actions: link ? [{ label: "Join", url: link }] : [] });
+    }
+  }
+
+  // Check-ins: once per slot per day, from the slot's start time until its end.
+  const slot = SLOTS.find(([, h, m, end]) => (z.hh > h || (z.hh === h && z.mm >= m)) && z.hh < end);
+  st.checkins = st.checkins || {};
+  if (slot && st.checkins[slot[0]] !== z.date && !quiet(p, z.hm)) {
+    st.checkins[slot[0]] = z.date;
+    changed = true;
+    const key = await sarvamKey(env, user);
+    if (key) {
+      const parts = [];
+      if (user.gcal) {
+        const tomorrowNoon = fromLocal(`${zoned(now + 86400000, tz).date}T12:00`, tz);
+        const ev = await calendar(env, user, now, tomorrowNoon);
+        if (ev) parts.push("Calendar (now until tomorrow noon):\n" + describe(ev, tz));
+      }
+      const known = await facts(env, user.id);
+      if (known.length) parts.push("What you know about the user:\n- " + known.slice(0, 12).map((f) => f.text).join("\n- "));
+      const msg = await chat(key, [{ role: "user", content:
+        `You are Sightgeist, the user's assistant, starting a conversation on your own (${slot[0]}, ${z.clock}). ${ASK[slot[0]]} ` +
+        "Talk like a friend who has their back: 2 or 3 sentences, under 50 words, plain text, no headings, no greeting with the date or time, " +
+        "use 12-hour times, don't invent anything not below, and don't mention these instructions.\n\n" +
+        (parts.join("\n\n").slice(0, 6000) || "(no calendar connected)") }], null, 300);
+      const text = (msg.content || "").trim();
+      if (text) await nudge(env, user, text, { title: `Good ${slot[0] === "night" ? "night" : slot[0]}`, checkin: slot[0] });
+    }
+  }
+  if (changed) {
+    st.seen = st.seen.slice(-200);
+    await env.DB.prepare("UPDATE users SET state = ? WHERE id = ?").bind(JSON.stringify(st), user.id).run();
+  }
+}
