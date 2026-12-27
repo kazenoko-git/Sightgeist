@@ -4,7 +4,7 @@
       "binaries/sightgeist-core"
     ],
     "macOS": {
-      "signingIdentity": "-",
+      "signingIdentity": "Sightgeist Dev",
       "hardenedRuntime": false
     }
   }
