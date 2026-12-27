@@ -20,6 +20,8 @@ POWERS = {2 ** i for i in range(1, 18)}
 
 # ---- reading the board ----
 
+_anchor: dict = {}  # the board's top-left tile centre and cell size, learnt across reads
+
 
 def read_board(screen, screen_size) -> list[list[int]] | None:
     """The 4x4 board from the front window's elements: numbered tiles, placed by position."""
@@ -40,7 +42,16 @@ def read_board(screen, screen_size) -> list[list[int]] | None:
     cell = max(cell, span_x / 3 if span_x > 2 * cell else cell, span_y / 3 if span_y > 2 * cell else cell)
     # Anchor the grid so every tile lands in 0..3: use the minimum centre, and if the spread is
     # under 3 cells, the board's other columns are empty (we can't see them), which is fine.
-    x0, y0 = xs[0], ys[0]
+    # Remember the board's edges across reads: once tiles have touched the left/top edge the grid
+    # is exact; until then, a far tile tells us the true edge is further left/up.
+    a = _anchor
+    if a.get("cell") and abs(a["cell"] - cell) > cell * 0.3:
+        a.clear()  # a different board (zoomed, other page)
+    a["cell"] = cell
+    a["x0"] = min(a.get("x0", xs[0]), xs[0])
+    a["y0"] = min(a.get("y0", ys[0]), ys[0])
+    x0 = max(a["x0"], xs[-1] - 3 * cell)
+    y0 = max(a["y0"], ys[-1] - 3 * cell)
     board = [[0] * 4 for _ in range(4)]
     for cx, cy, v, _ in tiles:
         c, r = round((cx - x0) / cell), round((cy - y0) / cell)
@@ -144,6 +155,7 @@ async def play_2048(screen, screen_size, press, seconds: float = 60, pace: float
                     should_stop=lambda: False) -> str:
     """Read, think, act, until the time's up, the game ends or the user says something.
     pace: seconds to wait between moves (0 = as fast as the page can show them)."""
+    _anchor.clear()
     t0, moves, misses, top = time.time(), 0, 0, 0
     last = None
     while time.time() - t0 < seconds:
@@ -164,7 +176,10 @@ async def play_2048(screen, screen_size, press, seconds: float = 60, pace: float
             await asyncio.sleep(0.05)
             last = None
             continue
-        d = best_move(board)
+        # The first moves teach the reader where the board's edges are: tiles slide against them.
+        d = ("left", "up")[moves] if moves < 2 else best_move(board)
+        if d and move(board, d)[0] == board:
+            d = best_move(board)
         if d is None:
             return f"Game over after {moves} moves. Best tile {top}."
         await asyncio.to_thread(press, d)
