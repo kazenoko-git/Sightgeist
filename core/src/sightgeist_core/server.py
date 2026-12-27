@@ -341,7 +341,7 @@ def _exit_with_parent() -> None:
 
     def watch() -> None:
         while alive():
-            time.sleep(2)
+            time.sleep(0.5)
         log.info("app is gone: core exiting")
         os._exit(0)
     threading.Thread(target=watch, daemon=True).start()
