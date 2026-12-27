@@ -294,11 +294,20 @@ async def calendar_events(start: str | None = None, end: str | None = None, quer
     out = []
     for e in items:
         s, f = e.get("start", {}), e.get("end", {})
-        when = s.get("dateTime", s.get("date", ""))[:16].replace("T", " ")
-        till = f.get("dateTime", "")[11:16]
+        when = _local(s["dateTime"]) if s.get("dateTime") else s.get("date", "")
+        till = _local(f["dateTime"])[11:16] if f.get("dateTime") else ""
         where = f" @ {e['location']}" if e.get("location") else ""
         out.append(f"- {when}{'–' + till if till else ' (all day)'} | {e.get('summary', '(no title)')}{where}")
     return "\n".join(out)
+
+
+def _local(iso: str) -> str:
+    """'2026-12-27T03:30:00Z' -> '2026-12-27 09:00' in this computer's time zone (calendars may answer in UTC)."""
+    from datetime import datetime
+    try:
+        return datetime.fromisoformat(iso.replace("Z", "+00:00")).astimezone().strftime("%Y-%m-%d %H:%M")
+    except ValueError:
+        return iso[:16].replace("T", " ")
 
 
 def _offset() -> str:
