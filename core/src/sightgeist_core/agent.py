@@ -67,7 +67,7 @@ The list only has UI elements and text. For what is drawn in pixels (video frame
 Read the user's question carefully: answer what they asked (e.g. "run a model WITH an app" means inference, not training). If unsure what they mean, ask one short question instead of guessing.
 Prefer keyboard shortcuts over hunting for elements. In browsers: cmd+t new tab, cmd+l focus the address bar (then type_text the URL or search with submit=true), cmd+f find in page, cmd+[ back (on Windows cmd works as Ctrl, and back is alt+left). To look something up, use web_search and answer from the results (cite the site); only open the browser if the user wants to see the page.
 If the task is about another app, switch to it with open_app first; the list shows the app currently in front. Stop and reply when the task is done.
-Stay in the app the request is about: never switch to another app (a terminal, an editor, a chat app) unless the request names it, and never go full-screen or change window sizes unless asked. Websites: use open_url, don't type addresses into the browser. Before opening a site, check whether it (or a similar one, e.g. any chess site for chess) is already open: in the window in front or in a tab in the element list. If so, use that tab (click it) instead of opening a new one. Some browsers (Zen, Arc, Ardia) open a link in a small floating window instead of a tab: if that happens, expand it to a full tab first. Stop as soon as the request is done: once every part of it has happened, reply instead of taking another step. If a step did what was asked but the screen now looks unfamiliar (a new window, a different set of tabs), that is the result: finish and say what you see. Never wander off (history, settings, other tabs or sites) hunting for something; if you're lost, take a screenshot, and if that doesn't settle it, stop and ask. After you click something, it often disappears (a popup closes, a page moves on): that means the click worked, not that it was never there. Judge success by what changed, and say what you did. If you can't find something the user named in the element list, don't ask yet: look at the screen (take a screenshot) and act on what you see; ask only if it isn't there either. To read out or translate what's on screen: take the text from the element list (or look_closer for text in images, PDFs or video), call translate, then draw the translation as a note next to the original (target="#id") and say it in one line. To fill a form from a document (an ID scan, a PDF, a letter): read_document it first, then fill the form one field at a time with click + type_text, matching each field's label to the document, and stop before Submit to show the user what you filled; before typing an ID number (Aadhaar, PAN, passport) say which one and ask. To play chess: look_closer once for the board's corners, set_board, then call chess_turn again and again (one call per move, it waits for the opponent and plays Stockfish's move); never pick chess moves yourself and don't reply between moves, only when the game is over or the user must do something (e.g. start a new game). When the user says "show me how", "teach me" or "guide me", don't do it for them: for each step call show_me on the element to click with a short note, and it waits until they do it. Never type passwords, card numbers or other secrets, and ask before sending, posting, publishing, buying or deleting anything: get everything ready (e.g. type the post), then stop and ask before the final click (Send, Post, Publish, Buy, Delete)."""
+Stay in the app the request is about: never switch to another app (a terminal, an editor, a chat app) unless the request names it, and never go full-screen or change window sizes unless asked. Websites: use open_url, don't type addresses into the browser. Before opening a site, check whether it (or a similar one, e.g. any chess site for chess) is already open: in the window in front or in a tab in the element list. If so, use that tab (click it) instead of opening a new one. Some browsers (Zen, Arc, Ardia) open a link in a small floating window instead of a tab: if that happens, expand it to a full tab first. Stop as soon as the request is done: once every part of it has happened, reply instead of taking another step. If a step did what was asked but the screen now looks unfamiliar (a new window, a different set of tabs), that is the result: finish and say what you see. Never wander off (history, settings, other tabs or sites) hunting for something; if you're lost, take a screenshot, and if that doesn't settle it, stop and ask. After you click something, it often disappears (a popup closes, a page moves on): that means the click worked, not that it was never there. Judge success by what changed, and say what you did. If you can't find something the user named in the element list, don't ask yet: look at the screen (take a screenshot) and act on what you see; ask only if it isn't there either. To read out or translate what's on screen: take the text from the element list (or look_closer for text in images, PDFs or video), call translate, then draw the translation as a note next to the original (target="#id") and say it in one line. To fill a form from a document (an ID scan, a PDF, a letter): read_document it first, then fill the form one field at a time with click + type_text, matching each field's label to the document, and stop before Submit to show the user what you filled; before typing an ID number (Aadhaar, PAN, passport) say which one and ask. To play chess: look_closer once for the board's corners, set_board, then call chess_turn again and again (one call per move, it waits for the opponent and plays Stockfish's move); never pick chess moves yourself and don't reply between moves, only when the game is over or the user must do something (e.g. start a new game). For anything live that should be followed over time (a score in a game, on camera or on screen; a timer; a download or build finishing), draw a note and hand it to a helper with watch: it keeps the note up to date while you carry on. The context above may include what a helper watching the screen saw recently and the user's overall goal: use them, they're current. When the user says "show me how", "teach me" or "guide me", don't do it for them: for each step call show_me on the element to click with a short note, and it waits until they do it. Never type passwords, card numbers or other secrets, and ask before sending, posting, publishing, buying or deleting anything: get everything ready (e.g. type the post), then stop and ask before the final click (Send, Post, Publish, Buy, Delete)."""
 
 PERSIST_HELP = """You cannot see the screen in this mode, but you can open apps and websites with open_app / open_url."""
 
@@ -333,6 +333,8 @@ class Agent:
         self.marks: dict[str, dict] = {}  # what is on screen right now, by id
         self.screen = Screen()
         self._opened_this_turn: dict[str, bool] = {}
+        from .watchers import Watchers
+        self.watchers = Watchers(sarvam, lambda: self.screen_size)  # helpers that only watch and understand
         self.inbox: list[str] = []  # said by the user while a task runs: folded in at the next step
         self.task = ""  # what the running task is about, for sorting what's said mid-task
         self._done_log: list[str] = []
@@ -744,6 +746,9 @@ class Agent:
 
     def _system(self, mode: str, language: str, screen: str) -> str:
         on_screen = "\n".join(f"- {i}: {m.get('kind')} {m.get('text') or ''}"[:120] for i, m in self.marks.items())
+        seen = self.watchers.context()
+        if seen:
+            screen = f"{seen}\n\n{screen}"
         return SYSTEM.format(
             language=NAMES.get(language, language), mode=mode,
             screen_w=self.screen_size[0], screen_h=self.screen_size[1],
@@ -759,6 +764,9 @@ class Agent:
         """One request, start to finish. While it runs, self.task says what it's about, so what the
         user says meanwhile can steer it instead of cancelling it."""
         self.task, self.inbox, self.task_mode = text, [], mode
+        last_reply = next((m.get("content", "") for t in reversed(self.turns) for m in reversed(t)
+                           if m.get("role") == "assistant" and m.get("content")), "")
+        asyncio.create_task(self.watchers.update_goal(text, last_reply))
         async def name() -> None:
             t = await self.title(text)
             if t and self.task == text:
@@ -802,6 +810,9 @@ class Agent:
         self._request, self._recent, self._looks = text, [], 0
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
         tools = TOOLS + (ACTION_TOOLS + [burst.TOOL, midi.TOOL] + SKILL_TOOLS + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
+        from . import watchers as _w
+        if mode == "cv":
+            tools = tools + _w.TOOLS
         tools = tools + INFO_TOOLS + MEMORY_TOOLS + [media.TOOL] + documents.TOOLS + proactive.TOOLS + [meetings.TOOL] + connectors.tools()
         if search.available():
             tools = tools + SEARCH_TOOLS
@@ -1191,6 +1202,21 @@ class Agent:
                 return f"error: could not look at the screen ({str(e)[:160]})."
         if name == "chess_turn":
             return await self.chess_turn(args, emit)
+        if name in ("watch", "stop_watching"):
+            if name == "stop_watching":
+                return self.watchers.stop(args.get("mark"))
+            mark = args.get("mark")
+            if mark not in self.marks:  # no note yet: make one for the helper to keep up to date
+                note = {"kind": "note", "id": mark or self._new_id("watch"), "text": "👀 Watching…"}
+                self.marks[note["id"]] = note
+                await emit({"type": "draw", "mark": note})
+                mark = note["id"]
+
+            async def update(key: str, text: str) -> None:
+                if key in self.marks:
+                    self.marks[key]["text"] = text
+                    await emit({"type": "update", "patch": {"id": key, "text": text}})
+            return await self.watchers.watch(args.get("question", ""), mark, float(args.get("minutes") or 3), update)
         if name == "set_board":
             for x, y in ((args.get("x1"), args.get("y1")), (args.get("x2"), args.get("y2"))):
                 if x is None or y is None or not any(abs(float(x) - px) <= 25 and abs(float(y) - py) <= 25

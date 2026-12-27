@@ -133,6 +133,7 @@ async def ws(socket: WebSocket) -> None:
                         watcher.append(asyncio.create_task(proactive.run(emit, sarvam.chat, agent.said_unprompted)))
                         from . import account
                         watcher.append(asyncio.create_task(account.run(emit, agent.said_elsewhere)))
+                        watcher.append(asyncio.create_task(agent.watchers.run()))  # understands the screen as it changes
                     agent.screen_size = tuple(msg.get("screen", agent.screen_size))
                     if sys.platform == "win32":
                         from .actions_win import set_logical_width
