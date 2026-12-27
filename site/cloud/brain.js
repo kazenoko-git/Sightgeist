@@ -292,11 +292,15 @@ async function proactive(env, user, now) {
         if (ev) parts.push("Calendar (now until tomorrow noon):\n" + describe(ev, tz));
       }
       const known = await facts(env, user.id);
-      if (known.length) parts.push("What you know about the user:\n- " + known.slice(0, 12).map((f) => f.text).join("\n- "));
+      if (known.length) parts.push("Background facts about the user (saved at different times; NOT a schedule. A date in a fact is " +
+        "that date, never \"today\" or \"tomorrow\" unless it matches the dates above):\n- " + known.slice(0, 12).map((f) => f.text).join("\n- "));
+      const day = (t) => new Date(t).toLocaleDateString("en-IN", { timeZone: tz, weekday: "long", day: "numeric", month: "long", year: "numeric" });
+      parts.unshift(`Today is ${day(now)}. Tomorrow is ${day(now + 86400000)}. Only say "today" or "tomorrow" for something dated exactly then; ` +
+        "for any other date, say the date (\"on 7 January\"). If you're not sure when something is, don't put a day on it.");
       const msg = await chat(key, [{ role: "user", content:
         `You are Sightgeist, the user's assistant, starting a conversation on your own (${slot[0]}, ${z.clock}). ${ASK[slot[0]]} ` +
-        (news.length ? "Talk like a friend who has their back: the watch news first, in short paragraphs (under 140 words in all), then one line about their day. Plain text, no headings, no greeting with the date or time, "
-          : "Talk like a friend who has their back: 2 or 3 sentences, under 50 words, plain text, no headings, no greeting with the date or time, ") +
+        (news.length ? "Talk like a friend who has their back: the watch news first, in short paragraphs (under 140 words in all), then one line about their day. Plain text, no headings, don't state the time or date, "
+          : "Talk like a friend who has their back: 2 or 3 sentences, under 50 words, plain text, no headings, don't state the time or date, ") +
         "use 12-hour times, don't invent anything not below, and don't mention these instructions.\n\n" +
         (parts.join("\n\n").slice(0, 6000) || "(no calendar connected)") }], null, news.length ? 700 : 300);
       const text = (msg.content || "").trim();
