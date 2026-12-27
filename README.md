@@ -13,7 +13,7 @@ Built for the [Sarvam Year-End Hackathon 2026](https://www.sarvam.ai/year-end-ha
 
 ## Download
 
-**[v0.2 - Sightgeist now connects to your apps! Windows and macOS →](https://github.com/kazenoko-git/Sightgeist/releases/tag/v0.2)**
+**[v0.3 - Sightgeist now has burst mode! Windows and macOS →](https://github.com/kazenoko-git/Sightgeist/releases/tag/v0.3)**
 
 | | File | |
 |---|---|---|
