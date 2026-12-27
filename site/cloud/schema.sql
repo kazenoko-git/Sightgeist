@@ -42,3 +42,8 @@ CREATE INDEX IF NOT EXISTS reminders_due ON reminders(done, due);
 CREATE TABLE IF NOT EXISTS push (
   token TEXT PRIMARY KEY, user_id TEXT NOT NULL, ts INTEGER
 );
+CREATE TABLE IF NOT EXISTS watches (
+  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, title TEXT, task TEXT NOT NULL, conv TEXT NOT NULL,
+  active INTEGER DEFAULT 1, pending TEXT, pending_ts INTEGER, last TEXT, last_ts INTEGER, ts INTEGER
+);
+CREATE INDEX IF NOT EXISTS watches_user ON watches(user_id, active);
