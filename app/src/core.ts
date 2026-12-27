@@ -19,6 +19,7 @@ export type CoreEvent =
   | { type: "account"; [k: string]: unknown }
   | { type: "task"; title: string }
   | { type: "queued"; text: string }
+  | { type: "folders"; ok: Record<string, boolean> }
   | { type: "cloud_message"; role: "user" | "assistant"; text: string; device?: string }
   | { type: "dictated"; [k: string]: unknown }
   | { type: "stopped"; [k: string]: unknown }

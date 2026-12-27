@@ -21,6 +21,7 @@ Core → client:
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 import sys
 import base64
 import logging
@@ -149,6 +150,19 @@ async def ws(socket: WebSocket) -> None:
                         save_key("SARVAM_API_KEY", key)
                         sarvam.keys.reset()
                     await emit({"type": "key_saved"} if sarvam.keys.has_any() else {"type": "need_key"})
+                elif msg["type"] == "ask_folders":
+                    # Touch each folder once now, so macOS asks for Downloads / Desktop / Documents
+                    # during setup, not in the middle of playing the piano or reading a file.
+                    def touch() -> dict:
+                        out = {}
+                        for f in ("Downloads", "Desktop", "Documents"):
+                            try:
+                                next(iter((Path.home() / f).iterdir()), None)
+                                out[f] = True
+                            except Exception:
+                                out[f] = False
+                        return out
+                    await emit({"type": "folders", "ok": await asyncio.to_thread(touch)})
                 elif msg["type"] == "settings":
                     await emit(_settings())
                 elif msg["type"] in ("sign_in", "sign_out"):  # the Sightgeist account

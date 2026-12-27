@@ -330,7 +330,7 @@ register(DICTATE_KEY, (e) => {
 
 /* ---------- tutorial: every first launch, one hands-on step at a time ---------- */
 
-const TOUR = ["welcome", "account", "key", ...(isMac ? ["perms"] : []), "mic", "pill", "chat", "phone"];
+const TOUR = ["welcome", "account", "key", ...(isMac ? ["perms", "folders"] : []), "mic", "pill", "chat", "phone"];
 let tourAt = localStorage.getItem("tourStep") || "welcome";
 const tourOn = () => body.dataset.page === "tour";
 
@@ -363,7 +363,7 @@ function tourNext() {
   let i = TOUR.indexOf(tourAt) + 1;
   // Skip steps that are already done (signed in, key from the account, permissions granted).
   const done = (st: string) => (st === "account" && account?.signed_in) || (st === "key" && lastSettings?.key.ok)
-    || (st === "perms" && lastSettings?.perms.accessibility && lastSettings?.perms.screen) || (st === "mic" && micOk);
+    || (st === "perms" && lastSettings?.perms.accessibility && lastSettings?.perms.screen) || (st === "mic" && micOk) || (st === "folders" && localStorage.getItem("folders") === "1");
   while (i < TOUR.length - 1 && done(TOUR[i])) i++;
   tourGo(TOUR[Math.min(i, TOUR.length - 1)]);
 }
@@ -389,9 +389,13 @@ document.querySelectorAll<HTMLElement>("#page-tour [data-perm]").forEach((b) => 
   setTimeout(() => invoke("open_privacy", { pane: b.dataset.perm! }), 600);
 }));
 $("#tour-restart").addEventListener("click", () => {
-  tourGo("mic");  // after the restart, carry on from the next step
+  tourGo(isMac ? "folders" : "mic");  // after the restart, carry on from the next step
   localStorage.setItem("tourResume", "1");
   invoke("restart_app");
+});
+$("#tour-folders").addEventListener("click", () => {
+  $("#tour-folders-msg").textContent = "Answer the pop-ups from your Mac…";
+  send({ type: "ask_folders" });
 });
 $("#tour-mic").addEventListener("click", async () => {
   try {
@@ -608,6 +612,14 @@ const send = connectCore((e) => {
       taskName = (e as any).title || "";
       if ("thinking" in body.dataset && taskName) input.placeholder = `● ${taskName}`;
       break;
+    case "folders": {
+      const ok = (e as any).ok as Record<string, boolean>;
+      const missing = Object.keys(ok).filter((k) => !ok[k]);
+      localStorage.setItem("folders", missing.length ? "" : "1");
+      if (!missing.length) tourNext();
+      else $("#tour-folders-msg").textContent = `No access to ${missing.join(", ")}. You can turn it on later in System Settings → Privacy & Security → Files & Folders.`;
+      break;
+    }
     case "queued": flash(`Next: ${(e as any).text}`); break;
     case "steps": {  // the planner's steps, shown in the pill as "2/5 · open Gmail"
       const step = e.steps[e.at] ?? "";
