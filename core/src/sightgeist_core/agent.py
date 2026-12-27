@@ -824,7 +824,10 @@ class Agent:
             screen_w=self.screen_size[0], screen_h=self.screen_size[1],
             default_style=json.dumps(self.prefs.get("style", {})),
             cv_help=CV_HELP if mode == "cv" else PERSIST_HELP,
-            screen=f"Today is {time.strftime('%A %d %B %Y, %H:%M')}.\n" + (screen or "(none)") + (f"\nMarks on screen:\n{on_screen}" if on_screen else "")
+            screen=f"Today is {time.strftime('%A %d %B %Y, %H:%M')}. "
+                   "Your own knowledge stops well before today: products, chips, models and events you don't know "
+                   "may be real and new. Never call something fake or a scam just because you haven't heard of it; "
+                   "say you don't know it yet and offer to look it up.\n" + (screen or "(none)") + (f"\nMarks on screen:\n{on_screen}" if on_screen else "")
                    + ("\nWhat you remember about the user (long-term memory; use recall for more):\n"
                       + "\n".join(f"- {k}" for k in self._known) if self._known else ""),
         )
