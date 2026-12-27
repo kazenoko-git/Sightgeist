@@ -1,5 +1,5 @@
 :root {
-  --glass: rgba(28, 28, 30, 0.92);
+  --glass: rgba(28, 28, 30, 0.96);
   --edge: rgba(255, 255, 255, 0.10);
   --text: #f2f2f5;
   --muted: rgba(242, 242, 245, 0.55);
@@ -46,7 +46,7 @@ svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width:
   display: flex; align-items: center; gap: var(--s2);
   height: 46px; padding: 0 8px 0 10px;
   background: var(--glass);
-  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+
   border: 1px solid var(--edge);
   border-radius: 23px;
   transition: border-color var(--mid) var(--ease), background-color var(--mid) var(--ease);
@@ -117,7 +117,7 @@ body[data-expanded] .chat {
   flex: 1; min-height: 0;
   display: flex; flex-direction: column;
   background: var(--glass);
-  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+
   border: 1px solid var(--edge); border-bottom: none;
   border-radius: 20px 20px 0 0;
   animation: grow .2s ease-out;
@@ -256,7 +256,7 @@ body[data-wide] .shrink-ic { display: block; }
 #widen svg { width: 15px; height: 15px; }
 /* compact chat keeps the old look: rounded glass panel, bar at the bottom */
 body[data-expanded]:not([data-wide]) .bar { margin: 6px 10px 10px; }
-body[data-expanded]:not([data-wide]) .stage { background: var(--glass); -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); border-radius: 20px; }
+body[data-expanded]:not([data-wide]) .stage { background: var(--glass); border-radius: 20px; }
 
 /* switch (replaces the checkbox) */
 .switch { justify-content: space-between; padding: 10px 14px; background: rgba(255,255,255,.04); border-radius: 12px; cursor: pointer;
