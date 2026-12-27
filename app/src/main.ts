@@ -1,8 +1,9 @@
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { register } from "@tauri-apps/plugin-global-shortcut";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import { currentMonitor, getCurrentWindow, LogicalPosition, LogicalSize } from "@tauri-apps/api/window";
-import { connectCore } from "./core";
+import { connectCore, type CoreEvent } from "./core";
 import { md } from "./md";
 import { record, toBase64, type Recording } from "./voice";
 
@@ -86,6 +87,7 @@ const mode = () => (expanded() ? "persistent" : "cv");
 /** Persistent mode: computer mode stops (notes hidden, no snapping) and the pill becomes a
  *  normal resizable window with a sidebar, like Dots or Duet. */
 async function expand() {
+  delete body.dataset.nudge;  // the nudge is now in front of them, in the chat
   await invoke("set_persistent", { on: true }); // hides the notes overlay, stops snapping
   const pill = await currentRect();
   body.dataset.expanded = "";
@@ -133,13 +135,14 @@ const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 const X = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>';
 
 type Settings = { key: { name: string; hint: string }; facts: { id: number; text: string }[];
-  perms: { accessibility: boolean | null; screen: boolean | null }; platform: string };
+  perms: { accessibility: boolean | null; screen: boolean | null }; platform: string; proactive?: boolean };
 
 function renderSettings(s: Settings) {
   $("#key-status").textContent = s.key.name
     ? "Key saved ✓ Paste a new one below to replace it."
     : "No key yet: paste one below.";
   ($("#speak-toggle") as HTMLInputElement).checked = speaking();
+  ($("#proactive-toggle") as HTMLInputElement).checked = s.proactive !== false;
   const perm = (label: string, ok: boolean | null, how: string) =>
     `<div class="item"><span class="grow">${label}<div class="sub">${ok ? "Granted" : how}</div></span>` +
     `<span class="${ok ? "ok" : "bad"}">${ok ? "✓" : "✕"}</span></div>`;
@@ -164,6 +167,8 @@ $("#key-save").addEventListener("click", () => {
   if (k.value.trim() && send({ type: "set_key", key: k.value.trim() })) { k.value = ""; send({ type: "settings" }); }
 });
 $("#speak-toggle").addEventListener("change", (e) => setSpeaking((e.target as HTMLInputElement).checked));
+$("#proactive-toggle").addEventListener("change", (e) => send({ type: "set_proactive", on: (e.target as HTMLInputElement).checked }));
+$("#proactive-now").addEventListener("click", () => { showPage("chat"); send({ type: "proactive_now" }); });
 
 // The services Sightgeist will connect to (sign-in comes in the next steps).
 // [id, name, what]; an id means it can be connected now, the rest are coming next.
@@ -254,6 +259,41 @@ function bubble(role: "user" | "assistant", text: string, via?: string) {
   log.scrollTop = log.scrollHeight;
 }
 
+/** Proactive Persistent mode: Sightgeist speaks first (a meeting soon, important mail, the morning brief). */
+function nudgeCard(n: Extract<CoreEvent, { type: "nudge" }>) {
+  const el = document.createElement("div");
+  el.className = `msg assistant nudge ${n.kind}`;
+  const head = document.createElement("b");
+  head.textContent = n.title;
+  el.append(head);
+  if (n.text) {
+    const t = document.createElement("div");
+    t.className = "nudge-text";
+    t.innerHTML = md(n.text);
+    el.append(t);
+  }
+  if (n.actions.length) {
+    const row = document.createElement("div");
+    row.className = "chips nudge-acts";
+    for (const a of n.actions) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = a.label;
+      btn.addEventListener("click", () => {
+        if (a.url) { openUrl(a.url).catch(() => {}); return; }
+        if (a.prompt && send({ type: "prompt", text: a.prompt, mode: "persistent", speak: speaking() })) {
+          bubble("user", a.prompt, "persistent");
+          row.remove();
+        }
+      });
+      row.append(btn);
+    }
+    el.append(row);
+  }
+  log.querySelector(".typing")?.before(el) ?? log.append(el);
+  log.scrollTop = log.scrollHeight;
+}
+
 function typing(on: boolean) {
   log.querySelector(".typing")?.remove();
   if (!on) return;
@@ -290,6 +330,14 @@ const send = connectCore((e) => {
       // (in the pill the core already drew it as a note: see "shown")
       break;
     case "draw": emitTo("overlay", "draw", e.mark); break;
+    case "nudge":
+      nudgeCard(e);
+      if (!expanded() && !e.quiet) {  // in the pill: the eye glows blue until the chat is opened
+        body.dataset.nudge = e.urgent ? "urgent" : "";
+        input.placeholder = `🔔 ${e.title}`;
+        if (e.urgent) win.isVisible().then((v) => { if (!v) win.show(); }).catch(() => {});
+      }
+      break;
     case "cursor": emitTo("overlay", "cursor", e); break;
     case "steps": {  // the planner's steps, shown in the pill as "2/5 · open Gmail"
       const step = e.steps[e.at] ?? "";

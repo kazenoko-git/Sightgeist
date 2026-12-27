@@ -19,6 +19,8 @@ export type CoreEvent =
   | { type: "dictated"; [k: string]: unknown }
   | { type: "stopped"; [k: string]: unknown }
   | { type: "steps"; steps: string[]; at: number }
+  | { type: "nudge"; id: string; kind: string; title: string; text: string; urgent?: boolean; quiet?: boolean;
+      actions: { label: string; prompt?: string; url?: string }[] }
   | { type: "error"; message: string };
 
 const URL = "ws://127.0.0.1:8765/ws";
