@@ -272,9 +272,14 @@ async function start() {
   show("chat");
   try {
     await api("/api/me", { method: "POST", body: JSON.stringify({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }) });
-    if (window.SightgeistAndroid?.pushToken) {
-      const t = window.SightgeistAndroid.pushToken();
-      if (t) api("/api/push", { method: "POST", body: JSON.stringify({ token: t }) });
+    if (window.SightgeistAndroid?.pushToken) {  // Firebase hands the token over a moment after launch
+      (async () => {
+        for (let i = 0; i < 10; i++) {
+          const t = window.SightgeistAndroid.pushToken();
+          if (t) return api("/api/push", { method: "POST", body: JSON.stringify({ token: t }) });
+          await new Promise((r) => setTimeout(r, 2000));
+        }
+      })();
     }
   } catch { return; }
   await poll();

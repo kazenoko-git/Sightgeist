@@ -15,3 +15,5 @@ docs/
 core/src/sightgeist_core/builtin.py
 .dev.vars
 .wrangler/
+.firebase-sa.json
+phone/src-tauri/gen/android/app/google-services.json
