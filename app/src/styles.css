@@ -510,3 +510,63 @@ body[data-talking] .voice-ghost .dot { background: var(--accent); }
 .voice-ghost .exit { width: 22px; height: 22px; border-radius: 50%; color: var(--muted); background: rgba(255,255,255,.08); flex: none; }
 .voice-ghost .exit:hover { color: #fff; background: #e5484d; }
 .voice-ghost .exit svg { width: 12px; height: 12px; stroke-width: 2.2; }
+
+/* ---- The call screen: covers the chat during a call ---- */
+.chat { position: relative; }
+.callscreen { display: none; }
+body[data-calling] .callscreen {
+  position: absolute; inset: 44px 0 0; z-index: 5; display: flex; flex-direction: column; align-items: center;
+  padding: 28px 24px 26px; gap: 10px; border-radius: 0 0 var(--radius, 18px) var(--radius, 18px);
+  background: radial-gradient(120% 70% at 50% 30%, #2b2a45 0%, #1c1c24 55%, #151519 100%);
+}
+body[data-calling][data-calllog] .callscreen { inset: auto 0 0; padding: 12px 16px 14px; gap: 6px;
+  background: #1c1c22; border-top: 1px solid rgba(255,255,255,.08); }
+body[data-calling][data-calllog] .callscreen :is(.orb, .caption) { display: none; }
+body[data-calling]:not([data-calllog]) form, body[data-calling]:not([data-calllog]) .log { visibility: hidden; }
+body[data-calling][data-calllog] form { display: none; }
+.callscreen .who { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.callscreen .name { font-size: 20px; font-weight: 600; color: #f2f2f5; letter-spacing: .2px; }
+.callscreen .time { font-size: 13px; color: #9a9aa8; font-variant-numeric: tabular-nums; }
+body[data-calllog] .callscreen .who { flex-direction: row; gap: 8px; align-items: baseline; }
+body[data-calllog] .callscreen .name { font-size: 14px; }
+
+.callscreen .orb { position: relative; width: 190px; height: 190px; margin: auto 0 4px; display: grid; place-items: center; }
+.callscreen .orb .ghost-mark { position: relative; z-index: 1; width: 104px; height: 120px;
+  animation: ghost-float 3.2s ease-in-out infinite; filter: drop-shadow(0 10px 18px rgba(0,0,0,.45)); }
+.callscreen .ring { position: absolute; inset: 22px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(140,150,255,.28) 0%, rgba(140,150,255,.08) 60%, transparent 72%);
+  transform: scale(calc(.85 + var(--level, 0) * .5)); transition: transform .12s ease-out, opacity .3s; opacity: .5; }
+.callscreen .ring.two { inset: 0; opacity: .25; transform: scale(calc(.8 + var(--level, 0) * .7)); }
+body[data-listening] .callscreen .ring { opacity: .9; }
+body[data-talking] .callscreen .ring { background: radial-gradient(circle, rgba(255,150,80,.32) 0%, rgba(255,150,80,.08) 60%, transparent 72%);
+  animation: call-speak 1.1s ease-in-out infinite; opacity: .9; }
+body[data-talking] .callscreen .ring.two { animation-delay: .35s; }
+body[data-thinking] .callscreen .ring { animation: call-think 2.2s ease-in-out infinite; opacity: .6; }
+body[data-callmuted] .callscreen .ring { opacity: .12; transform: scale(.85); animation: none; }
+@keyframes call-speak { 0%, 100% { transform: scale(.9); } 50% { transform: scale(1.12); } }
+@keyframes call-think { 0%, 100% { transform: scale(.88); opacity: .35; } 50% { transform: scale(1); opacity: .7; } }
+
+.callscreen .state { font-size: 15px; font-weight: 500; color: #d8d8e6; min-height: 20px; }
+body[data-talking] .callscreen .state { color: #ffb27a; }
+body[data-listening] .callscreen .state { color: #a9b0ff; }
+.callscreen .caption { max-width: 300px; min-height: 40px; text-align: center; font-size: 14px; line-height: 1.4;
+  color: #b9b9c6; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.callscreen .caption:not(:empty)::before { content: attr(data-who) ": "; color: #7f7f8e; }
+
+.callscreen .controls { display: flex; gap: 34px; margin-top: auto; padding-top: 14px; }
+body[data-calllog] .callscreen .controls { margin-top: 2px; padding-top: 4px; gap: 26px; }
+.callscreen label { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: #9a9aa8; }
+.callscreen .controls button { width: 54px; height: 54px; border-radius: 50%; border: 0; display: grid; place-items: center;
+  background: rgba(255,255,255,.1); color: #f2f2f5; cursor: pointer; transition: background .15s, transform .1s; }
+body[data-calllog] .callscreen .controls button { width: 42px; height: 42px; }
+.callscreen .controls button:hover { background: rgba(255,255,255,.18); }
+.callscreen .controls button:active { transform: scale(.94); }
+.callscreen .controls svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.callscreen .c-end { background: #e5484d !important; }
+.callscreen .c-end:hover { background: #f05a5f !important; }
+.callscreen .c-end svg { fill: #fff; stroke: none; width: 26px; height: 26px; }
+.callscreen .c-mute .slash { display: none; }
+body[data-callmuted] .callscreen .c-mute { background: #f2f2f5; color: #1c1c1e; }
+body[data-callmuted] .callscreen .c-mute .slash { display: inline; }
+body[data-calllog] .callscreen .c-log { background: rgba(140,150,255,.35); }
+body[data-calling][data-calllog] .log { padding-bottom: 160px; }

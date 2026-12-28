@@ -565,6 +565,7 @@ function bubble(role: "user" | "assistant", text: string, via?: string) {
   if (via) { el.dataset.via = via; el.title = via === "cv" ? "From the pill" : via === "phone" ? "From your phone or the web" : ""; }
   log.querySelector(".typing")?.remove();
   log.append(el);
+  try { if (calling) callCaption(role, text); } catch { /* a bubble before the call code has loaded */ }
   log.scrollTop = log.scrollHeight;
 }
 
@@ -1028,7 +1029,49 @@ mic.addEventListener("click", () => {
 /* Call: a hands-free conversation in Persistent mode. Bulbul (default): Saaras hears, Sightgeist
  * answers with its memory and tools, Bulbul speaks. Voice Agents (Settings): Sarvam's real-time agent. */
 let calling = false;
+let callMuted = false;
 let callStart = 0;
+/* The call screen: covers the chat while a call is on. A big ghost that ripples with your voice
+ * and glows while it speaks, what it's doing, the last line said, and Mute / End / Transcript. */
+const callScreen = document.createElement("div");
+callScreen.className = "callscreen";
+callScreen.innerHTML =
+  `<div class="who"><span class="name">Sightgeist</span><span class="time">0:00</span></div>` +
+  `<div class="orb"><span class="ring"></span><span class="ring two"></span>${$("#mode .ghost-mark").outerHTML}</div>` +
+  `<div class="state">Connecting…</div>` +
+  `<div class="caption"></div>` +
+  `<div class="controls">` +
+  `<label><button type="button" class="c-mute" aria-label="Mute"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="slash" d="M4 4l16 16"/></svg></button><span>Mute</span></label>` +
+  `<label><button type="button" class="c-end" aria-label="End call"><svg viewBox="0 0 24 24"><path d="M3 15.5c5-4.7 13-4.7 18 0l-2.3 2.3a1 1 0 0 1-1.3.1l-2.6-1.9a1 1 0 0 1-.4-.9l.2-1.9a11 11 0 0 0-5.2 0l.2 1.9a1 1 0 0 1-.4.9l-2.6 1.9a1 1 0 0 1-1.3-.1z"/></svg></button><span>End</span></label>` +
+  `<label><button type="button" class="c-log" aria-label="Show transcript"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button><span>Transcript</span></label>` +
+  `</div>`;
+$("#chat").appendChild(callScreen);
+const callState = () => {
+  const what = callMuted ? "Muted" : "talking" in body.dataset ? "Speaking"
+    : "listening" in body.dataset ? "Listening" : "thinking" in body.dataset ? "Thinking…"
+    : input.placeholder === "Transcribing…" ? "Got it…" : "Your turn";
+  callScreen.querySelector(".state")!.textContent = what;
+};
+new MutationObserver(callState).observe(body, { attributes: true, attributeFilter: ["data-talking", "data-listening", "data-thinking"] });
+/** The last thing said on the call, under the ghost. */
+function callCaption(role: string, text: string) {
+  const c = callScreen.querySelector<HTMLElement>(".caption")!;
+  const plain = text.replace(/[*_`#>]+/g, "").replace(/\s+/g, " ").trim();
+  c.textContent = plain.length > 160 ? plain.slice(0, 159) + "…" : plain;
+  c.dataset.who = role === "user" ? "You" : "Sightgeist";
+}
+callScreen.querySelector(".c-end")!.addEventListener("click", () => setCall(false));
+callScreen.querySelector(".c-log")!.addEventListener("click", () => {
+  if ("calllog" in body.dataset) delete body.dataset.calllog;
+  else { body.dataset.calllog = ""; requestAnimationFrame(() => log.scrollTo({ top: log.scrollHeight })); }
+});
+callScreen.querySelector(".c-mute")!.addEventListener("click", () => {
+  callMuted = !callMuted;
+  if (callMuted) { body.dataset.callmuted = ""; rec?.cancel(); rec = null; delete body.dataset.listening; }
+  else delete body.dataset.callmuted;
+  callScreen.querySelector(".c-mute + span")!.textContent = callMuted ? "Unmute" : "Mute";
+  callState();
+});
 let callTick: number | undefined;
 let vaStop: (() => Promise<void>) | null = null;
 let vaLines: { role: string; text: string }[] = [];
@@ -1044,9 +1087,13 @@ function setCall(on: boolean) {
   if (on) {
     if (!expanded()) toggle();  // a call happens in the chat
     callStart = Date.now();
+    callMuted = false; delete body.dataset.callmuted; delete body.dataset.calllog;
+    callScreen.querySelector(".c-mute + span")!.textContent = "Mute";
+    callScreen.querySelector(".caption")!.textContent = "";
+    callState();
     const show = () => {
       const s = Math.floor((Date.now() - callStart) / 1000);
-      input.placeholder = `📞 On a call · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} · just talk`;
+      callScreen.querySelector(".time")!.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
     };
     show();
     callTick = window.setInterval(show, 1000);
@@ -1130,7 +1177,7 @@ function ghostShape() {
 
 async function micLoop() {
   while (openMic) {
-    if (audio && !audio.paused) { await new Promise((r) => setTimeout(r, 250)); continue; }  // don't hear ourselves
+    if ((audio && !audio.paused) || (calling && callMuted)) { await new Promise((r) => setTimeout(r, 250)); continue; }  // don't hear ourselves
     let wav: Blob;
     try {
       wav = await new Promise<Blob>((resolve, reject) => {
