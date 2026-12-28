@@ -123,6 +123,8 @@ async function toggleWide() {
 
 const expanded = () => "expanded" in body.dataset;
 const mode = () => (expanded() ? "persistent" : "cv");
+/** What the message box says while nothing is going on. */
+const restingHint = () => (expanded() ? "Message Sightgeist" : "Control computer");
 
 /* ---------- window shape ---------- */
 
@@ -730,7 +732,7 @@ const send = connectCore((e) => {
         delete body.dataset.thinking; emitTo("overlay", "cursor-hide");
         tourSawReply(!expanded());  // a task that ended without a reply still counts
         if (input.placeholder.includes(" · ") || input.placeholder.startsWith("● "))
-          input.placeholder = expanded() ? "Message Sightgeist" : "Control computer";
+          input.placeholder = restingHint();
       }
       typing(e.state === "thinking");
       break;
@@ -790,7 +792,7 @@ const send = connectCore((e) => {
     case "remove": emitTo("overlay", "remove", e.id); break;
     case "clear": emitTo("overlay", "clear"); break;
     case "transcript":
-      if (!("thinking" in body.dataset)) input.placeholder = expanded() ? "Message Sightgeist" : "Control computer";
+      if (!("thinking" in body.dataset)) input.placeholder = restingHint();
       if ((e as any).route === "steer" || (e as any).route === "side") flash(`↳ ${e.text}`);
       if ((e as any).typed) break;  // already shown when it was sent
       if (e.text.trim() && (openMic || calling)) {  // talked over it: stop speaking and listen
@@ -848,7 +850,7 @@ const send = connectCore((e) => {
     case "key_saved":
       needKey = false;
       input.type = "text";
-      input.placeholder = expanded() ? "Message Sightgeist" : "Control computer";
+      input.placeholder = restingHint();
       if (body.dataset.page === "setup") send({ type: "settings" });
       else if (tourOn()) { $("#tour-key-msg").textContent = ""; send({ type: "settings" }); if (tourAt === "key") tourNext(); }
       else if (body.dataset.page === "settings") {  // saved from Settings: say so right there
@@ -1005,7 +1007,7 @@ async function startListening() {
     rec = await record(async (wav) => {
       rec = null;
       delete body.dataset.listening;
-      if (!wav.size) { input.placeholder = expanded() ? "Message Sightgeist" : "Control computer"; return; } // said nothing
+      if (!wav.size) { input.placeholder = restingHint(); return; } // said nothing
       input.placeholder = "Transcribing…";
       if (!send({ type: "audio", audio: await toBase64(wav), filename: "speech.wav", mode: mode(), speak: speaking() }))
         say(downMsg());
@@ -1128,7 +1130,7 @@ function setCall(on: boolean) {
     openMic = false; delete body.dataset.openmic;
     rec?.cancel(); rec = null; delete body.dataset.listening;
     if (audio && !audio.paused) audio.pause();
-    input.placeholder = "Message Sightgeist";
+    input.placeholder = restingHint();
   }
 }
 $("#call").addEventListener("click", () => setCall(!calling));
@@ -1213,7 +1215,7 @@ function setOpenMic(on: boolean) {
   const sw = document.getElementById("openmic-toggle") as HTMLInputElement | null;
   if (sw) sw.checked = on;
   mic.title = on ? "Voice mode: just talk (click to leave)" : "Click to talk · hold for voice mode";
-  if (!calling) input.placeholder = on ? "Voice mode: just talk" : expanded() ? "Message Sightgeist" : "Control computer";
+  if (!calling) input.placeholder = on ? "Voice mode: just talk" : restingHint();
   if (on) { rec?.cancel(); rec = null; micLoop(); } else { rec?.cancel(); rec = null; delete body.dataset.listening; }
   ghostShape();
 }
