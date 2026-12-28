@@ -30,7 +30,7 @@ else:  # Linux: chat, voice and opening apps work; computer control not yet
     from .desktop_stub import Screen, actions, vision
 from .config import STATE_DIR
 from .language import NAMES, detect
-from .sarvam import Sarvam
+from .sarvam import ACT_MODEL, Sarvam
 
 log = logging.getLogger(__name__)
 
@@ -756,7 +756,8 @@ class Agent:
               "Never open System Settings or password apps unless the request is about them. "
               "End with 'Done when: ...'. No other text."
         )
-        msg = await self.sarvam.chat([{"role": "user", "content": prompt}], reasoning_effort="low", max_tokens=8000)
+        msg = await self.sarvam.chat([{"role": "user", "content": prompt}], reasoning_effort=None, max_tokens=8000,
+                                     model=ACT_MODEL)
         return (msg.get("content") or "").strip()
 
     async def memorise(self, request: str, reply: str) -> None:
@@ -1003,8 +1004,12 @@ class Agent:
                 turn.append({"role": "user", "content": f"(The user just said, while you work: \"{said}\". "
                              "Fold it into the task right away: change course, speed up, add or drop a step as it asks. "
                              "Keep everything else you were doing.)"})
-            msg = await self.sarvam.chat([system, *past, *turn], tools=tools, reasoning_effort=effort,
-                                         max_tokens=6000 if effort != "none" else 2048)
+            if mode == "cv":  # on screen: the bench winner, run as benchmarked (its own default reasoning)
+                msg = await self.sarvam.chat([system, *past, *turn], tools=tools, reasoning_effort=None,
+                                             max_tokens=6000, model=ACT_MODEL)
+            else:
+                msg = await self.sarvam.chat([system, *past, *turn], tools=tools, reasoning_effort=effort,
+                                             max_tokens=6000 if effort != "none" else 2048)
             calls = msg.get("tool_calls") or []
             content = (msg.get("content") or "").strip()
             if not calls and not used_tools and not nudged and await self.claims_action(text, content):

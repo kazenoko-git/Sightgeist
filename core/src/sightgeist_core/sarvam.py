@@ -25,6 +25,9 @@ from .keys import KeyManager
 log = logging.getLogger(__name__)
 
 CHAT_MODEL = "sarvam-105b"
+# Acting on screen (the pill): DeepSeek V4.1 Flash 1214 won Sightgeist Bench (43/49 tasks vs 15/49 for 105B,
+# Dec 2026), at about the same cost thanks to cached input. Conversation stays on Sarvam 105B.
+ACT_MODEL = "deepseekv4.1-flash-1214"
 PRISM_MODEL = "sarvam-prism"
 STT_MODEL = "saaras:v4"
 TTS_MODEL = "bulbul:v4-flash"
@@ -39,6 +42,7 @@ SPEAKER = "shubh_enhi_ads"
 # When a model is rate-limited, try these in order (all on Token Factory, all with tool calling).
 FALLBACK = {
     "sarvam-105b": ["deepseekv4.1-flash-1214", "glm5.3-flash"],
+    "deepseekv4.1-flash-1214": ["deepseekv4.1-flash-1017", "glm5.3-flash"],  # bench order: 2nd and 3rd
     "glm5.3-flash": ["deepseekv4.1-flash-1214", "gemma4"],
 }
 SEES = {"glm5.3-flash", "deepseekv4.1-flash-1214", "gemma4"}  # take images
