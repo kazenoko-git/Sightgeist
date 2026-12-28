@@ -36,6 +36,11 @@ Work that doesn't need your screen (research, comparisons, reports, number-crunc
 
 "Dub this video into Hindi" dubs the file you name, or the one selected in Finder, or your newest video, into any of 12 Indian languages, **keeping the speakers' own voices** ([Sarvam Dubbing API](https://docs.sarvam.ai/creative/api/dubbing/overview), official `sarvamai` SDK, [`core/src/sightgeist_core/dubbing.py`](core/src/sightgeist_core/dubbing.py)). Dubbing costs ₹40 a minute per language, so Sightgeist tells you the price first and only starts after you say yes. It runs in the background. The dubbed video and its subtitles land in `~/Downloads/Sightgeist`.
 
+
+### Calls: Bulbul or Sarvam Voice Agents
+
+The 📞 button starts a hands-free call in the chat. **Bulbul** (default): Saaras hears you, Sightgeist answers in a few spoken sentences with all its memory and tools, and Bulbul speaks the answer. In a test, a spoken question was heard in 0.3 s and the spoken answer was ready in 1.7 s. **Sarvam Voice Agents** (optional, ₹3.50/min): Sarvam's real-time voice agent through the official browser SDK `@sarvam/voice-agents-sdk` ([`app/src/voiceagents.ts`](app/src/voiceagents.ts)). Sightgeist gives it what it knows about you at the start of the call, and the transcript joins the conversation afterwards. To use it, make an agent once in Sarvam's Samvaad dashboard and paste its ids in Settings.
+
 ## Two modes, single memory
 
 ![Switching between Computer mode and persistent mode, and clearing notes](assets/two-modes.gif)
