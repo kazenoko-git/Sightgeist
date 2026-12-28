@@ -217,7 +217,8 @@ function renderAccount() {
   const a = account;
   $("#account-status").textContent = !a ? "…" : a.signed_in ? `Signed in as ${a.email}. Same chat, memory and reminders on your phone and at sightgeist.wingit.tech/app.`
     : a.waiting ? "Finish signing in in your browser…" : "Sign in to use the same chat on your phone and the web, and get check-ins even when this computer is off.";
-  $("#account-btn").textContent = a?.signed_in ? "Sign out" : a?.waiting ? "Waiting… retry" : "Sign in with Google";
+  $("#account-btn").textContent = a?.signed_in ? "Sign out" : a?.waiting ? "Try again" : "Sign in with Google";
+  $("#account-btn").title = a?.waiting ? "Open Google sign-in again" : "";
 }
 $("#account-btn").addEventListener("click", () => send({ type: account?.signed_in ? "sign_out" : "sign_in" }));
 
@@ -345,11 +346,12 @@ function renderConnections() {
     const st = id && conn?.status[id];
     const sub = st && st.connected ? `Connected as ${esc(st.account)}`
       : id && waiting.has(id) && codes[id] ? `In the browser, enter the code <b class="code">${esc(codes[id])}</b>`
+      : id && waiting.has(id) ? "Finish signing in in your browser"
       : what;
     const btn = id === "apple_calendar" && conn && !conn.ready[id] ? '<button type="button" class="btn ghost" disabled>Mac only</button>'
       : !conn ? '<button type="button" class="btn ghost" disabled>…</button>'
       : !id || !conn.ready[id] ? '<button type="button" class="btn ghost" disabled>Soon</button>'
-      : waiting.has(id) ? `<button type="button" class="btn ghost" data-on="${id}" title="Open Google sign-in again">Waiting… retry</button>`
+      : waiting.has(id) ? `<button type="button" class="btn ghost" data-on="${id}" title="Open the sign-in page again">Try again</button>`
       : st && st.connected ? `<button type="button" class="btn ghost" data-off="${id}">Disconnect</button>`
       : `<button type="button" class="btn" data-on="${id}">Connect</button>`;
     return `<div class="item"><span class="grow">${name}<div class="sub">${sub}</div></span>${btn}</div>`;
