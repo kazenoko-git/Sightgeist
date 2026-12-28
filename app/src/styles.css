@@ -422,3 +422,6 @@ body[data-openmic] .mic { box-shadow: 0 0 0 2px #6fdc8c inset; }
 .call svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
 body[data-calling] .call { color: #fff; background: #e5484d; border-radius: 50%; }
 body[data-calling] .call svg { transform: rotate(135deg); }
+
+#call-engine { background: transparent; color: var(--text); border: 1px solid var(--edge); border-radius: 8px; padding: 4px 6px; }
+#va-ids input { width: 100%; margin-top: 6px; background: transparent; color: var(--text); border: 1px solid var(--edge); border-radius: 8px; padding: 5px 8px; }
