@@ -286,6 +286,25 @@ async def ws(socket: WebSocket) -> None:
                     if text:
                         await asyncio.to_thread(actions.type_text, text)
                     await emit({"type": "dictated", "text": text, "language": lang})
+                elif msg["type"] == "va_call":  # the paid call engine: Sarvam Voice Agents, run by the window
+                    if msg.get("on"):
+                        from . import memory
+                        facts = "\n".join(f"- {f}" for f in memory.all_facts()[:20])
+                        recent = "\n".join(f"{m['role']}: {str(m.get('content', ''))[:200]}" for t in agent.turns[-4:] for m in t
+                                           if m.get("role") in ("user", "assistant") and m.get("content"))
+                        try:
+                            _, key = sarvam.keys.current()
+                        except Exception:
+                            key = ""
+                        await emit({"type": "va_start", "key": key, "context":
+                                    f"What you know about the user:\n{facts or '(nothing yet)'}\n\nRecent conversation:\n{recent or '(none)'}"})
+                    else:  # the call's transcript joins the conversation (and the account's)
+                        lines = [l for l in msg.get("transcript") or [] if l.get("text")]
+                        if lines:
+                            text = "\n".join(f"{'You' if l['role'] == 'user' else 'Sightgeist'}: {l['text']}" for l in lines)
+                            agent.said_elsewhere("(a voice call through Sarvam Voice Agents)", f"Call transcript:\n{text}")
+                            from . import account
+                            account.share_turn("📞 Voice call", f"Call transcript:\n{text}"[:4000])
                 elif msg["type"] == "audio":
                     open_mic = bool(msg.get("open_mic"))
                     agent.on_call = bool(msg.get("call"))
