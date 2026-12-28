@@ -26,7 +26,7 @@ HEADER = struct.Struct(">BdI")  # media header: kind, ts, seq (kind 1 = JPEG scr
 W, H = VIEW["width"], VIEW["height"]
 DEBUG = False
 MODE = "background"
-FATAL = {"dry_run_only", "missing_key", "provider", "config", "consent"}  # errors that end a session
+FATAL = {"dry_run_only", "missing_key", "provider", "config", "bad_config", "consent"}  # errors that end a session
 ACTS = {"click", "double", "drag", "scroll", "type", "press", "hold", "release", "move", "open", "el_press", "el_type", "el_focus"}
 KEYS = {"return": "Enter", "enter": "Enter", "esc": "Escape", "escape": "Escape", "tab": "Tab", "space": "Space",
         "backspace": "Backspace", "delete": "Backspace", "del": "Delete", "up": "ArrowUp", "down": "ArrowDown",
@@ -55,7 +55,7 @@ class Brain:
             *([f"max_turns = {max_turns}"] if max_turns else []),
             "[base_urls]", '"openai-compatible" = "https://api.sarvam.ai/v2"', ""]))
         env = {**os.environ, "OPENAI_COMPATIBLE_API_KEY": sarvam_key() if spec.startswith("openai-compatible") else ""}
-        dec = decider or (spec if spec.startswith("openai-compatible") else "none")
+        dec = decider or "local"  # Freefall's offline safety checker; it can't use an OpenAI-compatible model
         self.cmd = [str(freefall / ".venv" / "bin" / "freefall"), "serve", "--port", str(self.port),
                     "--provider", spec, "--decider", dec, "--config", str(cfg), "--only-named-hosted"]
         self.log = (work / "brain.log").open("w")
@@ -168,7 +168,7 @@ async def run_task(browser, port, brain: Brain, name: str, task: dict, max_secon
                 return "ok"  # inspect, point, ink and the like: nothing to post in the page
 
             await event("session.create", client="sightgeist-bench", displays=[], modes=["dry-run", "background"], mode=MODE,
-                        input_backend="playwright", target_app=task["app"], capabilities=["ax.elements"], confirmations=True,
+                        input_backend="playwright", target_app=task["app"], capabilities=["ax.elements", "activity.log"], confirmations=True,
                         platform="macos", app_notes=False)
             await frame()
             async with asyncio.timeout(max_seconds):
@@ -256,7 +256,7 @@ async def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--freefall", required=True, help="a Freefall checkout with its brain installed in .venv")
     ap.add_argument("--model", default="glm5.3-flash", help="a Token Factory model with vision, or fake:demo")
-    ap.add_argument("--decider", default=None, help="Freefall's safety model (default: the same model)")
+    ap.add_argument("--decider", default=None, help="Freefall's safety checker (default: local, its offline one)")
     ap.add_argument("--max-turns", type=int, default=0, help="model turns per task (0: Freefall's own default)")
     ap.add_argument("--tasks", default=None)
     ap.add_argument("--limit", type=int, default=0)
