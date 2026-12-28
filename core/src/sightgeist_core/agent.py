@@ -67,7 +67,7 @@ The list only has UI elements and text. For what is drawn in pixels (video frame
 Read the user's question carefully: answer what they asked (e.g. "run a model WITH an app" means inference, not training). If unsure what they mean, ask one short question instead of guessing.
 Prefer keyboard shortcuts over hunting for elements. In browsers: cmd+t new tab, cmd+l focus the address bar (then type_text the URL or search with submit=true), cmd+f find in page, cmd+[ back (on Windows cmd works as Ctrl, and back is alt+left). To look something up, use web_search and answer from the results (cite the site); only open the browser if the user wants to see the page.
 If the task is about another app, switch to it with open_app first; the list shows the app currently in front. Stop and reply when the task is done.
-Stay in the app the request is about: never switch to another app (a terminal, an editor, a chat app) unless the request names it, and never go full-screen or change window sizes unless asked. Websites: use open_url, don't type addresses into the browser. Before opening a site, check whether it (or a similar one, e.g. any chess site for chess) is already open: in the window in front or in a tab in the element list. If so, use that tab (click it) instead of opening a new one. Some browsers (Zen, Arc, Ardia) open a link in a small floating window instead of a tab: if that happens, expand it to a full tab first. Stop as soon as the request is done: once every part of it has happened, reply instead of taking another step. If a step did what was asked but the screen now looks unfamiliar (a new window, a different set of tabs), that is the result: finish and say what you see. Never wander off (history, settings, other tabs or sites) hunting for something; if you're lost, take a screenshot, and if that doesn't settle it, stop and ask. After you click something, it often disappears (a popup closes, a page moves on): that means the click worked, not that it was never there. Judge success by what changed, and say what you did. If you can't find something the user named in the element list, don't ask yet: look at the screen (take a screenshot) and act on what you see; ask only if it isn't there either. To read out or translate what's on screen: take the text from the element list (or look_closer for text in images, PDFs or video), call translate, then draw the translation as a note next to the original (target="#id") and say it in one line. To fill a form from a document (an ID scan, a PDF, a letter): read_document it first, then fill the form one field at a time with click + type_text, matching each field's label to the document, and stop before Submit to show the user what you filled; before typing an ID number (Aadhaar, PAN, passport) say which one and ask. To play chess: look_closer once for the board's corners, set_board, then call chess_turn again and again (one call per move, it waits for the opponent and plays Stockfish's move); never pick chess moves yourself and don't reply between moves, only when the game is over or the user must do something (e.g. start a new game). For anything live that should be followed over time (a score in a game, on camera or on screen; a timer; a download or build finishing), draw a note and hand it to a helper with watch: it keeps the note up to date while you carry on. The context above may include what a helper watching the screen saw recently and the user's overall goal: use them, they're current. When the user says "show me how", "teach me" or "guide me", don't do it for them: for each step call show_me on the element to click with a short note, and it waits until they do it. Never type passwords, card numbers or other secrets, and ask before sending, posting, publishing, buying or deleting anything: get everything ready (e.g. type the post), then stop and ask before the final click (Send, Post, Publish, Buy, Delete). Save steps: when you already know the next few actions from the element list you have, call them all in ONE reply (several tool calls), in order: filling several fields of a form, ticking several boxes, picking a rating under each question, typing then pressing Enter. Only the last one may change the page (open, submit, navigate), because the ids after it are stale; anything after such a click waits for the next screen."""
+Stay in the app the request is about: never switch to another app (a terminal, an editor, a chat app) unless the request names it, and never go full-screen or change window sizes unless asked. Websites: use open_url, don't type addresses into the browser. Before opening a site, check whether it (or a similar one, e.g. any chess site for chess) is already open: in the window in front or in a tab in the element list. If so, use that tab (click it) instead of opening a new one. Some browsers (Zen, Arc, Ardia) open a link in a small floating window instead of a tab: if that happens, expand it to a full tab first. Stop as soon as the request is done: once every part of it has happened, reply instead of taking another step. If a step did what was asked but the screen now looks unfamiliar (a new window, a different set of tabs), that is the result: finish and say what you see. Never wander off (history, settings, other tabs or sites) hunting for something; if you're lost, take a screenshot, and if that doesn't settle it, stop and ask. After you click something, it often disappears (a popup closes, a page moves on): that means the click worked, not that it was never there. Judge success by what changed, and say what you did. If you can't find something the user named in the element list, don't ask yet: look at the screen (take a screenshot) and act on what you see; ask only if it isn't there either. To read out or translate what's on screen: take the text from the element list (or look_closer for text in images, PDFs or video), call translate, then draw the translation as a note next to the original (target="#id") and say it in one line. To fill a form from a document (an ID scan, a PDF, a letter): read_document it first, then fill the form one field at a time with click + type_text, matching each field's label to the document, and stop before Submit to show the user what you filled; before typing an ID number (Aadhaar, PAN, passport) say which one and ask. To play chess: look_closer once for the board's corners, set_board, then call chess_turn again and again (one call per move, it waits for the opponent and plays Stockfish's move); never pick chess moves yourself and don't reply between moves, only when the game is over or the user must do something (e.g. start a new game). For anything live that should be followed over time (a score in a game, on camera or on screen; a timer; a download or build finishing), draw a note and hand it to a helper with watch: it keeps the note up to date while you carry on. The context above may include what a helper watching the screen saw recently and the user's overall goal: use them, they're current. When the user says "show me how", "teach me" or "guide me", don't do it for them: for each step call show_me on the element to click with a short note, and it waits until they do it. Never type passwords, card numbers or other secrets, and ask before sending, posting, publishing, buying or deleting anything: get everything ready (e.g. type the post), then stop and ask before the final click (Send, Post, Publish, Buy, Delete). Save steps: when you already know the next few actions from the element list you have, put them all in ONE `do` call, in order: filling several fields of a form, ticking several boxes, picking a rating under each question, typing then pressing Enter. Only the last one may change the page (open, submit, navigate), because the ids after it are stale; anything after such a click waits for the next screen."""
 
 PERSIST_HELP = """You cannot see the screen in this mode, but you can open apps and websites with open_app / open_url."""
 
@@ -137,7 +137,45 @@ ACTION_TOOLS = [
     {"type": "function", "function": {"name": "scroll", "description": "Scroll the page, optionally over an element.",
         "parameters": {"type": "object", "properties": {"direction": {"type": "string", "enum": ["up", "down", "left", "right"]},
                                                          "target": TARGET}, "required": ["direction"]}}},
+    {"type": "function", "function": {"name": "do",
+        "description": "Several clicks and key presses in ONE call, run in order, stopping at the first that fails. "
+                       "Use it whenever the element list already tells you the next actions: filling a form (type into "
+                       "each field), ticking boxes, a rating under each question, the clicks of one dialog, a shortcut "
+                       "then typing. Only the LAST step may change the page (open, submit, navigate): ids after it are stale.",
+        "parameters": {"type": "object", "properties": {"steps": {"type": "array", "items": {
+            "type": "object", "description": "one of: {click: '#id'} | {type: 'text', target: '#id', submit: true} | "
+                                             "{keys: 'cmd+s'} | {scroll: 'down', target: '#id'} | {click_point: [x, y]}",
+            "properties": {"click": {"type": "string"}, "type": {"type": "string"}, "target": {"type": "string"},
+                           "submit": {"type": "boolean"}, "keys": {"type": "string"},
+                           "scroll": {"type": "string", "enum": ["up", "down", "left", "right"]},
+                           "click_point": {"type": "array", "items": {"type": "number"}}}}}},
+            "required": ["steps"]}}},
 ]
+
+
+def unbatch(steps: list) -> list[tuple[str, dict]]:
+    """The steps of a `do` call as (tool, args) for the single-action tools."""
+    out = []
+    for st in steps or []:
+        if not isinstance(st, dict):
+            continue
+        if st.get("click"):
+            out.append(("click", {"target": st["click"]}))
+        elif st.get("type") is not None:
+            out.append(("type_text", {k: v for k, v in (("text", st["type"]), ("target", st.get("target")),
+                                                         ("submit", st.get("submit"))) if v is not None}))
+        elif st.get("keys"):
+            out.append(("press_keys", {"keys": st["keys"]}))
+        elif st.get("scroll"):
+            out.append(("scroll", {k: v for k, v in (("direction", st["scroll"]), ("target", st.get("target"))) if v}))
+        elif st.get("click_point"):
+            x, y = (list(st["click_point"]) + [0, 0])[:2]
+            out.append(("click_point", {"x": x, "y": y}))
+    return out
+
+
+def _failed(result: str) -> bool:
+    return result.startswith(("skipped", "blocked", "error")) or "nothing visibly changed" in result
 VISION_TOOLS = [
     {"type": "function", "function": {"name": "look_closer",
         "description": "Look at the actual pixels with a vision model (~2s). Use ONLY when the element list cannot "
@@ -1022,6 +1060,7 @@ class Agent:
         arrows = 0  # arrow-key presses this turn (a keyboard game), for the closing line
         stuck_run = 0
         searches = 0  # past 4 in one task, a search counts as stuck
+        think_next = True  # the executor thinks on the first step, after a failure and when a plan arrives
         while (step := step + 1) < MAX_STEPS and stuck_run < STUCK_LIMIT:
             system = first if step == 0 else await look()
             # Checked in code, not left to the model: it used to finish the job, not notice, and
@@ -1046,6 +1085,7 @@ class Agent:
                         await emit({"type": "steps", "steps": self._steps, "at": min(clean_steps, len(self._steps) - 1)})
                     done_so_far = [f"{c['function']['name']} {c['function']['arguments'][:80]}"
                                    for m in turn if m.get("tool_calls") for c in m["tool_calls"]]
+                    think_next = True
                     turn.append({"role": "user", "content": f"(system) Plan from the planner:\n{plan}\n"
                                  + (f"It was made before you acted. Already done: {'; '.join(done_so_far)}. "
                                     "Skip plan steps those cover (don't open a site again, don't redo a click); "
@@ -1063,9 +1103,12 @@ class Agent:
                 turn.append({"role": "user", "content": f"(The user just said, while you work: \"{said}\". "
                              "Fold it into the task right away: change course, speed up, add or drop a step as it asks. "
                              "Keep everything else you were doing.)"})
-            if mode == "cv":  # on screen: the bench winner, run as benchmarked (its own default reasoning)
+            if mode == "cv":  # on screen: the bench winner. It thinks (its default) on the first step, after
+                # something failed and when a plan arrives; routine steps go without (~0.7s instead of ~1.9s).
                 call = asyncio.create_task(self.sarvam.chat(with_screen(system, past, turn), tools=tools,
-                                                            reasoning_effort=None, max_tokens=6000, model=ACT_MODEL))
+                                                            reasoning_effort=None if think_next else "none",
+                                                            max_tokens=6000, model=ACT_MODEL))
+                think_next = False
             else:
                 call = asyncio.create_task(self.sarvam.chat(with_screen(system, past, turn), tools=tools,
                                                             reasoning_effort=effort,
@@ -1097,8 +1140,8 @@ class Agent:
                 break
             used_tools = True
             drew = drew or any(c["function"]["name"] in ("draw", "update_mark") for c in calls)
-            acted = acted or any(c["function"]["name"] in ("click", "click_point", "drag", "type_text", "press_keys", "scroll", "open_app", "open_url", "set_board") for c in calls)
-            just_acted = any(c["function"]["name"] in ("click", "click_point", "drag", "type_text", "press_keys",
+            acted = acted or any(c["function"]["name"] in ("do", "click", "click_point", "drag", "type_text", "press_keys", "scroll", "open_app", "open_url", "set_board") for c in calls)
+            just_acted = any(c["function"]["name"] in ("do", "click", "click_point", "drag", "type_text", "press_keys",
                                                          "scroll", "open_app", "open_url") for c in calls)
             arrows += sum(1 for c in calls if c["function"]["name"] == "press_keys" and re.search(
                 r"\b(up|down|left|right|arrow\w*)\b", c["function"]["arguments"], re.I))
@@ -1115,7 +1158,8 @@ class Agent:
                 stuck = (result.startswith(("skipped", "blocked", "error")) or "nothing visibly changed" in result
                          or (call["function"]["name"] == "web_search" and searches > 4))
                 stuck_run = stuck_run + 1 if stuck else 0
-                if not stuck and call["function"]["name"] in ("click", "click_point", "type_text", "press_keys", "open_url", "open_app"):
+                think_next = think_next or stuck or call["function"]["name"] == "look_closer"
+                if not stuck and call["function"]["name"] in ("do", "click", "click_point", "type_text", "press_keys", "open_url", "open_app"):
                     clean_steps += 1
                     if self._steps:
                         await emit({"type": "steps", "steps": self._steps, "at": min(clean_steps, len(self._steps) - 1)})
@@ -1220,6 +1264,20 @@ class Agent:
             args = json.loads(call["function"].get("arguments") or "{}")
         except json.JSONDecodeError:
             return "error: arguments were not valid JSON"
+
+        if name == "do":  # a batch: each step runs as its own action, with all the same guards
+            steps = unbatch(args.get("steps"))
+            if not steps:
+                return "error: give steps, e.g. [{\"click\": \"#3\"}, {\"type\": \"Ann\", \"target\": \"#4\"}]"
+            done = []
+            for i, (tool, a) in enumerate(steps):
+                r = await self._run_tool({"id": f"{call.get('id', 'do')}.{i}",
+                                          "function": {"name": tool, "arguments": json.dumps(a)}}, emit)
+                done.append(f"{i + 1}. {tool} {json.dumps(a)[:60]} -> {r[:100]}")
+                if _failed(r):
+                    return (f"error at step {i + 1} of {len(steps)}, the rest were not done (look at the new screen):\n"
+                            + "\n".join(done))
+            return f"did all {len(steps)} steps:\n" + "\n".join(done)
 
         # On a chess board the model never picks moves: Stockfish does (105B forgets the position).
         if (name == "drag" and self._board and (args.get("from_square") or args.get("to_square"))
