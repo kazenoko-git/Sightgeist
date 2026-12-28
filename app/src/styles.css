@@ -489,7 +489,7 @@ body[data-ghost] .voice-ghost { display: flex; flex-direction: column; align-ite
   filter: drop-shadow(0 6px 14px rgba(0,0,0,.45)); transition: filter .1s; }
 .voice-ghost .shadow { position: absolute; bottom: -2px; width: 40px; height: 7px; border-radius: 50%; background: rgba(0,0,0,.35);
   filter: blur(3px); animation: shadow 3s ease-in-out infinite; }
-@keyframes float { 50% { transform: translateY(-6px) rotate(-3deg); } }
+@keyframes float { 50% { transform: translateY(-6px); } }
 @keyframes shadow { 50% { transform: scale(.75); opacity: .6; } }
 /* listening: a green glow that swells with your voice */
 body[data-listening] .voice-ghost .ghost-mark {
