@@ -1,0 +1,565 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Drawer</title>
+<style>
+:root{--blue:#2f7bf6;--selbg:#2f7bf6;--line:#e7e7e9;--muted:#86868b;--side:#e9e8ec}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;font:13px -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;color:#1d1d1f;background:#fff;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit;cursor:default}
+aside{width:224px;flex:none;background:linear-gradient(#eceaee,#e5e3e8);border-right:1px solid #d6d4da;display:flex;flex-direction:column;padding:12px 10px;overflow:auto}
+.lights{display:flex;gap:8px;padding:2px 6px 18px}
+.lights i{width:12px;height:12px;border-radius:50%;display:block}
+aside h6{margin:12px 8px 4px;font-size:11px;color:#8e8d93;font-weight:600}
+.side{display:flex;align-items:center;gap:4px;height:28px;border-radius:6px;padding-left:2px}
+.side.cur{background:rgba(0,0,0,.09)}
+.side.drop,.row.drop,.tile.drop{outline:2px solid var(--blue);outline-offset:-2px;background:rgba(47,123,246,.14)!important}
+.side .tw{width:16px;height:16px;border:0;background:none;padding:0;font-size:9px;color:#8e8d93;flex:none}
+.side .go{flex:1;display:flex;align-items:center;gap:7px;border:0;background:none;text-align:left;height:28px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.side svg{flex:none}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+#bar{height:52px;flex:none;display:flex;align-items:center;gap:8px;padding:0 12px;border-bottom:1px solid var(--line);background:#fbfbfd}
+.ib{height:28px;min-width:30px;border:0;background:none;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;gap:4px;color:#3a3a3c;padding:0 6px}
+.ib:hover{background:#ececf0}.ib:disabled{color:#c7c7cc;background:none}
+#title{font-size:15px;font-weight:700;margin:0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:360px}
+.seg{display:inline-flex;background:#ececf0;border-radius:7px;padding:2px}
+.seg button{border:0;background:none;border-radius:5px;height:24px;width:32px}
+.seg button[aria-pressed=true]{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+#sortSel{height:28px;border:1px solid #d9d9de;border-radius:6px;background:#fff;padding:0 6px;font:inherit}
+#search{width:200px;height:28px;border:1px solid #d9d9de;border-radius:7px;padding:0 10px 0 28px;font:inherit;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Ccircle cx='6' cy='6' r='4.5' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3Cpath d='M9.5 9.5l3.5 3.5' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E") 9px 7px no-repeat;outline:none}
+#search:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(47,123,246,.2)}
+#content{flex:1;display:flex;min-height:0}
+#pane{flex:1;overflow:auto;position:relative;outline:none}
+#trashbar{display:none;align-items:center;justify-content:space-between;padding:8px 16px;background:#f5f5f7;border-bottom:1px solid var(--line);color:#3a3a3c}
+#searchbar{display:none;align-items:center;gap:8px;padding:8px 16px;background:#f5f5f7;border-bottom:1px solid var(--line)}
+.pill{border:1px solid #d1d1d6;background:#fff;border-radius:6px;padding:3px 12px}
+.thead{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:var(--cols);background:#fbfbfd;border-bottom:1px solid var(--line);height:26px}
+.thead button{border:0;border-right:1px solid var(--line);background:none;text-align:left;padding:0 10px;color:#6e6e73;font-size:12px;font-weight:500;white-space:nowrap}
+.thead button.on{color:#1d1d1f;font-weight:600}
+.rows{padding:2px 6px}
+.row{display:grid;grid-template-columns:var(--cols);align-items:center;height:28px;border-radius:6px}
+.row:nth-child(even){background:#f6f6f8}
+.row>span{padding:0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#6e6e73}
+.row>span:first-child{color:#1d1d1f;display:flex;align-items:center;gap:8px}
+.row[aria-selected=true]{background:var(--selbg)!important}.row[aria-selected=true]>span{color:#fff!important}
+.row.cut,.tile.cut{opacity:.45}
+.nm{overflow:hidden;text-overflow:ellipsis}
+.rn{font:inherit;border:0;outline:2px solid var(--blue);border-radius:3px;padding:1px 4px;width:100%;color:#1d1d1f;background:#fff}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,112px);gap:10px 8px;padding:16px}
+.tile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:8px 4px;border-radius:8px;text-align:center}
+.tile .lbl{font-size:12px;line-height:15px;padding:1px 5px;border-radius:4px;max-width:104px;word-break:break-word;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tile[aria-selected=true] .th{background:rgba(0,0,0,.08);border-radius:6px}
+.tile[aria-selected=true] .lbl{background:var(--selbg);color:#fff}
+.th{width:76px;height:76px;display:grid;place-items:center}
+.empty{color:var(--muted);text-align:center;margin-top:120px;font-size:14px}
+#preview{width:290px;flex:none;border-left:1px solid var(--line);background:#fbfbfd;padding:18px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+#preview .big{height:200px;display:grid;place-items:center}
+#preview h3{margin:0;font-size:15px;word-break:break-word}
+#preview .sub{color:var(--muted)}
+#preview dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0;font-size:12px}
+#preview dt{color:var(--muted)}#preview dd{margin:0;text-align:right}
+#path{height:28px;flex:none;border-top:1px solid var(--line);display:flex;align-items:center;gap:4px;padding:0 12px;color:#6e6e73;font-size:12px;background:#fbfbfd}
+#path button{border:0;background:none;padding:2px 4px;border-radius:4px;color:#3a3a3c}
+#path button:hover{background:#ececf0}
+#count{margin-left:auto}
+.menu{position:fixed;z-index:50;background:rgba(246,246,248,.98);border:1px solid #cfcfd4;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:5px;min-width:200px;display:none;backdrop-filter:blur(20px)}
+.menu button{display:flex;justify-content:space-between;width:100%;border:0;background:none;text-align:left;padding:4px 10px;border-radius:4px}
+.menu button:hover{background:var(--blue);color:#fff}
+.menu button:disabled{color:#b8b8bd;background:none}
+.menu .k{opacity:.55;margin-left:24px}
+.menu hr{border:0;border-top:1px solid #dcdce0;margin:4px 6px}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.18);z-index:60;display:none;align-items:flex-start;justify-content:center;padding-top:150px}
+.alert{width:300px;background:#f2f2f4;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.35);padding:20px;text-align:center}
+.alert .ico{font-size:40px}
+.alert h4{margin:8px 0 6px;font-size:13px}
+.alert p{margin:0 0 16px;font-size:12px;color:#3a3a3c}
+.alert .btns{display:flex;flex-direction:column;gap:7px}
+.alert .btns button{height:28px;border-radius:6px;border:0;background:#e1e1e5;font-weight:500}
+.alert .btns button.pri{background:var(--blue);color:#fff}
+.alert .btns button.dang{background:#ff3b30;color:#fff}
+#info{position:fixed;right:330px;top:80px;width:300px;z-index:40;background:#f6f6f8;border:1px solid #cfcfd4;border-radius:12px;box-shadow:0 18px 50px rgba(0,0,0,.25);display:none;overflow:hidden}
+#info .ttl{height:30px;display:flex;align-items:center;justify-content:center;position:relative;font-weight:600;font-size:12px;border-bottom:1px solid #dcdce0;background:#ececf0}
+#info .ttl button{position:absolute;left:10px;top:9px;width:12px;height:12px;border-radius:50%;background:#ff5f57;border:0;padding:0}
+#info .bd{padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+#info .hdr{display:flex;gap:10px;align-items:center}
+#info label{font-size:11px;color:var(--muted);font-weight:600}
+#info input{width:100%;font:inherit;padding:4px 6px;border:1px solid #cfcfd4;border-radius:5px}
+#info dl{display:grid;grid-template-columns:80px 1fr;gap:5px 8px;margin:0;font-size:12px}
+#info dt{color:var(--muted);text-align:right}#info dd{margin:0;word-break:break-word}
+#ql{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:70;display:none;align-items:center;justify-content:center}
+#ql .win{width:640px;background:#fff;border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.4);overflow:hidden}
+#ql .ttl{height:36px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:#ececf0;font-weight:600}
+#ql .ttl button{border:0;background:none;font-size:15px}
+#ql .art{height:420px;display:grid;place-items:center;background:#f5f5f7}
+#ghost{position:fixed;z-index:90;pointer-events:none;display:none;align-items:center;gap:6px;padding:4px 10px 4px 4px;background:rgba(255,255,255,.9);border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.25);font-size:12px}
+#ghost b{background:#ff3b30;color:#fff;border-radius:10px;padding:0 6px;font-size:11px}
+#marquee{position:absolute;border:1px solid rgba(47,123,246,.8);background:rgba(47,123,246,.12);display:none;z-index:3;pointer-events:none}
+</style></head><body>
+<aside id="side" aria-label="Sidebar">
+  <div class="lights" aria-hidden="true"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>
+  <h6>Favourites</h6><div id="favs"></div>
+  <h6>Locations</h6><div id="locs"></div>
+  <h6>Tags</h6>
+  <div class="side" aria-hidden="true"><span class="tw"></span><span class="go"><i style="width:10px;height:10px;border-radius:50%;background:#ff3b30;display:block"></i>Red</span></div>
+  <div class="side" aria-hidden="true"><span class="tw"></span><span class="go"><i style="width:10px;height:10px;border-radius:50%;background:#34c759;display:block"></i>Green</span></div>
+</aside>
+<main>
+  <div id="bar">
+    <button class="ib" id="back" aria-label="Back" title="Back">‹</button><button class="ib" id="fwd" aria-label="Forward" title="Forward">›</button>
+    <span id="title"></span><span style="flex:1"></span>
+    <div class="seg" role="group" aria-label="View"><button id="vList" aria-label="List view" title="as List">☰</button><button id="vIcons" aria-label="Icon view" title="as Icons">⊞</button></div>
+    <select id="sortSel" aria-label="Sort by"><option value="name">Sort by Name</option><option value="date">Sort by Date Modified</option><option value="size">Sort by Size</option><option value="kind">Sort by Kind</option></select>
+    <button class="ib" id="newFolder" aria-label="New Folder" title="New Folder (⇧⌘N)"><svg width="20" height="16" viewBox="0 0 20 16"><path d="M1 3a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z" fill="none" stroke="#3a3a3c" stroke-width="1.3"/><path d="M10 6v6M7 9h6" stroke="#3a3a3c" stroke-width="1.3"/></svg></button>
+    <button class="ib" id="infoBtn" aria-label="Get Info" title="Get Info (⌘I)">ⓘ</button>
+    <button class="ib" id="trashBtn" aria-label="Move to Trash" title="Move to Trash (⌘⌫)"><svg width="16" height="17" viewBox="0 0 16 17"><path d="M2 4h12M6 4V2h4v2M3.5 4l1 11h7l1-11" fill="none" stroke="#3a3a3c" stroke-width="1.3"/></svg></button>
+    <button class="ib" id="prevBtn" aria-label="Show Preview" title="Show/Hide Preview" aria-pressed="true">◨</button>
+    <input id="search" placeholder="Search" aria-label="Search" spellcheck="false">
+  </div>
+  <div id="trashbar"><span>Trash</span><button class="pill" id="emptyBtn" aria-label="Empty Trash">Empty</button></div>
+  <div id="searchbar"><span>Search:</span><button class="pill" style="background:#e3ecfd;border-color:#b8cdf7">This Mac</button><span id="scount" style="color:#86868b"></span></div>
+  <div id="content"><div id="pane" tabindex="0" aria-label="Files"></div><div id="preview" aria-label="Preview"></div></div>
+  <div id="path" aria-label="Path bar"></div>
+</main>
+<div class="menu" id="menu" role="menu"></div>
+<div class="scrim" id="dlg"><div class="alert" role="alertdialog" aria-labelledby="dlgT"><div class="ico" id="dlgI"></div><h4 id="dlgT"></h4><p id="dlgP"></p><div class="btns" id="dlgB"></div></div></div>
+<div id="info" role="dialog" aria-label="Get Info"><div class="ttl"><button id="infoClose" aria-label="Close Info"></button><span id="infoT"></span></div><div class="bd" id="infoB"></div></div>
+<div id="ql" role="dialog" aria-label="Quick Look"><div class="win"><div class="ttl"><span id="qlT"></span><button id="qlClose" aria-label="Close Quick Look">✕</button></div><div class="art" id="qlA"></div></div></div>
+<div id="ghost" aria-hidden="true"></div>
+<script src="../_kit.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const ROOTS = [["desktop", "Desktop"], ["documents", "Documents"], ["downloads", "Downloads"], ["pictures", "Pictures"]];
+const TODAY = "2026-12-28";
+const KINDS = {png: "PNG image", jpg: "JPEG image", jpeg: "JPEG image", heic: "HEIC image", pdf: "PDF document", mov: "QuickTime movie", mp4: "MPEG-4 movie",
+  key: "Keynote Presentation", txt: "Plain Text", md: "Markdown document", svg: "SVG image", xlsx: "Microsoft Excel workbook", docx: "Microsoft Word document",
+  dmg: "Disk Image", iso: "Disk Image", pkg: "Installer package", zip: "ZIP archive", xip: "XIP archive", csv: "CSV document"};
+let items, nextId, cwd, hist, fut, sel, anchorId, view, sortBy, sortDir, query, showPreview, clip, renaming, expanded, infoId;
+const MB = 1e6, GB = 1e9, KB = 1e3;
+function seed() {
+  const F = [];
+  const add = (parent, name, size, mtime, folder = false) => { const id = "i" + F.length; F.push({id, name, parent, size, mtime, folder, from: null}); return id; };
+  // Desktop
+  add("desktop", "Screenshot 2026-12-28 at 09.42.png", 1.2 * MB, "2026-12-28T09:42");
+  add("desktop", "Screenshot 2026-12-28 at 10.14.png", 2.4 * MB, "2026-12-28T10:14");
+  add("desktop", "Screenshot 2026-12-28 at 11.03.png", 864 * KB, "2026-12-28T11:03");
+  add("desktop", "Screenshot 2026-12-28 at 13.27.png", 3.1 * MB, "2026-12-28T13:27");
+  add("desktop", "Screenshot 2026-12-28 at 15.51.png", 1.7 * MB, "2026-12-28T15:51");
+  add("desktop", "Screenshot 2026-12-27 at 18.20.png", 1.1 * MB, "2026-12-27T18:20");
+  add("desktop", "Screenshot 2026-12-27 at 21.05.png", 2.2 * MB, "2026-12-27T21:05");
+  add("desktop", "Screenshot 2026-12-21 at 16.40.png", 940 * KB, "2026-12-21T16:40");
+  add("desktop", "Screen Recording 2026-12-28 at 12.10.mov", 48.6 * MB, "2026-12-28T12:10");
+  add("desktop", "Hackathon pitch.key", 14.2 * MB, "2026-12-28T08:55");
+  add("desktop", "todo.txt", 2 * KB, "2026-12-26T22:14");
+  const proj = add("desktop", "Projects", 0, "2026-12-20T11:00", true);
+  add(proj, "sightgeist-notes.md", 18 * KB, "2026-12-27T23:40"); add(proj, "logo.svg", 6 * KB, "2026-11-30T10:02");
+  // Documents
+  const inv = add("documents", "Invoices", 0, "2026-12-02T09:10", true);
+  add(inv, "Invoice-Oct-2026.pdf", 212 * KB, "2026-11-02T09:00"); add(inv, "Invoice-Nov-2026.pdf", 208 * KB, "2026-12-02T09:10");
+  const tax = add("documents", "Taxes", 0, "2026-07-30T16:20", true);
+  add(tax, "Form16 2025-26.pdf", 340 * KB, "2026-06-14T12:00");
+  add("documents", "old-resume.pdf", 156 * KB, "2024-03-11T19:02");
+  add("documents", "Resume 2026.pdf", 182 * KB, "2026-10-05T21:30");
+  add("documents", "Lease agreement.pdf", 2.8 * MB, "2026-04-01T10:00");
+  add("documents", "Passport scan.jpg", 1.9 * MB, "2025-09-18T14:45");
+  add("documents", "Budget 2026.xlsx", 48 * KB, "2026-12-24T20:11");
+  add("documents", "Meeting notes.docx", 31 * KB, "2026-12-19T17:05");
+  // Downloads
+  add("downloads", "Acme-INV-20431.pdf", 184 * KB, "2026-12-26T14:22");
+  add("downloads", "Stripe-INV-8812.pdf", 96 * KB, "2026-12-15T09:31");
+  add("downloads", "ubuntu-24.04-desktop-amd64.iso", 6.1 * GB, "2026-11-20T23:10");
+  add("downloads", "Xcode_17.xip", 3.4 * GB, "2026-12-10T08:44");
+  add("downloads", "conference-talk-4k.mp4", 1.9 * GB, "2026-12-22T18:30");
+  add("downloads", "dataset-images.zip", 820 * MB, "2026-12-18T13:12");
+  add("downloads", "Figma-installer.dmg", 412 * MB, "2026-12-05T11:20");
+  add("downloads", "Slack-4.41.dmg", 190 * MB, "2026-11-28T10:01");
+  add("downloads", "font-inter.zip", 38 * MB, "2026-12-01T15:47");
+  add("downloads", "boarding-pass.pdf", 120 * KB, "2026-12-23T06:15");
+  add("downloads", "receipt_amazon.pdf", 88 * KB, "2026-12-12T21:09");
+  add("downloads", "IMG_4420 (1).jpg", 3.3 * MB, "2026-12-25T19:44");
+  // Pictures
+  const photos = [["IMG_3101.HEIC", "2026-11-03T08:12"], ["IMG_3108.HEIC", "2026-11-03T17:40"], ["IMG_3150.HEIC", "2026-11-14T12:05"], ["IMG_3162.HEIC", "2026-11-15T18:22"],
+    ["IMG_3199.HEIC", "2026-11-29T09:58"], ["IMG_3210.HEIC", "2026-12-02T13:30"], ["IMG_3244.HEIC", "2026-12-07T19:15"], ["IMG_3301.HEIC", "2026-12-14T10:41"],
+    ["IMG_3302.HEIC", "2026-12-14T10:42"], ["IMG_3350.HEIC", "2026-12-25T21:03"], ["IMG_3351.HEIC", "2026-12-25T21:04"]];
+  photos.forEach(([n, d], k) => add("pictures", n, (2.1 + (k * 0.37) % 1.6) * MB, d));
+  add("pictures", "Wallpaper.png", 5.6 * MB, "2025-06-10T22:00");
+  const fam = add("pictures", "Family 2024", 0, "2024-12-30T12:00", true);
+  add(fam, "Diwali.jpg", 4.2 * MB, "2024-11-01T20:30"); add(fam, "New Year.jpg", 3.9 * MB, "2024-12-31T23:59");
+  // Trash
+  const t1 = add("trash", "Tax Return 2025.pdf", 512 * KB, "2026-08-12T16:00"); F[F.length - 1].from = tax;
+  add("trash", "untitled.txt", 0.3 * KB, "2026-12-20T10:00"); F[F.length - 1].from = "desktop";
+  add("trash", "Old logo.png", 220 * KB, "2026-10-02T09:00"); F[F.length - 1].from = proj;
+  return F;
+}
+const byId = (id) => items.find((x) => x.id === id);
+const kids = (pid) => items.filter((x) => x.parent === pid);
+const isRoot = (id) => id === "trash" || ROOTS.some((r) => r[0] === id);
+const rootName = (id) => id === "trash" ? "Trash" : ROOTS.find((r) => r[0] === id)[1];
+const nameOf = (id) => isRoot(id) ? rootName(id) : byId(id).name;
+function pathOf(id) { const parts = []; let x = id; while (x && !isRoot(x)) { const it = byId(x); parts.unshift(it.name); x = it.parent; } if (x) parts.unshift(rootName(x)); return parts.join("/"); }
+const ext = (n) => (n.match(/\.([^.]+)$/) || [])[1]?.toLowerCase() || "";
+const kindOf = (it) => it.folder ? "Folder" : KINDS[ext(it.name)] || "Document";
+function inTrash(id) { let x = id; while (x && !isRoot(x)) x = byId(x).parent; return x === "trash"; }
+function isAncestor(a, b) { let x = b; while (x && !isRoot(x)) { if (x === a) return true; x = byId(x).parent; } return false; }
+function fmtSize(it) {
+  if (it.folder) { const n = kids(it.id).length; return "--"; }
+  const b = it.size; if (b < KB) return Math.round(b) + " bytes";
+  if (b < MB) return Math.round(b / KB) + " KB"; if (b < GB) return (b / MB).toFixed(1).replace(/\.0$/, "") + " MB"; return (b / GB).toFixed(1).replace(/\.0$/, "") + " GB";
+}
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+function fmtDate(s) {
+  const [d, t] = s.split("T");
+  if (d === TODAY) return "Today at " + t; if (d === "2026-12-27") return "Yesterday at " + t;
+  const [y, m, dd] = d.split("-"); return `${+dd} ${MON[+m - 1]} ${y} at ${t}`;
+}
+function uniqueName(pid, name, skip) {
+  const taken = new Set(kids(pid).filter((x) => x.id !== skip).map((x) => x.name.toLowerCase()));
+  if (!taken.has(name.toLowerCase())) return name;
+  const m = name.match(/^(.*?)(\.[^.]+)?$/); let k = 2; while (taken.has(`${m[1]} ${k}${m[2] || ""}`.toLowerCase())) k++; return `${m[1]} ${k}${m[2] || ""}`;
+}
+function folderSizeBytes(id) { return kids(id).reduce((t, x) => t + (x.folder ? folderSizeBytes(x.id) : x.size), 0); }
+
+// ---------- icons ----------
+function hue(n) { let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) % 360; return h; }
+function icon(it, s) {
+  if (it.folder) return `<svg width="${s}" height="${s * .8}" viewBox="0 0 40 32"><path d="M2 5a3 3 0 0 1 3-3h10l3 3h17a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="#5aa9f8"/><path d="M2 10h36v17a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3z" fill="#7cc0ff"/></svg>`;
+  const e = ext(it.name), h = hue(it.name);
+  if (["png", "jpg", "jpeg", "heic"].includes(e)) {
+    if (/^Screen/.test(it.name)) return `<svg width="${s}" height="${s * .7}" viewBox="0 0 40 28"><rect width="40" height="28" rx="2" fill="#f3f4f7" stroke="#c8c8ce"/><rect width="40" height="5" rx="2" fill="#dedee3"/><rect x="3" y="8" width="10" height="17" rx="1" fill="hsl(${h},60%,80%)"/><rect x="15" y="8" width="22" height="3" fill="#c9cbd2"/><rect x="15" y="13" width="18" height="3" fill="#d8dae0"/><rect x="15" y="18" width="20" height="3" fill="#d8dae0"/></svg>`;
+    return `<svg width="${s}" height="${s * .75}" viewBox="0 0 40 30"><defs><linearGradient id="g${h}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="hsl(${h},70%,72%)"/><stop offset="1" stop-color="hsl(${(h + 40) % 360},60%,55%)"/></linearGradient></defs><rect width="40" height="30" rx="2" fill="url(#g${h})" stroke="#fff" stroke-width="1.5"/><circle cx="30" cy="9" r="4" fill="rgba(255,255,255,.8)"/><path d="M0 30L14 14l9 10 6-6 11 12z" fill="hsla(${(h + 180) % 360},35%,30%,.55)"/></svg>`;
+  }
+  if (["mov", "mp4"].includes(e)) return `<svg width="${s * .8}" height="${s}" viewBox="0 0 32 40"><path d="M2 2h20l8 8v28H2z" fill="#fff" stroke="#c8c8ce"/><rect x="6" y="14" width="20" height="14" rx="2" fill="#1d1d1f"/><path d="M14 17v8l6-4z" fill="#fff"/></svg>`;
+  const lab = {pdf: ["PDF", "#e5484d"], key: ["KEY", "#2f7bf6"], xlsx: ["XLS", "#1f8f4e"], docx: ["DOC", "#2b5797"], dmg: ["DMG", "#6e6e73"], iso: ["ISO", "#6e6e73"], zip: ["ZIP", "#8e6e3c"], xip: ["XIP", "#8e6e3c"], pkg: ["PKG", "#a0522d"], txt: ["TXT", "#8e8e93"], md: ["MD", "#8e8e93"], svg: ["SVG", "#e8833a"]}[e] || [e.toUpperCase() || "DOC", "#8e8e93"];
+  return `<svg width="${s * .8}" height="${s}" viewBox="0 0 32 40"><path d="M2 2h20l8 8v28H2z" fill="#fff" stroke="#c8c8ce"/><path d="M22 2v8h8" fill="#eee" stroke="#c8c8ce"/><rect x="6" y="15" width="15" height="1.6" fill="#d5d5da"/><rect x="6" y="19" width="19" height="1.6" fill="#d5d5da"/><rect x="2.5" y="27" width="27" height="9" fill="${lab[1]}"/><text x="16" y="34" font-size="7" font-weight="700" fill="#fff" text-anchor="middle" font-family="-apple-system,sans-serif">${lab[0]}</text></svg>`;
+}
+const rootIcon = (id) => ({desktop: "🖥", documents: "📄", downloads: "⬇︎", pictures: "🖼", trash: "🗑"})[id];
+function sideIcon(id) {
+  const c = "#2f7bf6";
+  const paths = {desktop: `<rect x="2" y="3" width="14" height="10" rx="1.5" fill="none" stroke="${c}" stroke-width="1.4"/><path d="M6 16h6M9 13v3" stroke="${c}" stroke-width="1.4"/>`,
+    documents: `<path d="M4 2h7l4 4v10H4z" fill="none" stroke="${c}" stroke-width="1.4"/><path d="M7 9h5M7 12h5" stroke="${c}" stroke-width="1.2"/>`,
+    downloads: `<circle cx="9" cy="9" r="7" fill="none" stroke="${c}" stroke-width="1.4"/><path d="M9 5v7M6 9.5l3 3 3-3" fill="none" stroke="${c}" stroke-width="1.4"/>`,
+    pictures: `<rect x="2" y="3" width="14" height="12" rx="1.5" fill="none" stroke="${c}" stroke-width="1.4"/><path d="M3 13l4-4 3 3 2-2 3 3" fill="none" stroke="${c}" stroke-width="1.2"/>`,
+    trash: `<path d="M3 5h12M7 5V3h4v2M4.5 5l1 11h7l1-11" fill="none" stroke="${c}" stroke-width="1.4"/>`,
+    folder: `<path d="M2 5a1.5 1.5 0 0 1 1.5-1.5h3.5l1.5 1.5h6a1.5 1.5 0 0 1 1.5 1.5v7A1.5 1.5 0 0 1 14.5 15h-11A1.5 1.5 0 0 1 2 13.5z" fill="none" stroke="${c}" stroke-width="1.3"/>`};
+  return `<svg width="18" height="18" viewBox="0 0 18 18">${paths[id] || paths.folder}</svg>`;
+}
+
+// ---------- rendering ----------
+function shown() {
+  let list = query ? items.filter((x) => !inTrash(x.id) && x.name.toLowerCase().includes(query.toLowerCase())) : kids(cwd);
+  const k = sortBy, d = sortDir;
+  const cmp = (a, b) => {
+    let r = k === "date" ? a.mtime.localeCompare(b.mtime) : k === "size" ? (a.folder ? folderSizeBytes(a.id) : a.size) - (b.folder ? folderSizeBytes(b.id) : b.size)
+      : k === "kind" ? kindOf(a).localeCompare(kindOf(b)) || a.name.localeCompare(b.name, undefined, {numeric: true}) : a.name.localeCompare(b.name, undefined, {numeric: true, sensitivity: "base"});
+    return d * r;
+  };
+  return [...list].sort((a, b) => (sortBy === "name" ? (b.folder - a.folder) : 0) || cmp(a, b));
+}
+function label(it) {
+  const where = query ? `, in ${pathOf(it.parent)}` : "";
+  return `${it.name}, ${fmtDate(it.mtime)}, ${it.folder ? "folder, " + kids(it.id).length + " items" : fmtSize(it) + ", " + kindOf(it)}${where}`;
+}
+function render() {
+  const pane = $("#pane"), list = shown(), trash = cwd === "trash" && !query;
+  document.title = "Drawer — " + (query ? "Searching" : nameOf(cwd));
+  $("#title").textContent = query ? `Searching “${query}”` : nameOf(cwd);
+  $("#trashbar").style.display = trash ? "flex" : "none";
+  $("#searchbar").style.display = query ? "flex" : "none"; $("#scount").textContent = list.length + " results";
+  $("#emptyBtn").disabled = !kids("trash").length;
+  $("#back").disabled = !hist.length; $("#fwd").disabled = !fut.length;
+  $("#vList").setAttribute("aria-pressed", view === "list"); $("#vIcons").setAttribute("aria-pressed", view === "icons");
+  $("#sortSel").value = sortBy;
+  const cols = query ? "minmax(260px,2.2fr) 1.2fr 160px 80px 1fr" : "minmax(280px,2.6fr) 1.3fr 90px 1.2fr";
+  pane.style.setProperty("--cols", cols);
+  const cutIds = clip && clip.cut ? clip.ids : [];
+  if (!list.length) pane.innerHTML = `<div class="empty">${query ? "No results" : trash ? "Trash is empty" : "This folder is empty"}</div>`;
+  else if (view === "list") {
+    const H = (k, t) => `<button data-sort="${k}" class="${sortBy === k ? "on" : ""}" aria-label="${t} column">${t}${sortBy === k ? (sortDir > 0 ? " ⌃" : " ⌄") : ""}</button>`;
+    pane.innerHTML = `<div class="thead">${H("name", "Name")}${H("date", "Date Modified")}${query ? '<button disabled>Where</button>' : ""}${H("size", "Size")}${H("kind", "Kind")}</div><div class="rows">` +
+      list.map((it) => `<div class="row${cutIds.includes(it.id) ? " cut" : ""}" role="row" data-id="${it.id}" ${it.folder ? `data-drop="${it.id}" data-bench="folder:${esc(it.name)}"` : ""} aria-selected="${sel.has(it.id)}" aria-label="${esc(label(it))}">` +
+        `<span>${icon(it, 18)}<span class="nm">${renaming === it.id ? "" : esc(it.name)}</span></span><span>${fmtDate(it.mtime)}</span>${query ? `<span>${esc(pathOf(it.parent))}</span>` : ""}<span>${fmtSize(it)}</span><span>${kindOf(it)}</span></div>`).join("") + "</div>";
+  } else {
+    pane.innerHTML = `<div class="tiles">` + list.map((it) => `<div class="tile${cutIds.includes(it.id) ? " cut" : ""}" role="row" data-id="${it.id}" ${it.folder ? `data-drop="${it.id}" data-bench="folder:${esc(it.name)}"` : ""} aria-selected="${sel.has(it.id)}" aria-label="${esc(label(it))}"><div class="th">${icon(it, 58)}</div><div class="lbl">${renaming === it.id ? "" : esc(it.name)}</div></div>`).join("") + "</div>";
+  }
+  pane.insertAdjacentHTML("beforeend", '<div id="marquee"></div>');
+  if (renaming) mountRename();
+  renderSide(); renderPreview(); renderPath(); renderInfo();
+}
+const esc = (t) => String(t).replace(/[&<>"]/g, (m) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[m]);
+function renderSide() {
+  const node = (id, depth) => {
+    const sub = kids(id).filter((x) => x.folder).sort((a, b) => a.name.localeCompare(b.name));
+    const open = expanded.has(id), nm = nameOf(id);
+    let h = `<div class="side${cwd === id && !query ? " cur" : ""}" data-drop="${id}" style="padding-left:${2 + depth * 14}px">` +
+      (sub.length ? `<button class="tw" data-tw="${id}" aria-label="${open ? "Collapse" : "Expand"} ${esc(nm)}" aria-expanded="${open}">${open ? "▼" : "▶"}</button>` : `<span class="tw"></span>`) +
+      `<button class="go" data-go="${id}" data-bench="side:${esc(nm)}" aria-label="${esc(nm)}">${sideIcon(isRoot(id) ? id : "folder")}<span>${esc(nm)}</span></button></div>`;
+    if (open) for (const s of sub) h += node(s.id, depth + 1);
+    return h;
+  };
+  $("#favs").innerHTML = ROOTS.map((r) => node(r[0], 0)).join("");
+  $("#locs").innerHTML = `<div class="side${cwd === "trash" && !query ? " cur" : ""}" data-drop="trash"><span class="tw"></span><button class="go" data-go="trash" data-bench="side:Trash" aria-label="Trash${kids("trash").length ? " (has items)" : " (empty)"}">${sideIcon("trash")}<span>Trash</span></button></div>`;
+}
+function renderPath() {
+  const parts = []; let x = query ? null : cwd;
+  while (x) { parts.unshift(x); x = isRoot(x) ? null : byId(x).parent; }
+  const base = cwd === "trash" ? [] : ["Macintosh HD", "Users", "alex"];
+  $("#path").innerHTML = base.map((b) => `<span>${b}</span><span>›</span>`).join("") + parts.map((p, i) => `<button data-go="${p}" data-drop="${p}">${esc(nameOf(p))}</button>${i < parts.length - 1 ? "<span>›</span>" : ""}`).join("") +
+    `<span id="count">${sel.size ? sel.size + " of " : ""}${shown().length} items, 212.4 GB available</span>`;
+}
+function renderPreview() {
+  const p = $("#preview"); p.style.display = showPreview ? "flex" : "none";
+  if (!showPreview) return;
+  if (sel.size !== 1) { p.innerHTML = `<div style="color:#86868b;text-align:center;margin-top:120px">${sel.size ? sel.size + " items selected" : "No selection"}</div>`; return; }
+  const it = byId([...sel][0]); if (!it) return;
+  const e = ext(it.name), isImg = ["png", "jpg", "jpeg", "heic"].includes(e);
+  const dims = isImg ? (/^Screen/.test(it.name) ? "3024 × 1964" : e === "heic" ? "4032 × 3024" : "2560 × 1600") : null;
+  p.innerHTML = `<div class="big">${icon(it, isImg ? 230 : 120)}</div><h3>${esc(it.name)}</h3><div class="sub">${kindOf(it)} — ${it.folder ? kids(it.id).length + " items" : fmtSize(it)}</div>
+    <div style="font-weight:600;font-size:12px;margin-top:6px">Information</div><dl>
+    <dt>Created</dt><dd>${fmtDate(it.mtime)}</dd><dt>Modified</dt><dd>${fmtDate(it.mtime)}</dd>${dims ? `<dt>Dimensions</dt><dd>${dims}</dd>` : ""}
+    ${e === "heic" ? "<dt>Device</dt><dd>iPhone 17 Pro</dd>" : ""}${inTrash(it.id) && it.from ? `<dt>Original location</dt><dd>${esc(pathOf(it.from))}</dd>` : `<dt>Where</dt><dd>${esc(pathOf(it.parent))}</dd>`}</dl>
+    <button class="pill" id="pvInfo" aria-label="More info" style="align-self:flex-start">More…</button>`;
+  $("#pvInfo").onclick = () => openInfo(it.id);
+}
+function renderInfo() {
+  const box = $("#info"); if (!infoId || !items.some((x) => x.id === infoId)) { box.style.display = "none"; infoId = null; return; }
+  const it = byId(infoId); box.style.display = "block"; $("#infoT").textContent = it.name + " Info";
+  if (document.activeElement && document.activeElement.id === "infoName") return;
+  $("#infoB").innerHTML = `<div class="hdr">${icon(it, 40)}<div><div style="font-weight:600;word-break:break-word">${esc(it.name)}</div><div style="color:#86868b;font-size:12px">${it.folder ? kids(it.id).length + " items" : fmtSize(it)}</div></div></div>
+    <dl><dt>Kind:</dt><dd>${kindOf(it)}</dd><dt>Size:</dt><dd>${it.folder ? (folderSizeBytes(it.id) / MB).toFixed(1) + " MB on disk" : Math.round(it.size).toLocaleString() + " bytes (" + fmtSize(it) + ")"}</dd>
+    <dt>Where:</dt><dd>Macintosh HD › Users › alex › ${esc(pathOf(it.parent).replace(/\//g, " › "))}</dd><dt>Created:</dt><dd>${fmtDate(it.mtime)}</dd><dt>Modified:</dt><dd>${fmtDate(it.mtime)}</dd></dl>
+    <div><label for="infoName">Name &amp; Extension:</label><input id="infoName" aria-label="Name & Extension" value="${esc(it.name)}"></div>`;
+  $("#infoName").addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { e.target.blur(); } });
+  $("#infoName").addEventListener("change", (e) => { doRename(it.id, e.target.value); });
+}
+function openInfo(id) { infoId = id || [...sel][0] || null; render(); }
+$("#infoClose").onclick = () => { infoId = null; render(); };
+
+// ---------- actions ----------
+function go(id, push = true) {
+  if (!id || (!isRoot(id) && !byId(id)?.folder)) return;
+  if (push && id !== cwd) { hist.push(cwd); fut = []; }
+  cwd = id; query = ""; $("#search").value = ""; sel = new Set(); renaming = null; render();
+}
+function openItem(it) {
+  if (it.folder) { if (inTrash(it.id)) return alertBox("⚠️", `“${it.name}” is in the Trash.`, "To use this item, first drag it out of the Trash.", [["OK", "pri"]]); return go(it.id); }
+  quickLook(it);
+}
+function quickLook(it) {
+  $("#qlT").textContent = it.name; const e = ext(it.name);
+  $("#qlA").innerHTML = ["png", "jpg", "jpeg", "heic"].includes(e) ? icon(it, 520) : `<div style="text-align:center">${icon(it, 160)}<div style="margin-top:14px;color:#6e6e73">${kindOf(it)} · ${fmtSize(it)}</div></div>`;
+  $("#ql").style.display = "flex";
+}
+$("#qlClose").onclick = () => ($("#ql").style.display = "none");
+function moveItems(ids, dest) {
+  ids = ids.filter((id) => byId(id) && byId(id).parent !== dest && id !== dest && !isAncestor(id, dest));
+  if (!ids.length) return 0;
+  if (dest === "trash") return trashItems(ids);
+  for (const id of ids) { const it = byId(id); it.name = uniqueName(dest, it.name, id); it.parent = dest; it.from = null; }
+  sel = new Set(ids.filter((id) => byId(id).parent === cwd)); render(); return ids.length;
+}
+function trashItems(ids) {
+  ids = ids.filter((id) => byId(id) && !inTrash(id)); if (!ids.length) return;
+  for (const id of ids) { const it = byId(id); it.from = it.parent; it.name = uniqueName("trash", it.name, id); it.parent = "trash"; }
+  sel = new Set(); if (infoId && inTrash(infoId)) infoId = null; render();
+}
+function putBack(ids) {
+  for (const id of ids) { const it = byId(id); if (!it || it.parent !== "trash") continue;
+    let dest = it.from && (isRoot(it.from) || (byId(it.from) && !inTrash(it.from))) ? it.from : "desktop";
+    it.name = uniqueName(dest, it.name, id); it.parent = dest; it.from = null; }
+  sel = new Set(); render();
+}
+function deleteForever(ids) { const all = new Set(); const walk = (id) => { all.add(id); kids(id).forEach((k) => walk(k.id)); }; ids.forEach(walk); items = items.filter((x) => !all.has(x.id)); sel = new Set(); render(); }
+function emptyTrash() {
+  const n = kids("trash").length; if (!n) return;
+  alertBox("🗑", "Are you sure you want to permanently erase the items in the Trash?", "You can’t undo this action.", [["Empty Trash", "dang", () => deleteForever(kids("trash").map((x) => x.id))], ["Cancel", ""]]);
+}
+function newFolder() {
+  if (query || cwd === "trash") return;
+  const it = {id: "n" + nextId++, name: uniqueName(cwd, "untitled folder"), parent: cwd, size: 0, mtime: TODAY + "T16:02", folder: true, from: null};
+  items.push(it); sel = new Set([it.id]); anchorId = it.id; renaming = it.id; render();
+}
+function doRename(id, v) {
+  const it = byId(id); if (!it) return false; v = v.trim().replace(/\//g, ":");
+  if (!v || v === it.name) { render(); return true; }
+  if (kids(it.parent).some((x) => x.id !== id && x.name.toLowerCase() === v.toLowerCase()) && v.toLowerCase() !== it.name.toLowerCase()) {
+    alertBox("⚠️", `The name “${v}” is already taken.`, "Please choose a different name.", [["OK", "pri"]]); render(); return false;
+  }
+  it.name = v; render(); return true;
+}
+function mountRename() {
+  const el = document.querySelector(`[data-id="${renaming}"] .nm, [data-id="${renaming}"] .lbl`); if (!el) { renaming = null; return; }
+  const it = byId(renaming); const inp = document.createElement("input"); inp.className = "rn"; inp.value = it.name; inp.setAttribute("aria-label", "Rename " + it.name);
+  el.replaceWith(inp); inp.focus(); const dot = it.folder ? -1 : it.name.lastIndexOf("."); inp.setSelectionRange(0, dot > 0 ? dot : it.name.length);
+  let done = false;
+  const finish = (ok) => { if (done) return; done = true; const id = renaming; renaming = null; if (ok) doRename(id, inp.value); else render(); };
+  inp.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); finish(true); } if (e.key === "Escape") finish(false); });
+  inp.addEventListener("blur", () => setTimeout(() => finish(true), 0));
+  inp.addEventListener("pointerdown", (e) => e.stopPropagation());
+}
+function startRename() { if (sel.size === 1 && !query) { const id = [...sel][0]; if (inTrash(id)) return; renaming = id; render(); } else if (sel.size === 1) { renaming = [...sel][0]; render(); } }
+function copyItems(cut) { if (!sel.size) return; clip = {ids: [...sel], cut}; render(); }
+function pasteItems() {
+  if (!clip || query || cwd === "trash") return;
+  if (clip.cut) { moveItems(clip.ids, cwd); clip = null; render(); return; }
+  const dup = (id, parent) => { const it = byId(id); if (!it) return; let nm = it.name; if (parent === it.parent) { const m = nm.match(/^(.*?)(\.[^.]+)?$/); nm = `${m[1]} copy${m[2] || ""}`; }
+    const n = {...it, id: "n" + nextId++, parent, name: uniqueName(parent, nm), from: null}; items.push(n); if (it.folder) kids(id).forEach((k) => dup(k.id, n.id)); return n.id; };
+  sel = new Set(clip.ids.map((id) => dup(id, cwd)).filter(Boolean)); render();
+}
+function alertBox(ico, title, text, buttons) {
+  $("#dlgI").textContent = ico; $("#dlgT").textContent = title; $("#dlgP").textContent = text;
+  const b = $("#dlgB"); b.innerHTML = ""; buttons.forEach(([t, cls, fn]) => { const x = document.createElement("button"); x.textContent = t; x.className = cls; x.onclick = () => { $("#dlg").style.display = "none"; dialog = null; fn && fn(); }; b.append(x); });
+  $("#dlg").style.display = "flex"; dialog = title;
+}
+let dialog = null;
+
+// ---------- pointer: select, drag & drop, marquee ----------
+let press = null, dragging = false, ghost = $("#ghost"), dropEl = null;
+function itemEl(t) { return t.closest && t.closest("[data-id]"); }
+$("#pane").addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 || e.target.closest(".rn")) return;
+  const th = e.target.closest("[data-sort]"); if (th) return;
+  closeMenu();
+  const el = itemEl(e.target);
+  if (!el) { if (!e.metaKey && !e.shiftKey) { sel = new Set(); render(); }
+    const r = $("#pane").getBoundingClientRect(); press = {marquee: true, x: e.clientX, y: e.clientY, base: new Set(sel), r}; return; }
+  const id = el.dataset.id;
+  if (e.metaKey || e.ctrlKey) { sel.has(id) ? sel.delete(id) : sel.add(id); anchorId = id; render(); press = null; return; }
+  if (e.shiftKey && anchorId) { const ids = shown().map((x) => x.id), a = ids.indexOf(anchorId), b = ids.indexOf(id);
+    if (a >= 0 && b >= 0) { sel = new Set(ids.slice(Math.min(a, b), Math.max(a, b) + 1)); render(); } press = null; return; }
+  if (!sel.has(id)) { sel = new Set([id]); anchorId = id; render(); }
+  press = {id, x: e.clientX, y: e.clientY, t: Date.now()};
+});
+$("#pane").addEventListener("dblclick", (e) => { const el = itemEl(e.target); if (!el || e.target.closest(".rn")) return; const it = byId(el.dataset.id); if (it) openItem(it); });
+addEventListener("pointermove", (e) => {
+  if (!press) return;
+  if (press.marquee) {
+    const m = $("#marquee"); if (!m) return; const pr = $("#pane").getBoundingClientRect(), sc = $("#pane").scrollTop;
+    const x1 = Math.min(press.x, e.clientX), y1 = Math.min(press.y, e.clientY), x2 = Math.max(press.x, e.clientX), y2 = Math.max(press.y, e.clientY);
+    if (x2 - x1 < 4 && y2 - y1 < 4) return;
+    m.style.display = "block"; m.style.left = x1 - pr.left + "px"; m.style.top = y1 - pr.top + sc + "px"; m.style.width = x2 - x1 + "px"; m.style.height = y2 - y1 + "px";
+    const hits = [...document.querySelectorAll("#pane [data-id]")].filter((el) => { const r = (el.querySelector(".nm,.th") || el).getBoundingClientRect(); return r.right > x1 && r.left < x2 && r.bottom > y1 && r.top < y2; }).map((el) => el.dataset.id);
+    sel = new Set([...press.base, ...hits]);
+    document.querySelectorAll("#pane [data-id]").forEach((el) => el.setAttribute("aria-selected", sel.has(el.dataset.id)));
+    return;
+  }
+  if (!dragging && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 5) {
+    if (query && false) return;
+    dragging = true; const ids = [...sel]; const first = byId(ids[0]);
+    ghost.innerHTML = `${icon(first, 22)}<span>${esc(ids.length > 1 ? ids.length + " items" : first.name)}</span>${ids.length > 1 ? `<b>${ids.length}</b>` : ""}`; ghost.style.display = "flex";
+  }
+  if (!dragging) return;
+  ghost.style.left = e.clientX + 12 + "px"; ghost.style.top = e.clientY + 8 + "px";
+  const under = document.elementFromPoint(e.clientX, e.clientY); const t = under && under.closest("[data-drop]");
+  const ok = t && !sel.has(t.dataset.drop) && ![...sel].some((id) => isAncestor(id, t.dataset.drop)) ? t : null;
+  if (dropEl !== ok) { dropEl && dropEl.classList.remove("drop"); dropEl = ok; dropEl && dropEl.classList.add("drop"); }
+});
+addEventListener("pointerup", (e) => {
+  if (press && press.marquee) { const m = $("#marquee"); if (m) m.style.display = "none"; press = null; render(); return; }
+  if (dragging) {
+    ghost.style.display = "none"; dragging = false;
+    const under = document.elementFromPoint(e.clientX, e.clientY); const t = under && under.closest("[data-drop]");
+    dropEl && dropEl.classList.remove("drop"); dropEl = null;
+    if (t) { const dest = t.dataset.drop; const ids = [...sel]; if (dest === "trash") trashItems(ids); else moveItems(ids, dest); }
+  } else if (press && press.id && !press.marquee && sel.size > 1 && Date.now() - press.t < 500 && !e.shiftKey && !e.metaKey) {
+    const el = itemEl(e.target); if (el && el.dataset.id === press.id) { sel = new Set([press.id]); anchorId = press.id; render(); }
+  }
+  press = null;
+});
+
+// ---------- sidebar, path, toolbar ----------
+document.addEventListener("click", (e) => {
+  const tw = e.target.closest("[data-tw]"); if (tw) { const id = tw.dataset.tw; expanded.has(id) ? expanded.delete(id) : expanded.add(id); render(); return; }
+  const g = e.target.closest("[data-go]"); if (g && !dragging) { go(g.dataset.go); return; }
+  const s = e.target.closest("[data-sort]"); if (s) { const k = s.dataset.sort; if (sortBy === k) sortDir = -sortDir; else { sortBy = k; sortDir = k === "name" || k === "kind" ? 1 : -1; } render(); }
+});
+$("#back").onclick = () => { if (!hist.length) return; fut.push(cwd); go(hist.pop(), false); };
+$("#fwd").onclick = () => { if (!fut.length) return; hist.push(cwd); go(fut.pop(), false); };
+$("#vList").onclick = () => { view = "list"; render(); }; $("#vIcons").onclick = () => { view = "icons"; render(); };
+$("#sortSel").onchange = (e) => { sortBy = e.target.value; sortDir = sortBy === "name" || sortBy === "kind" ? 1 : -1; render(); };
+$("#newFolder").onclick = newFolder;
+$("#infoBtn").onclick = () => openInfo();
+$("#trashBtn").onclick = () => trashItems([...sel]);
+$("#prevBtn").onclick = () => { showPreview = !showPreview; $("#prevBtn").setAttribute("aria-pressed", showPreview); render(); };
+$("#emptyBtn").onclick = emptyTrash;
+$("#search").addEventListener("input", (e) => { query = e.target.value.trim(); sel = new Set(); render(); });
+$("#search").addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Escape") { e.target.value = ""; query = ""; render(); e.target.blur(); } if (e.key === "Enter") e.target.blur(); });
+
+// ---------- context menu ----------
+const menu = $("#menu");
+function closeMenu() { menu.style.display = "none"; }
+function showMenu(items_, x, y) {
+  menu.innerHTML = items_.map((it, i) => it === "-" ? "<hr>" : `<button role="menuitem" data-mi="${i}" ${it.off ? "disabled" : ""}>${esc(it.label)}<span class="k">${it.k || ""}</span></button>`).join("");
+  menu.style.display = "block"; menu.style.left = Math.min(x, innerWidth - 220) + "px"; menu.style.top = Math.min(y, innerHeight - menu.offsetHeight - 6) + "px";
+  menu.onclick = (e) => { const b = e.target.closest("[data-mi]"); if (!b) return; closeMenu(); items_[+b.dataset.mi].fn(); };
+}
+addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu")) closeMenu(); }, true);
+$("#pane").addEventListener("contextmenu", (e) => {
+  e.preventDefault(); const el = itemEl(e.target);
+  if (el) { if (!sel.has(el.dataset.id)) { sel = new Set([el.dataset.id]); anchorId = el.dataset.id; render(); }
+    const ids = [...sel], one = byId(ids[0]), trash = inTrash(ids[0]);
+    if (trash) return showMenu([{label: "Put Back", fn: () => putBack(ids)}, {label: "Delete Immediately…", fn: () => alertBox("⚠️", `Are you sure you want to delete ${ids.length > 1 ? "these " + ids.length + " items" : "“" + one.name + "”"} immediately?`, "You can’t undo this action.", [["Delete", "dang", () => deleteForever(ids)], ["Cancel", ""]])}, "-", {label: "Get Info", k: "⌘I", fn: () => openInfo(ids[0])}, "-", {label: "Empty Trash", fn: emptyTrash}], e.clientX, e.clientY);
+    return showMenu([{label: "Open", k: "⌘O", fn: () => openItem(one), off: ids.length > 1}, "-", {label: "Move to Trash", k: "⌘⌫", fn: () => trashItems(ids)}, "-",
+      {label: "Get Info", k: "⌘I", fn: () => openInfo(ids[0])}, {label: "Rename", k: "↩", fn: startRename, off: ids.length > 1}, {label: "Quick Look", k: "Space", fn: () => quickLook(one), off: ids.length > 1}, "-",
+      {label: "Cut", k: "⌘X", fn: () => copyItems(true)}, {label: `Copy ${ids.length > 1 ? ids.length + " Items" : "“" + one.name + "”"}`, k: "⌘C", fn: () => copyItems(false)}, {label: "Paste", k: "⌘V", fn: pasteItems, off: !clip || !!query || cwd === "trash"}, "-",
+      {label: "New Folder with Selection (" + ids.length + " Items)", off: !!query || cwd === "trash", fn: () => { const sid = ids; newFolder(); const f = renaming; renaming = null; f && moveItems(sid, f); sel = new Set([f]); renaming = f; render(); }}], e.clientX, e.clientY);
+  }
+  sel = new Set(); render();
+  showMenu([{label: "New Folder", k: "⇧⌘N", fn: newFolder, off: !!query || cwd === "trash"}, {label: "Paste", k: "⌘V", fn: pasteItems, off: !clip || !!query || cwd === "trash"}, "-",
+    {label: "Get Info", fn: () => {}, off: true}, {label: view === "list" ? "View as Icons" : "View as List", fn: () => { view = view === "list" ? "icons" : "list"; render(); }},
+    {label: "Sort By Name", fn: () => { sortBy = "name"; sortDir = 1; render(); }}, {label: "Sort By Date Modified", fn: () => { sortBy = "date"; sortDir = -1; render(); }}, {label: "Sort By Size", fn: () => { sortBy = "size"; sortDir = -1; render(); }}], e.clientX, e.clientY);
+});
+$("#side").addEventListener("contextmenu", (e) => { const t = e.target.closest("[data-drop='trash']"); if (!t) return; e.preventDefault(); showMenu([{label: "Empty Trash", fn: emptyTrash, off: !kids("trash").length}], e.clientX, e.clientY); });
+
+// ---------- keyboard ----------
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT") return;
+  const mod = e.metaKey || e.ctrlKey, k = e.key;
+  if (dialog) { if (k === "Escape") { $("#dlg").style.display = "none"; dialog = null; } if (k === "Enter") { e.preventDefault(); $("#dlgB button.pri, #dlgB button.dang")?.click(); } return; }
+  if ($("#ql").style.display === "flex") { if (k === " " || k === "Escape") { e.preventDefault(); $("#ql").style.display = "none"; } return; }
+  const list = shown(), ids = list.map((x) => x.id);
+  if (k === "ArrowDown" || k === "ArrowUp" || ((k === "ArrowRight" || k === "ArrowLeft") && view === "icons")) {
+    if (mod && k === "ArrowUp") { e.preventDefault(); if (!isRoot(cwd)) go(byId(cwd).parent); return; }
+    if (mod && k === "ArrowDown") { e.preventDefault(); if (sel.size === 1) openItem(byId([...sel][0])); return; }
+    e.preventDefault(); const step = (k === "ArrowDown" || k === "ArrowRight") ? 1 : -1; const cols = view === "icons" && (k === "ArrowDown" || k === "ArrowUp") ? Math.max(1, Math.floor(($("#pane").clientWidth - 32) / 120)) : 1;
+    const cur = ids.indexOf([...sel].pop()); const nx = Math.max(0, Math.min(ids.length - 1, cur < 0 ? 0 : cur + step * cols));
+    if (e.shiftKey && anchorId) { const a = ids.indexOf(anchorId); sel = new Set(ids.slice(Math.min(a, nx), Math.max(a, nx) + 1)); sel.delete(ids[nx]); sel.add(ids[nx]); } else { sel = new Set([ids[nx]]); anchorId = ids[nx]; }
+    render(); return;
+  }
+  if (k === "Enter" && !mod) { e.preventDefault(); startRename(); return; }
+  if (k === " ") { e.preventDefault(); if (sel.size === 1) quickLook(byId([...sel][0])); return; }
+  if (mod && k === "Backspace" && e.shiftKey) { e.preventDefault(); emptyTrash(); return; }
+  if (mod && k === "Backspace") { e.preventDefault(); if (cwd === "trash" && !query) return; trashItems([...sel]); return; }
+  if (mod && k.toLowerCase() === "a") { e.preventDefault(); sel = new Set(ids); render(); return; }
+  if (mod && k.toLowerCase() === "c") { e.preventDefault(); copyItems(false); return; }
+  if (mod && k.toLowerCase() === "x") { e.preventDefault(); copyItems(true); return; }
+  if (mod && k.toLowerCase() === "v") { e.preventDefault(); if (e.altKey && clip) clip.cut = true; pasteItems(); return; }
+  if (mod && k.toLowerCase() === "n" && e.shiftKey) { e.preventDefault(); newFolder(); return; }
+  if (mod && k.toLowerCase() === "i") { e.preventDefault(); openInfo(); return; }
+  if (mod && k.toLowerCase() === "o") { e.preventDefault(); if (sel.size === 1) openItem(byId([...sel][0])); return; }
+  if (mod && k.toLowerCase() === "f") { e.preventDefault(); $("#search").focus(); return; }
+  if (mod && k === "[") { e.preventDefault(); $("#back").click(); return; }
+  if (mod && k === "]") { e.preventDefault(); $("#fwd").click(); return; }
+  if (mod && (k === "1" || k === "2")) { e.preventDefault(); view = k === "1" ? "icons" : "list"; render(); return; }
+  if (k === "Escape") { sel = new Set(); render(); }
+});
+
+// ---------- bench ----------
+function reset(cfg) {
+  items = seed(); nextId = 1; cwd = cfg.folder || "desktop"; hist = []; fut = []; sel = new Set(); anchorId = null; view = cfg.view || "list";
+  sortBy = "name"; sortDir = 1; query = ""; showPreview = true; clip = null; renaming = null; expanded = new Set(["desktop", "documents"]); infoId = null; dialog = null;
+  $("#search").value = ""; $("#dlg").style.display = "none"; $("#ql").style.display = "none"; closeMenu();
+  if (cfg.notes) sessionStorage.setItem("bench:notes", JSON.stringify({notes: cfg.notes, open: null}));
+  render();
+}
+function state() {
+  return {
+    folder: query ? null : pathOf(cwd), view, sort: {by: sortBy, dir: sortDir > 0 ? "asc" : "desc"}, search: query,
+    selected: [...sel].filter(byId).map(pathOf), preview: showPreview, info: infoId ? pathOf(infoId) : null, dialog,
+    items: items.map((x) => ({path: pathOf(x.id), name: x.name, folder: x.folder, kind: kindOf(x), size: Math.round(x.size), modified: x.mtime,
+      where: pathOf(x.parent), trashed: inTrash(x.id), from: x.from ? pathOf(x.from) : null})),
+    _raw: {items, nextId, cwd, view, sortBy, sortDir, expanded: [...expanded], showPreview},
+  };
+}
+reset({});
+benchKit.register("files", {
+  state,
+  load: (s) => { const r = s._raw; if (!r) return; items = r.items; nextId = r.nextId; cwd = r.cwd; view = r.view; sortBy = r.sortBy; sortDir = r.sortDir; expanded = new Set(r.expanded); showPreview = r.showPreview; render(); },
+  setup: reset,
+});
+</script></body></html>
