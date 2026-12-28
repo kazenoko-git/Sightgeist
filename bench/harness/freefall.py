@@ -134,9 +134,19 @@ async def run_task(browser, port, brain: Brain, name: str, task: dict, max_secon
                 last_frame = time.perf_counter()
 
             async def element(tbl: Table, n: int):
-                ref = (tbl.get(n) or {}).get("ff")
+                old = tbl.get(n) or {}
+                ref = old.get("ff")
                 el = await page.query_selector(f'[data-ff="{ref}"]') if ref else None
                 box = await el.bounding_box() if el else None
+                if not box and old:
+                    # The sandbox apps rebuild their DOM on a change, where a native app keeps the same AX
+                    # element. So find the element that replaced it: same role and label, nearest the old spot.
+                    snap = await page.evaluate(SNAPSHOT_JS, True)
+                    same = [e for e in snap["elements"] if e["role"] == old.get("role") and e["label"] == old.get("label")]
+                    if same:
+                        e = min(same, key=lambda e: abs(e["x"] - old["x"]) + abs(e["y"] - old["y"]))
+                        el = await page.query_selector(f'[data-bid="{e["n"]}"]')
+                        box = await el.bounding_box() if el else None
                 if not box:
                     desk.invalid += 1
                     return None
