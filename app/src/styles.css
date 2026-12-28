@@ -478,3 +478,24 @@ body[data-holding] .mic::before { content: ""; position: absolute; inset: -3px; 
 /* The window is being resized in one step: draw nothing until it has its new size */
 body[data-jump] .stage { opacity: 0 !important; transition: none !important; }
 body[data-jump] * { animation-play-state: paused; }
+
+/* ---------- voice mode in the pill: just the ghost ---------- */
+.voice-ghost { display: none; }
+body[data-ghost] .stage { padding: 0; justify-content: center; align-items: center; }
+body[data-ghost] .bar { display: none; }
+body[data-ghost] .voice-ghost { display: grid; place-items: center; position: relative; width: 72px; height: 72px; border-radius: 50%;
+  background: radial-gradient(circle at 50% 45%, rgba(40,40,46,.92), rgba(24,24,28,.92)); border: 1px solid var(--edge);
+  box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.voice-ghost .ghost-mark { width: 40px; height: 46px; animation: float 3s ease-in-out infinite; transform-origin: 50% 80%; }
+@keyframes float { 50% { transform: translateY(-4px) rotate(-3deg); } }
+/* listening: a green halo that swells with your voice */
+.voice-ghost .halo { position: absolute; inset: -2px; border-radius: 50%; pointer-events: none;
+  box-shadow: 0 0 0 calc(2px + var(--level, 0) * 10px) color-mix(in srgb, #6fdc8c 35%, transparent);
+  border: 2px solid #6fdc8c; opacity: 0; transition: opacity var(--mid) var(--ease), box-shadow .08s; }
+body[data-listening] .voice-ghost .halo { opacity: 1; }
+/* thinking: the ghost breathes; talking: it bounces with the words */
+body[data-thinking] .voice-ghost .ghost-mark { animation: float 3s ease-in-out infinite, breathe 1s ease-in-out infinite; }
+body[data-talking] .voice-ghost .ghost-mark { animation: talk .32s ease-in-out infinite alternate; }
+@keyframes talk { from { transform: scale(1, 1); } to { transform: scale(1.06, .94) translateY(1px); } }
+body[data-talking] .voice-ghost { border-color: color-mix(in srgb, var(--accent) 45%, var(--edge)); }
+.voice-ghost:hover { border-color: rgba(255,255,255,.2); }

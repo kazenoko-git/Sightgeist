@@ -129,6 +129,12 @@ const mode = () => (expanded() ? "persistent" : "cv");
 /** Persistent mode: computer mode stops (notes hidden, no snapping) and the pill becomes a
  *  normal resizable window with a sidebar, like Dots or Duet. */
 async function expand() {
+  if (ghostOn) {  // the chat opens from the pill, not from the ghost
+    ghostOn = false;
+    body.dataset.jump = "";
+    delete body.dataset.ghost;
+    await jumpTo(await (async () => { const r = await currentRect(); return { x: r.x + r.w / 2 - PILL.w / 2, y: r.y + r.h / 2 - PILL.h / 2, ...PILL }; })());
+  }
   delete body.dataset.nudge;  // the nudge is now in front of them, in the chat
   await invoke("set_persistent", { on: true }); // hides the notes overlay, stops snapping
   measureBar();
@@ -181,6 +187,7 @@ async function collapse() {
   await invoke("set_persistent", { on: false }); // notes come back; the pill is already at its spot
   reportBox();
   input.focus();
+  setTimeout(ghostShape);  // still in voice mode: back to the ghost
 }
 
 /* ---------- persistent window pages ---------- */
@@ -937,7 +944,9 @@ const speakerBtn = $<HTMLButtonElement>("#speaker");
 const speechQueue: HTMLAudioElement[] = [];
 function playNext() {
   audio = speechQueue.shift() ?? null;
-  if (!audio) return;
+  if (!audio) { delete body.dataset.talking; return; }
+  body.dataset.talking = "";  // the voice-mode ghost talks along
+  audio.onpause = () => { if (audio && !audio.ended) delete body.dataset.talking; };
   audio.onended = playNext;
   audio.play().catch(playNext);
 }
@@ -1073,6 +1082,39 @@ function setOpenMic(on: boolean) {
   mic.title = on ? "Voice mode: just talk (click to leave)" : "Click to talk · hold for voice mode";
   if (!calling) input.placeholder = on ? "Voice mode: just talk" : expanded() ? "Message Sightgeist" : "Control computer";
   if (on) { rec?.cancel(); rec = null; micLoop(); } else { rec?.cancel(); rec = null; delete body.dataset.listening; }
+  ghostShape();
+}
+
+/* Voice mode in the pill: the pill turns into just the ghost, floating, listening and talking.
+ * Click it to leave voice mode; ⌘. still opens the chat. */
+const GHOST = 84;
+let ghostOn = false;
+const ghost = document.createElement("button");
+ghost.type = "button";
+ghost.className = "voice-ghost";
+ghost.title = "Voice mode: just talk (click to leave)";
+ghost.setAttribute("aria-label", "Leave voice mode");
+ghost.innerHTML = `<span class="halo"></span>${$("#mode .ghost-mark").outerHTML}`;
+stage.appendChild(ghost);
+ghost.addEventListener("click", () => setOpenMic(false));
+function ghostShape() {
+  const want = openMic && !expanded() && !calling;
+  if (want === ghostOn) return;
+  ghostOn = want;
+  moving = moving.then(async () => {
+    const r = await currentRect();
+    const cx = r.x + r.w / 2, cy = r.y + r.h / 2;
+    if (want) measureBar();
+    body.dataset.jump = "";
+    await frames(1);
+    if (want) body.dataset.ghost = ""; else delete body.dataset.ghost;
+    const size = want ? { w: GHOST, h: GHOST } : PILL;
+    await jumpTo({ x: cx - size.w / 2, y: cy - size.h / 2, ...size });
+    delete body.dataset.jump;
+    (want ? ghost : form).animate([{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "none" }],
+                                  { duration: 320, easing: "cubic-bezier(.3, 1.4, .5, 1)" });
+    reportBox();
+  }).catch(() => {});
 }
 
 async function micLoop() {
