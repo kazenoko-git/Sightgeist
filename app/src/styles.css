@@ -425,3 +425,24 @@ body[data-calling] .call svg { transform: rotate(135deg); }
 
 #call-engine { background: transparent; color: var(--text); border: 1px solid var(--edge); border-radius: 8px; padding: 4px 6px; }
 #va-ids input { width: 100%; margin-top: 6px; background: transparent; color: var(--text); border: 1px solid var(--edge); border-radius: 8px; padding: 5px 8px; }
+
+/* [hidden] always wins: a class with display (.row is flex) would otherwise show it anyway */
+[hidden] { display: none !important; }
+
+/* The call button is for the chat window: on the pill the agent is already right there.
+   It stays while a call is on, so you can hang up after going back to the pill. */
+body:not([data-expanded]):not([data-calling]) .call { display: none; }
+
+/* A settings row that isn't a switch (a choice, some fields): the same card as the switches */
+.setting { margin-top: 8px; padding: 10px 14px; background: rgba(255,255,255,.04); border-radius: 12px; }
+.setting > .row { margin-top: 0; gap: 14px; }
+.setting .grow { flex: 1; min-width: 0; }
+.setting select { flex: none; }
+.setting .sub { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+.setting select { height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--edge); background: rgba(255,255,255,.05);
+  color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.setting .va { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.setting .va .sub { margin: 0 0 2px; }
+.setting .va input { height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--edge); background: rgba(255,255,255,.05);
+  color: var(--text); font: inherit; font-size: 13px; outline: none; }
+.setting .va input:focus { border-color: color-mix(in srgb, var(--persist) 70%, transparent); box-shadow: 0 0 0 3px rgba(124,156,255,.18); }

@@ -199,10 +199,12 @@
             <h3>Voice</h3>
             <label class="row switch"><span class="grow">Offer help when I open an app<div class="sub">"You're on YouTube! Want me to find the part you're looking for?" At most 3 an hour, once a day per app. It counts key presses, never reads them.</div></span><input type="checkbox" id="offers-toggle" role="switch" /><i></i></label>
             <label class="row switch"><span class="grow">Read every reply aloud</span><input type="checkbox" id="speak-toggle" role="switch" /><i></i></label>
-            <label class="row"><span class="grow">Call voice<div class="sub">The 📞 button: a hands-free call with Sightgeist. Bulbul is cheap and uses all of Sightgeist's memory and tools. Sarvam Voice Agents streams both ways, at ₹3.50 a minute.</div></span>
-              <select id="call-engine"><option value="bulbul">Bulbul</option><option value="voice_agents">Voice Agents</option></select></label>
-            <div id="va-ids" class="row" hidden><span class="grow"><div class="sub">Make an agent once at indus.sarvam.ai/samvaad, then paste its ids:</div>
-              <input id="va-org" placeholder="org_id" /> <input id="va-ws" placeholder="workspace_id" /> <input id="va-app" placeholder="app_id" /></span></div>
+            <div class="setting">
+              <label class="row"><span class="grow">Call voice<div class="sub">The 📞 button in this window: a hands-free call with Sightgeist. Bulbul is cheap and uses all of Sightgeist's memory and tools. Sarvam Voice Agents streams both ways, at ₹3.50 a minute.</div></span>
+                <select id="call-engine"><option value="bulbul">Bulbul</option><option value="voice_agents">Voice Agents</option></select></label>
+              <div id="va-ids" class="va" hidden><div class="sub">Make an agent once at indus.sarvam.ai/samvaad, then paste its ids:</div>
+                <input id="va-org" placeholder="org_id" /><input id="va-ws" placeholder="workspace_id" /><input id="va-app" placeholder="app_id" /></div>
+            </div>
             <label class="row switch"><span class="grow">Keep listening<div class="sub">Talk any time, even while it works: "go faster", "stop", "what's this?". It ignores talk that isn't for it. Or double-click the mic.</div></span><input type="checkbox" id="openmic-toggle" role="switch" /><i></i></label>
           </section>
           <section>
