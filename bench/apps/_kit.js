@@ -20,6 +20,7 @@
       for (const ev of ["click", "input", "change", "keyup", "pointerup", "drop", "wheel"])
         addEventListener(ev, () => setTimeout(save, 0), true);
       setInterval(save, 400);
+      addEventListener("pagehide", save);
       window.bench = { slug, state: app.state, all: () => (save(), all()), save,
                        setup: (cfg) => { if (app.setup) app.setup(cfg || {}); save(); } };
       save();
