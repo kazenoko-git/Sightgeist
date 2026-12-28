@@ -109,21 +109,25 @@ def _run(keys, media: Path, codes: list[str]) -> list[Path]:
     except Exception as e:  # the SDK rejects the server's reply ({"task_submitted": true}, no job_id) though it started
         if "task_submitted" not in str(e):
             raise
+    return _finish(client, jid, media)
+
+
+def _finish(client, jid: str, media: Path) -> list[Path]:
     deadline = time.time() + 75 * 60
     status = ""
     while time.time() < deadline:
         live = client.dubbing.get_live_status(job_id=jid)
-        status = str(getattr(live, "status", "") or getattr(getattr(live, "data", None), "status", ""))
+        status = str(getattr(getattr(live, "data", None), "status", "") or "")  # the outer status is the request's
         if status in ("completed", "partial_failure", "failed", "deleted"):
             break
         time.sleep(10)
     if status not in ("completed", "partial_failure"):
-        err = getattr(live, "error_message", None) or getattr(getattr(live, "data", None), "error_message", None)
+        err = getattr(getattr(live, "data", None), "error_message", None)
         raise RuntimeError(f"dubbing {status or 'timed out'}{': ' + err if err else ''}")
     files: list[Path] = []
     for _ in range(60):  # exports finish a little after the job
         ex = client.dubbing.get_export_status(job_id=jid, limit=100)
-        items = getattr(ex, "exports", None) or getattr(getattr(ex, "data", None), "exports", None) or []
+        items = getattr(getattr(ex, "data", None), "exports", None) or []
         items = [i for i in items if not getattr(i, "is_stale", False)]
         if items and all(getattr(i, "status", "") in ("completed", "failed") for i in items):
             break
