@@ -153,4 +153,8 @@ class Offers:
             return None
         if not any(b in low for b in BIG_FILES) and re.search(r"storage|disk space", data["text"] + " ".join(data.get("choices", [])), re.I):
             return None  # the model offered storage anyway
+        # Generic offers that would fit any app are noise: the offer must name something specific.
+        if re.search(r"find (something|that|it) (on|for)|summari[sz]e (this|what'?s on|your) screen|"
+                     r"something on your screen|anything on (your|the) screen", data["text"], re.I):
+            return None
         return {"text": str(data["text"])[:200], "choices": [str(c)[:60] for c in data.get("choices", [])][:3]}

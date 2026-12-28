@@ -663,7 +663,8 @@ const send = connectCore((e) => {
     }
     case "queued": flash(`Next: ${(e as any).text}`); break;
     case "steps": {  // the planner's steps, shown in the pill as "2/5 · open Gmail"
-      const step = e.steps[e.at] ?? "";
+      // A step written as a tool call ('note {"text":"…"}') shows just its words.
+      const step = String(e.steps[e.at] ?? "").replace(/^\w+\s*\{.*?"(?:text|title|task)"\s*:\s*"([^"]*)".*$/, "$1");
       input.placeholder = `${e.at + 1}/${e.steps.length} · ${step.length > 48 ? step.slice(0, 47) + "…" : step}`;
       break;
     }
