@@ -114,12 +114,21 @@ async function toggleWide() {
   body.dataset.jump = "";
   await frames(1);
   if (wide()) { delete body.dataset.wide; showPage("chat"); } else body.dataset.wide = "";
+  widenTitle();
   const to = await targetRect();
   await jumpTo(to);
   await win.setMinSize(wide() ? new LogicalSize(560, 420) : new LogicalSize(320, 320));
   reveal(null, to);
   reportBox();
 }
+
+/** The expand button says which way it goes. */
+function widenTitle() {
+  const t = wide() ? "Compact chat" : "Expand: Connections and Settings";
+  $("#widen").title = t;
+  $("#widen").setAttribute("aria-label", wide() ? "Compact chat" : "Expand");
+}
+widenTitle();
 
 const expanded = () => "expanded" in body.dataset;
 const mode = () => (expanded() ? "persistent" : "cv");
