@@ -31,6 +31,11 @@ Sightgeist is an AI assistant at the edge of your screen. Ask it something and i
 
 Work that doesn't need your screen (research, comparisons, reports, number-crunching, making a PDF or spreadsheet) goes to a **"Sightgeist Background" agent hosted on [Sarvam Managed Agents](https://docs.sarvam.ai/managed-agents/overview)**, with web search and a code sandbox. Sightgeist decides this by itself. The agent is created and deployed on **your own Sarvam account** the first time, with your key, through the official `sarvam-managed-agents` SDK ([`core/src/sightgeist_core/background.py`](core/src/sightgeist_core/background.py)). You keep using Sightgeist while it works. The answer arrives as a message, files land in `~/Downloads/Sightgeist`, and if you're signed in, your phone gets it too. Example: "Compare the 3 best laptops under ₹80,000 and make me a PDF" returned a 2-page PDF in about a minute.
 
+
+### Dubbing with Sarvam Content Studio
+
+"Dub this video into Hindi" dubs the file you name, or the one selected in Finder, or your newest video, into any of 12 Indian languages, **keeping the speakers' own voices** ([Sarvam Dubbing API](https://docs.sarvam.ai/creative/api/dubbing/overview), official `sarvamai` SDK, [`core/src/sightgeist_core/dubbing.py`](core/src/sightgeist_core/dubbing.py)). Dubbing costs ₹40 a minute per language, so Sightgeist tells you the price first and only starts after you say yes. It runs in the background. The dubbed video and its subtitles land in `~/Downloads/Sightgeist`.
+
 ## Two modes, single memory
 
 ![Switching between Computer mode and persistent mode, and clearing notes](assets/two-modes.gif)
