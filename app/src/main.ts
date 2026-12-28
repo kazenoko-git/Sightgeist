@@ -1238,31 +1238,37 @@ document.querySelectorAll<HTMLElement>("#page-tour [data-try]").forEach((b) => b
 /* ---------- the ghost's eyes follow the mouse, or what Sightgeist is about to act on ---------- */
 let lookAt: { x: number; y: number; until: number } | null = null;  // logical screen point
 function lookTarget(x?: number, y?: number) { if (x != null && y != null) lookAt = { x, y, until: Date.now() + 2500 }; }
-let winAt = { x: 0, y: 0, k: 1 }, winAtWhen = 0;
-async function eyes() {
-  try {
-    if (Date.now() - winAtWhen > 1000) {
-      const [p, k] = await Promise.all([win.outerPosition(), win.scaleFactor()]);
-      winAt = { x: p.x / k, y: p.y / k, k }; winAtWhen = Date.now();
-    }
-    let tx: number, ty: number;
-    if (lookAt && Date.now() < lookAt.until) ({ x: tx, y: ty } = lookAt);
-    else {
-      const c = await invoke<[number, number] | null>("cursor_pos");
-      if (!c) return;
-      tx = c[0] / winAt.k; ty = c[1] / winAt.k;
-    }
-    for (const svg of document.querySelectorAll<SVGSVGElement>(".ghost-mark")) {
-      const r = svg.getBoundingClientRect();
-      if (!r.width) continue;
-      const dx = tx - (winAt.x + r.left + r.width / 2), dy = ty - (winAt.y + r.top + r.height * 0.4);
-      // The irises sit 3 right, 2 down of each eye's centre in the drawing: start from the centre,
-      // then up to 3 units toward the target, so they never leave the white.
-      const d = Math.hypot(dx, dy) || 1, m = Math.min(3, d / 30);
-      const t = `translate(${(-3 + dx / d * m).toFixed(2)} ${(-2 + dy / d * m).toFixed(2)})`;
-      const c = svg.querySelectorAll("circle");
-      [1, 2, 3, 5, 6, 7].forEach((i) => c[i]?.setAttribute("transform", t));
-    }
-  } catch { /* the window is moving or hidden: try again next time */ }
+// Rust sends the mouse ("mouse", physical pixels) whenever it moves; the eyes are drawn once a
+// frame, eased toward where they should look, so they glide instead of stepping.
+let winAt = { x: 0, y: 0, k: 1 };
+async function whereAmI() {
+  try { const [p, k] = await Promise.all([win.outerPosition(), win.scaleFactor()]); winAt = { x: p.x / k, y: p.y / k, k }; } catch {}
 }
-(function loop() { eyes().finally(() => setTimeout(loop, document.hidden ? 500 : 60)); })();
+whereAmI();
+win.onMoved(whereAmI); win.onResized(whereAmI);
+let mouse: [number, number] | null = null;
+listen<[number, number]>("mouse", (e) => { mouse = e.payload; });
+const eyeAt = new WeakMap<SVGSVGElement, { x: number; y: number }>();
+function eyes() {
+  let tx: number, ty: number;
+  if (lookAt && Date.now() < lookAt.until) ({ x: tx, y: ty } = lookAt);
+  else if (mouse) { tx = mouse[0] / winAt.k; ty = mouse[1] / winAt.k; }
+  else return;
+  for (const svg of document.querySelectorAll<SVGSVGElement>(".ghost-mark")) {
+    const r = svg.getBoundingClientRect();
+    if (!r.width) continue;
+    const dx = tx - (winAt.x + r.left + r.width / 2), dy = ty - (winAt.y + r.top + r.height * 0.4);
+    // The irises sit 3 right, 2 down of each eye's centre in the drawing: start from the centre,
+    // then up to 3 units toward the target, so they never leave the white.
+    const d = Math.hypot(dx, dy) || 1, m = Math.min(3, d / 30);
+    const want = { x: -3 + dx / d * m, y: -2 + dy / d * m };
+    const now = eyeAt.get(svg) ?? want;
+    const next = { x: now.x + (want.x - now.x) * 0.35, y: now.y + (want.y - now.y) * 0.35 };
+    if (Math.abs(next.x - now.x) < 0.01 && Math.abs(next.y - now.y) < 0.01 && eyeAt.has(svg)) continue;
+    eyeAt.set(svg, next);
+    const t = `translate(${next.x.toFixed(2)} ${next.y.toFixed(2)})`;
+    const c = svg.querySelectorAll("circle");
+    [1, 2, 3, 5, 6, 7].forEach((i) => c[i]?.setAttribute("transform", t));
+  }
+}
+(function frame() { eyes(); requestAnimationFrame(frame); })();

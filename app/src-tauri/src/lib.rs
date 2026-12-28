@@ -197,10 +197,16 @@ fn set_hit_areas(rects: Vec<Rect>, state: tauri::State<HitAreas>) {
 fn watch_cursor(app: tauri::AppHandle, overlay: WebviewWindow) {
     std::thread::spawn(move || {
         let mut catching = false;
+        let mut last = (f64::NAN, f64::NAN);
         loop {
             std::thread::sleep(Duration::from_millis(16));
             let (Ok(cursor), Ok(origin), Ok(scale)) =
                 (app.cursor_position(), overlay.outer_position(), overlay.scale_factor()) else { continue };
+            // The ghost's eyes follow the mouse: tell the bar each time it moves (~60 a second at most).
+            if (cursor.x, cursor.y) != last {
+                last = (cursor.x, cursor.y);
+                let _ = app.emit_to("bar", "mouse", (cursor.x, cursor.y));
+            }
             let (cx, cy) = ((cursor.x - origin.x as f64) / scale, (cursor.y - origin.y as f64) / scale);
             let over = app.state::<HitAreas>().0.lock().unwrap()
                 .iter().any(|r| cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h);
