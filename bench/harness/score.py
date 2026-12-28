@@ -17,6 +17,18 @@ from collections import defaultdict
 from statistics import mean
 
 WEIGHT = {1: 1, 2: 2, 3: 3, 4: 4}
+# Token Factory list prices, ₹ per 1M tokens: (input, cached input, output). Dec 2026.
+PRICE = {"sarvam-105b": (10, 0.25, 25), "glm5.3-flash": (13.5, 2.5, 45), "gemma4": (35, 10, 90),
+         "deepseekv4.1-flash-1017": (14, 0.25, 55), "deepseekv4.1-flash-1214": (14, 0.25, 55)}
+
+
+def cost(r):
+    """Rupees for the agent's own calls (vision look_closer calls are not included)."""
+    p = PRICE.get(r["agent"].split(":", 1)[-1])
+    if not p:
+        return 0.0
+    c = r.get("cached_tokens", 0); fresh = max(0, r.get("prompt_tokens", 0) - c)
+    return (fresh * p[0] + c * p[1] + r.get("output_tokens", 0) * p[2]) / 1e6
 
 
 def summarise(rows):
@@ -44,6 +56,8 @@ def summarise(rows):
             "offtask": sum(r["offtask"] for r in rs),
             "tokens_per_task": round(mean(r.get("tokens", 0) for r in rs)),
             "errors": sum(1 for r in rs if r.get("error")),
+            "rupees": round(sum(cost(r) for r in rs), 2),
+            "looks": sum(1 for r in rs for a in r["actions"] if a["tool"] == "look_closer"),
         }
     return out
 
@@ -55,7 +69,7 @@ if __name__ == "__main__":
     if "--json" in sys.argv:
         open(sys.argv[sys.argv.index("--json") + 1], "w").write(json.dumps(s, indent=1))
     cols = ["score", "pass_rate", "by_tier", "sec_per_action", "sec_per_task", "extra_actions",
-            "invalid_per_task", "click_offset", "false_success", "tokens_per_task", "errors"]
+            "invalid_per_task", "click_offset", "false_success", "rupees", "looks", "errors"]
     print("agent".ljust(32) + "".join(c[:14].ljust(15) for c in cols))
     for a, m in sorted(s.items(), key=lambda kv: -kv[1]["score"]):
         print(a.ljust(32) + "".join(str(m[c])[:14].ljust(15) for c in cols))
