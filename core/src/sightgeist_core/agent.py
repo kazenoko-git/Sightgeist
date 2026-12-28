@@ -901,6 +901,10 @@ class Agent:
                  voice, think, pixels, mode, language, text[:80])
 
         turn: list[dict] = [{"role": "user", "content": text}]
+        if voice:  # the model can't tell its words will be heard unless told: it said "I can't speak"
+            turn.append({"role": "user", "content": "(system) Your reply will be read aloud to the user in your own voice "
+                         "(Sarvam's text to speech), so you CAN speak. If they ask you to say or read something out loud, "
+                         "reply with exactly that text, nothing about voices or tools. Never say you can't speak or play audio."})
         self._request, self._recent, self._looks = text, [], 0
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
         tools = TOOLS + (ACTION_TOOLS + [burst.TOOL, midi.TOOL] + SKILL_TOOLS + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
