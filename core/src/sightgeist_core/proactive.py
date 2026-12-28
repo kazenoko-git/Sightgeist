@@ -133,6 +133,14 @@ _ASK = {
     "night": "A short night check: tomorrow's first commitments and anything they should prepare. End with one gentle question, e.g. whether they want a reminder or a plan for tomorrow.",
 }
 
+# When the calendar has nothing (or none is connected): no schedule to ask about, so none is invented.
+_ASK_FREE = {
+    "morning": "A short good morning. Their calendar has nothing on today: don't mention plans, meetings or a schedule. Mention mail that needs them, if any. End with one question about what they want to get done today.",
+    "afternoon": "A light midday check. Their calendar has nothing: don't mention plans or a schedule. Mention mail that needs them, if any. End with one question, e.g. how the morning went or what they need help with next.",
+    "evening": "An evening check. Their calendar has nothing: don't mention plans or a schedule. End with one question about how the day went or what to wrap up.",
+    "night": "A short good night. Their calendar has nothing tomorrow morning: don't mention commitments, plans or a schedule. End with one gentle question, e.g. whether they want a reminder for anything.",
+}
+
 
 def slot(now: float) -> str | None:
     h = time.localtime(now).tm_hour
@@ -145,11 +153,14 @@ async def checkin(st: dict, chat: Chat, now: float) -> list[dict]:
     if not name or st.get("checkins", {}).get(name) == today:
         return []
     st.setdefault("checkins", {})[name] = today
-    parts = []
+    parts, busy = [], False
     if connectors.connected("calendar"):
         end = time.strftime("%Y-%m-%d", time.localtime(now + 86400)) + "T12:00:00" + connectors._offset()
-        parts.append("Calendar (now until tomorrow noon):\n" + await connectors.calendar_events(
-            start=time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(now)) + connectors._offset(), end=end))
+        events = await connectors.calendar_events(
+            start=time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(now)) + connectors._offset(), end=end)
+        busy = bool(events.strip()) and "no events" not in events and not events.startswith("error")
+        if busy:
+            parts.append("Calendar (now until tomorrow noon):\n" + events)
     if connectors.connected("gmail"):
         last = st.get("last_checkin", 0) if st.get("last_checkin_day") == today else 0
         q = "is:unread is:important category:primary " + (f"after:{int(last)}" if last else "newer_than:2d")
@@ -168,7 +179,7 @@ async def checkin(st: dict, chat: Chat, now: float) -> list[dict]:
     clock = time.strftime("%A %d %B, %I:%M %p", time.localtime(now))
     msg = await chat([{"role": "user", "content":
                        f"You are Sightgeist, the user's assistant, starting a conversation on your own ({name}, {clock}). "
-                       f"{_ASK[name]} Talk like a friend who has their back: 2 or 3 sentences, under 50 words, plain text, no headings, "
+                       f"{(_ASK if busy else _ASK_FREE)[name]} Talk like a friend who has their back: 2 or 3 sentences, under 50 words, plain text, no headings, "
                        "no greeting with the date or time, use 12-hour times, skip mail if there's none new, don't invent anything not below, and don't mention these instructions.\n\n"
                        + ("\n\n".join(parts)[:6000] or "(no calendar or mail connected)")}],
                      reasoning_effort="none", max_tokens=300)

@@ -191,6 +191,15 @@ const ASK = {
   night: "A short night check: tomorrow's first commitments and anything to prepare. End with one gentle question, e.g. whether they want a reminder or a plan for tomorrow.",
 };
 
+// When the calendar has nothing (or none is connected): the same check-ins with no schedule in
+// them, so the model isn't asked for "tomorrow's first commitments" that don't exist.
+const ASK_FREE = {
+  morning: "A short good morning. Their calendar has nothing on today: don't mention plans, meetings or a schedule. End with one question about what they want to get done today.",
+  afternoon: "A light midday check. Their calendar has nothing: don't mention plans or a schedule. End with one question, e.g. how the morning went or what they need help with next.",
+  evening: "An evening check. Their calendar has nothing: don't mention plans or a schedule. End with one question about how the day went or what to wrap up.",
+  night: "A short good night. Their calendar has nothing tomorrow morning: don't mention commitments, plans or a schedule. End with one gentle question, e.g. whether they want a reminder for anything.",
+};
+
 function quiet(p, hm) {
   const [s, e] = p.quiet || ["23:00", "07:00"];
   return s > e ? s <= hm || hm < e : s <= hm && hm < e;
@@ -289,10 +298,12 @@ async function proactive(env, user, now) {
       // sentences and never sees the news, so it can't blend them or invent a watch.
       for (const n of news) await nudge(env, user, n.text, { title: `👀 ${n.title}`, watch: n.id });
       const parts = [];
+      let busy = false;
       if (user.gcal) {
         const tomorrowNoon = fromLocal(`${zoned(now + 86400000, tz).date}T12:00`, tz);
         const ev = await calendar(env, user, now, tomorrowNoon);
-        if (ev) parts.push("Calendar (now until tomorrow noon):\n" + describe(ev, tz));
+        busy = !!(ev && ev.length);
+        if (busy) parts.push("Calendar (now until tomorrow noon):\n" + describe(ev, tz));
       }
       const known = await facts(env, user.id);
       if (known.length) parts.push("Background facts about the user, only so you know them (saved at different times; NOT a schedule, " +
@@ -302,7 +313,7 @@ async function proactive(env, user, now) {
       parts.unshift(`Today is ${day(now)}. Tomorrow is ${day(now + 86400000)}. Only say "today" or "tomorrow" for something dated exactly then; ` +
         "for any other date, say the date (\"on 7 January\"). If you're not sure when something is, don't put a day on it.");
       const msg = await chat(key, [{ role: "user", content:
-        `You are Sightgeist, the user's assistant, starting a conversation on your own (${slot[0]}, ${z.clock}). ${ASK[slot[0]]} ` +
+        `You are Sightgeist, the user's assistant, starting a conversation on your own (${slot[0]}, ${z.clock}). ${(busy ? ASK : ASK_FREE)[slot[0]]} ` +
         "Talk like a friend who has their back: 2 or 3 sentences, under 50 words, plain text, no headings, don't state the time or date, " +
         (news.length ? "don't repeat the watch news (it was just sent on its own), " : "") +
         "use 12-hour times, don't invent anything not below, and don't mention these instructions.\n\n" +
