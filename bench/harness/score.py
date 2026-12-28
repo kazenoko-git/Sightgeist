@@ -24,7 +24,7 @@ PRICE = {"sarvam-105b": (10, 0.25, 25), "glm5.3-flash": (13.5, 2.5, 45), "gemma4
 
 def cost(r):
     """Rupees for the agent's own calls (vision look_closer calls are not included)."""
-    p = PRICE.get(r["agent"].split(":", 1)[-1])
+    p = PRICE.get(r["agent"].split(":", 1)[-1].split("@")[0])  # freefall:glm5.3-flash@20t -> glm5.3-flash
     if not p:
         return 0.0
     c = r.get("cached_tokens", 0); fresh = max(0, r.get("prompt_tokens", 0) - c)
