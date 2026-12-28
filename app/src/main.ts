@@ -147,6 +147,7 @@ async function expand() {
   await frames(1);
   body.dataset.expanded = "";
   input.placeholder = "Message Sightgeist";
+  modeTitle();
   // The tutorial isn't finished: always come back to it, however narrow the window.
   const touring = localStorage.getItem("tour") !== "done" && body.dataset.page === "tour";
   showPage(touring ? "tour" : wide() ? body.dataset.page || "chat" : "chat");
@@ -180,6 +181,7 @@ async function collapse() {
   delete body.dataset.leaving;
   delete body.dataset.expanded;
   input.placeholder = "Control computer";
+  modeTitle();
   await win.setMinSize(null);
   await win.setResizable(false);
   await win.setAlwaysOnTop(true);
@@ -402,6 +404,13 @@ $("#stop").addEventListener("click", () => send({ type: "stop" }));
 keys.on("stop", (pressed) => { if (pressed) send({ type: "stop" }); });
 keys.on("dictate", (pressed) => { if (pressed) startDictation(); else dictation?.stop(); });
 
+/** The ghost in the message box opens the chat from the pill, and goes back to the pill from the chat. */
+function modeTitle() {
+  const t = `${expanded() ? "Back to the pill" : "Open chat"} (${keys.pretty(keys.shortcut("chat"))})`;
+  $("#mode").title = t;
+  $("#mode").setAttribute("aria-label", t);
+}
+
 /* Settings → Shortcuts: click one, press the new keys (Esc cancels). */
 let recording: keys.ShortcutId | null = null;
 function renderShortcuts() {
@@ -413,7 +422,7 @@ function renderShortcuts() {
       `${recording === id ? "Press the new keys…" : keys.pretty(cur)}</button></div></div>`;
   }).join("") + '<p class="sub" id="shortcut-msg"></p>';
   const chatKeys = keys.pretty(keys.shortcut("chat")), stopKeys = keys.pretty(keys.shortcut("stop"));
-  $("#mode").title = `Open chat (${chatKeys})`;
+  modeTitle();
   $("#collapse").title = `Back to the pill (${chatKeys})`;
   $("#stop").title = `Stop (${stopKeys})`;
 }
