@@ -285,8 +285,10 @@ async function proactive(env, user, now) {
     const key = key0;
     if (key) {
       const parts = [];
-      if (news.length) parts.push("News from the user's watches (lead with this, one or two sentences each, name the watch, keep figures and names exact):\n" +
-        news.map((n) => `[${n.title}] ${n.text}`).join("\n\n"));
+      if (news.length) parts.push("News from searches the user asked you to keep running (the app calls them \"watches\"; they are NOT smartwatches " +
+        "or any device, never mention a device). Lead with this, one or two sentences each, and introduce each one by its name, " +
+        "e.g. \"Your ML competitions watch found…\". Keep figures and names exact:\n" +
+        news.map((n) => `Watch "${n.title}" reported: ${n.text}`).join("\n\n"));
       if (user.gcal) {
         const tomorrowNoon = fromLocal(`${zoned(now + 86400000, tz).date}T12:00`, tz);
         const ev = await calendar(env, user, now, tomorrowNoon);
@@ -303,7 +305,7 @@ async function proactive(env, user, now) {
         (news.length ? "Talk like a friend who has their back: the watch news first, in short paragraphs (under 140 words in all), then one line about their day. Plain text, no headings, don't state the time or date, "
           : "Talk like a friend who has their back: 2 or 3 sentences, under 50 words, plain text, no headings, don't state the time or date, ") +
         "use 12-hour times, don't invent anything not below, and don't mention these instructions.\n\n" +
-        (parts.join("\n\n").slice(0, 6000) || "(no calendar connected)") }], null, news.length ? 700 : 300);
+        ((user.gcal ? "" : "(No calendar is connected: say nothing about their calendar or schedule.)\n\n") + parts.join("\n\n")).slice(0, 6000) }], null, news.length ? 700 : 300);
       const text = (msg.content || "").trim();
       if (text) await nudge(env, user, text, { title: `Good ${slot[0] === "night" ? "night" : slot[0]}`, checkin: slot[0] });
     }
