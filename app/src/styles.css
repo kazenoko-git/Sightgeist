@@ -198,9 +198,11 @@ body[data-wide] .side { position: relative; }
 /* the highlight slides to the open page (buttons are 34px + 2px gap) */
 .side::before { content: ""; position: absolute; top: 6px; left: 10px; right: 10px; height: 34px; border-radius: 9px;
   background: rgba(124,156,255,.16); box-shadow: inset 0 0 0 1px rgba(124,156,255,.12);
-  transform: translateY(calc(var(--i, 0) * 36px)); transition: transform var(--slow) var(--ease); }
+  transform: translateY(calc(var(--i, 0) * 36px)); transition: transform var(--slow) var(--ease), opacity var(--mid) var(--ease); }
 body[data-page="connections"] .side { --i: 1; }
 body[data-page="settings"] .side { --i: 2; }
+/* the tutorial and Get started aren't in the sidebar: highlight nothing there */
+body[data-page="tour"] .side::before, body[data-page="setup"] .side::before { opacity: 0; }
 
 .page { display: none; }
 body[data-expanded] .page.on { grid-area: page; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; }
