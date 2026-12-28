@@ -52,6 +52,9 @@ class Brain:
         cfg = work / "freefall-bench.toml"
         cfg.write_text("\n".join([
             f'data_dir = "{work / "data"}"', "app_notes = false",
+            # Freefall gives a reply 800 tokens; GLM thinking at its default can spend them all and answer
+            # nothing ("the planner returned no text"). Sarvam takes low, high or max.
+            *(['reasoning_effort = "low"'] if spec.startswith("openai-compatible") else []),
             *([f"max_turns = {max_turns}"] if max_turns else []),
             "[base_urls]", '"openai-compatible" = "https://api.sarvam.ai/v2"', ""]))
         env = {**os.environ, "OPENAI_COMPATIBLE_API_KEY": sarvam_key() if spec.startswith("openai-compatible") else ""}
@@ -117,7 +120,9 @@ async def run_task(browser, port, brain: Brain, name: str, task: dict, max_secon
                 await event("media.frame.meta", seq=seq, width=W, height=H, display=1, scale=1.0, changed_rect=[0, 0, W, H])
                 els = [{k: v for k, v in dict(n=e["n"], role=ax_role(e["role"]), label=e["label"], value=e["value"],
                                               x=e["x"], y=e["y"], w=e["w"], h=e["h"]).items() if v != ""} for e in snap["elements"]]
-                await event("ax.elements", table=table.table, frame_seq=seq, frame=[W, H], app=snap["app"][:80], elements=els)
+                # the protocol allows 150 elements a table; Freefall's own client trims the same way
+                await event("ax.elements", table=table.table, frame_seq=seq, frame=[W, H], app=snap["app"][:80],
+                            elements=els[:150], **({"truncated": True} if len(els) > 150 else {}))
                 last_frame = time.perf_counter()
 
             async def execute(line: str) -> str:
@@ -188,8 +193,8 @@ async def run_task(browser, port, brain: Brain, name: str, task: dict, max_secon
                             await page.wait_for_timeout(120)  # let the app re-render, like a real screen
                             ok = not out.startswith("error")
                             res = dict(cmd_id=c["cmd_id"], ok=ok, at=time.perf_counter() - t0)
-                            if not ok:
-                                res["error"] = "bad_command"
+                            if not ok:  # a name that isn't an app here is what a real client calls open_not_found
+                                res["error"] = "open_not_found" if c["line"].split()[0].lower() == "open" else "bad_command"
                             await event("computer.command.results", results=[res])
                             verb = getattr(parse_line(c["line"], width=W, height=H, elements=table), "verb", "")
                             if verb in ACTS:
