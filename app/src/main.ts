@@ -1274,7 +1274,8 @@ async function micLoop() {
           .then((r) => { rec = r; body.dataset.listening = ""; }).catch(reject);
       });
     } catch (err) {
-      setOpenMic(false);
+      if (calling) setCall(false);  // a call with no mic is just a screen saying "Your turn"
+      else setOpenMic(false);
       say(`I can't use the microphone (${(err as Error)?.message || err}).`);
       return;
     }
