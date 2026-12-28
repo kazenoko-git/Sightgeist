@@ -710,7 +710,9 @@ async function toggleMeeting() {
     showPage("chat");
     meetingCard(id, "🔴 Recording", "Everything your microphone hears is recorded, including the other side of a call on speakers. Press Stop for notes.");
   } catch {
-    bubble("assistant", "I couldn't use the microphone. Allow it for Sightgeist in System Settings → Privacy & Security → Microphone.");
+    bubble("assistant", isMac
+      ? "I couldn't use the microphone. Allow it for Sightgeist in System Settings → Privacy & Security → Microphone."
+      : "I couldn't use the microphone. Allow it in Settings → Privacy & security → Microphone, and check one is turned on in Sound settings.");
   }
 }
 recBtn.addEventListener("click", () => { toggleMeeting(); });
