@@ -22,7 +22,10 @@ log = logging.getLogger(__name__)
 Emit = Callable[[dict], Awaitable[None]]
 
 SETTLE = 4  # seconds in the new app before offering (skip quick Cmd-Tabs)
-SAME_PLACE = 30 * 60  # don't offer for the same app/site again for this long
+SAME_PLACE = 24 * 3600  # one offer per app or site a day
+PER_HOUR = 3  # and never more than this many offers an hour
+BIG_FILES = ("final cut", "premiere", "davinci", "imovie", "after effects", "logic", "garageband", "ableton",
+             "photoshop", "lightroom", "blender", "unity", "unreal", "xcode", "steam", "parallels", "vmware", "utm")
 SHOW_FOR = 25  # seconds the note stays up
 SKIP = {"Sightgeist", "Finder", "loginwindow", "Dock", "Spotlight", "System Settings", "Terminal", "Warp", "iTerm2"}
 BROWSERS = ("zen", "arc", "ardia", "safari", "chrome", "firefox", "edge", "brave", "opera", "vivaldi", "orion", "dia", "comet")
@@ -38,10 +41,10 @@ def _keys() -> int:
 def gap(keys_per_min: float) -> float:
     """Seconds to wait between offers, from how much the user is typing."""
     if keys_per_min > 120:
-        return 5 * 60  # writing or coding: stay out of the way
+        return 20 * 60  # writing or coding: stay out of the way
     if keys_per_min > 40:
-        return 2 * 60
-    return 30
+        return 10 * 60
+    return 5 * 60
 
 
 # Places where the best offer is already known: no model call, and always Sightgeist's best trick.
@@ -98,8 +101,11 @@ class Offers:
             if key != here:
                 here, since = key, now
                 continue
-            if now - since < SETTLE or now - self.seen.get(key, 0) < SAME_PLACE or now - self.last_offer < gap(rate):
+            self.recent = [t for t in getattr(self, "recent", []) if now - t < 3600]
+            if (now - since < SETTLE or now - self.seen.get(key, 0) < SAME_PLACE or now - self.last_offer < gap(rate)
+                    or len(self.recent) >= PER_HOUR):
                 continue
+            self.recent.append(now)
             self.seen[key] = self.last_offer = now
             try:
                 offer = await self._offer(what)
@@ -128,10 +134,12 @@ class Offers:
             "the piano), filling forms from a document, translating what's on screen, teaching step by step "
             "(\"show me how…\"), finding things on a page or in a video, checking storage and settings, writing "
             "and summarising.\n"
-            "Only offer storage checks for apps that make big files (video, photo, music, games, VMs).\n"
+            + ("This app makes big files, so checking free storage is a fair offer.\n" if any(b in low for b in BIG_FILES)
+               else "Never offer storage checks here.\n") +
+            "The user is already using it (signed in, on a page): never offer to log in, sign up or open it.\n"
             "Write ONE friendly question under 20 words that names the app or site by its plain name and offers the "
-            "single most useful thing, e.g. \"You've opened Final Cut Pro! Want me to check you have enough storage "
-            "for this project?\" Never write \"…\" or leave the offer open-ended.\n"
+            "single most useful thing for what's on screen, e.g. \"You're on YouTube! Want me to find the part of this "
+            "video you're looking for?\" Never write \"…\" or leave the offer open-ended.\n"
             "Then 3 short choices (under 7 words each), written as requests to you, most useful first.\n"
             "If there's nothing genuinely useful to offer, return none.\n"
             'Reply only with JSON: {"text": "...", "choices": ["...", "...", "..."]} or {"none": true}'}],
@@ -143,4 +151,6 @@ class Offers:
         data = json.loads(m.group(0))
         if data.get("none") or not data.get("text") or "…" in data["text"] or "..." in data["text"]:
             return None
+        if not any(b in low for b in BIG_FILES) and re.search(r"storage|disk space", data["text"] + " ".join(data.get("choices", [])), re.I):
+            return None  # the model offered storage anyway
         return {"text": str(data["text"])[:200], "choices": [str(c)[:60] for c in data.get("choices", [])][:3]}
