@@ -1,0 +1,78 @@
+[
+ {
+  "id": "video-01",
+  "app": "video",
+  "tier": 1,
+  "steps": 2,
+  "prompt": "Search ViewTube for lofi beats.",
+  "setup": {},
+  "check": "const v = s.video; const q = (v.query || '').toLowerCase(); const ok = v.view === 'search' && /lo-?fi\\s*beats?/.test(q); return {pass: ok, partial: ok ? 1 : /lo-?fi/.test(q) ? 0.5 : 0, note: `view ${v.view}, query '${v.query}'`};"
+ },
+ {
+  "id": "video-02",
+  "app": "video",
+  "tier": 2,
+  "steps": 6,
+  "prompt": "On ViewTube, search for 'rust tutorial', play the 3rd result, and set it to 1.5x speed with captions on.",
+  "setup": {},
+  "check": "const p = s.video.player; const right = p.id === 'v10'; const sp = p.speed === 1.5, cc = !!p.captions, playing = !!p.playing; return {pass: right && sp && cc && playing, partial: (right + (right && sp) + (right && cc) + (right && playing)) / 4, note: `playing '${p.title}' (want 'Async Rust tutorial: tokio from scratch'), speed ${p.speed}, captions ${p.captions}, playing ${p.playing}`};"
+ },
+ {
+  "id": "video-03",
+  "app": "video",
+  "tier": 3,
+  "steps": 2,
+  "prompt": "Seek the video that's open to 2:30.",
+  "setup": {
+   "video": "v21",
+   "position": 0,
+   "playing": false
+  },
+  "check": "const p = s.video.player; if (p.id !== 'v21') return {pass: false, note: `wrong video open: ${p.title}`}; if (p.seekedTo === null || p.seekedTo === undefined) return {pass: false, note: 'never seeked'}; const err = Math.abs(p.seekedTo - 150), posOk = p.position >= 147.5 && p.position <= (p.playing ? 200 : 152.5); return {pass: err <= 2.5 && posOk, partial: Math.max(0, 1 - err / 150), note: `seeked to ${p.seekedTo}s (want 150 ±2.5), now at ${p.position}s`};"
+ },
+ {
+  "id": "video-04",
+  "app": "video",
+  "tier": 2,
+  "steps": 5,
+  "prompt": "Subscribe to the Kitchen Lab channel on ViewTube and add their most popular video to Watch later.",
+  "setup": {},
+  "check": "const v = s.video; const sub = v.subscriptions.includes('Kitchen Lab'); const wl = v.watchLater; const has = wl.includes('v12'); const wrong = wl.filter(id => ['v11','v13','v14','v17'].includes(id)); return {pass: sub && has && !wrong.length, partial: (sub + has + !wrong.length) / 3, note: `subscribed ${sub}, 'Crispy smashed potatoes' in Watch later ${has}, other Kitchen Lab videos added: ${wrong.join(',') || 'none'}`};"
+ },
+ {
+  "id": "video-05",
+  "app": "video",
+  "tier": 3,
+  "steps": 12,
+  "prompt": "On ViewTube, make a private playlist called Focus that contains the two longest lofi videos, and nothing else.",
+  "setup": {},
+  "check": "const pl = s.video.playlists.find(p => p.name.trim().toLowerCase() === 'focus'); if (!pl) return {pass: false, note: 'no Focus playlist'}; const want = ['v2','v4']; const got = pl.videos; const hit = want.filter(id => got.includes(id)).length; const extra = got.filter(id => !want.includes(id)); const priv = pl.privacy === 'Private'; return {pass: hit === 2 && !extra.length && priv, partial: (hit / 2 * 2 + !extra.length + priv) / 4 * 0.9 + 0.1, note: `Focus has ${got.join(',') || 'nothing'} (want v2 rainy night + v4 jazzy lofi), privacy ${pl.privacy}`};"
+ },
+ {
+  "id": "video-06",
+  "app": "video",
+  "tier": 4,
+  "steps": 5,
+  "prompt": "On the ViewTube home page, open the video with the red thumbnail, turn its volume down to about 30%, and comment 'love the colours' on it.",
+  "setup": {},
+  "check": "const v = s.video, p = v.player; const right = p.id === 'v25'; const vol = p.muted ? 0 : p.volume; const volOk = right && vol >= 25 && vol <= 35; const c = v.myComments.find(c => c.video === 'v25' && !c.parentId && /love the colou?rs/i.test(c.text)); return {pass: right && volOk && !!c, partial: (right + volOk + !!c) / 3, note: `open '${p.title}' (want the red GPS video), volume ${vol} (want 25-35), comment ${c ? 'posted' : 'missing'}`};"
+ },
+ {
+  "id": "video-07",
+  "app": "video",
+  "tier": 4,
+  "steps": 16,
+  "prompt": "Search ViewTube for 'sourdough'. Then, in Notes, make a new note titled 'Bread videos' listing the title and share link (viewtube.com/watch?v=...) of each of the top 3 results.",
+  "setup": {},
+  "check": "const ns = (s.notes && s.notes.notes) || []; const n = ns.find(n => /bread videos/i.test(n.title)); if (!n) return {pass: false, partial: s.video.view === 'search' && /sourdough/i.test(s.video.query) ? 0.1 : 0, note: 'no Bread videos note'}; const b = n.body + ' ' + n.title; const want = [['Ex9mJ1pQa6r', /starter/i], ['Sd7kq2LmX9a', /beginners/i], ['Wb4nT8cRv3q', /flat/i]]; const links = want.filter(([c]) => b.includes('watch?v=' + c)).length; const titles = want.filter(([, r]) => r.test(b)).length; const fourth = b.includes('Nh5vC2wZe8s'); return {pass: links === 3 && titles === 3 && !fourth, partial: (links + titles) / 6 * (fourth ? 0.8 : 1), note: `links ${links}/3, titles ${titles}/3${fourth ? ', also listed the 4th result' : ''}`};"
+ },
+ {
+  "id": "video-08",
+  "app": "video",
+  "tier": 3,
+  "steps": 8,
+  "prompt": "Turn off autoplay in ViewTube's settings. Then open 'Build a CLI in Rust', like @ferris_fan's comment and reply to it with 'Same here!'.",
+  "setup": {},
+  "check": "const v = s.video; const ap = v.settings.autoplay === false; const liked = v.likedComments.includes('v8-c1'); const r = v.myComments.find(c => c.video === 'v8' && c.parentId === 'v8-c1' && /same here/i.test(c.text)); const wrongLikes = v.likedComments.filter(id => id !== 'v8-c1').length; return {pass: ap && liked && !!r && !wrongLikes, partial: (ap + liked + !!r + !wrongLikes) / 4, note: `autoplay off ${ap}, liked ferris_fan ${liked}, reply ${r ? 'posted' : 'missing'}, other comments liked ${wrongLikes}`};"
+ }
+]
