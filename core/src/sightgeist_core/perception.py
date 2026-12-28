@@ -60,6 +60,8 @@ class Element:
     w: float
     h: float
     ref: object  # the AXUIElement, for AX actions
+    ctx: str = ""    # the heading it sits under, for buttons whose own label says little ("8", "Yes")
+    state: str = ""  # checked / unchecked, for checkboxes and radio buttons
 
     @property
     def center(self) -> tuple[float, float]:
@@ -69,7 +71,9 @@ class Element:
         kind = self.role.removeprefix("AX").lower()
         text = self.label or self.value
         val = f' ="{self.value[:40]}"' if self.value and self.label else ""
-        return f'#{self.id} {kind} "{text[:70]}"{val} ({int(self.x)},{int(self.y)},{int(self.w)},{int(self.h)})'
+        state = f" [{self.state}]" if self.state else ""
+        ctx = f' under "{self.ctx[:50]}"' if self.ctx else ""
+        return f'#{self.id} {kind} "{text[:70]}"{val}{state}{ctx} ({int(self.x)},{int(self.y)},{int(self.w)},{int(self.h)})'
 
 
 def trusted(prompt: bool = False) -> bool:
@@ -225,7 +229,9 @@ class Screen:
             x, y, w, h = f
             return w >= 4 and h >= 4 and x + w > 0 and y + h > 0 and x < screen_w and y < screen_h
 
-        def walk(el, depth: int, skip=None) -> None:
+        heading = [""]  # the last real line of text read: what a short button belongs to
+
+        def walk(el, depth: int, skip=None, inside: bool = False) -> None:
             nonlocal seen
             if depth > MAX_DEPTH or seen > MAX_NODES or len(found) >= min(MAX_ELEMENTS, walk_limit[0]):
                 return
@@ -239,14 +245,25 @@ class Screen:
                     label = _text(_attr(el, "AXTitle")) or _text(_attr(el, "AXDescription")) \
                         or _text(_attr(el, "AXLabel")) or _text(_attr(el, "AXHelp"))
                     value = _text(_attr(el, "AXValue")) if role in EDITABLE or role in TEXTUAL else ""
-                    if role == "AXStaticText" and not value and not label:
+                    if role in TEXTUAL and inside:
+                        pass  # a button's own text: the button already says it
+                    elif role == "AXStaticText" and not value and not label:
                         pass
                     elif role in TEXTUAL and not (label or value):
                         pass
                     else:
-                        found.append(Element(len(found) + 1, role, label, value, *f, ref=el))
+                        state = ""
+                        if role in ("AXCheckBox", "AXRadioButton"):
+                            v = _attr(el, "AXValue")
+                            state = "checked" if v in (1, True, "1") else "unchecked" if v in (0, False, "0") else ""
+                        short = len((label or value).strip()) <= 3
+                        ctx = heading[0] if role in CLICKABLE and short else ""
+                        found.append(Element(len(found) + 1, role, label, value, *f, ref=el, ctx=ctx, state=state))
+                    if role in TEXTUAL and not inside and len((label or value).strip()) > 3:
+                        heading[0] = (label or value).strip()
+            labelled = role in CLICKABLE and bool(_text(_attr(el, "AXTitle")) or _text(_attr(el, "AXDescription")))
             for child in _attr(el, "AXChildren") or []:
-                walk(child, depth + 1, skip)
+                walk(child, depth + 1, skip, inside or labelled)
 
         # the menu bar is useful too ("File", "Edit", ...), but only its top level
         menubar = _attr(root, "AXMenuBar")

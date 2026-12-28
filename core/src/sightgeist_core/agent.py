@@ -172,6 +172,8 @@ VISION_TOOLS = [
             "moves": {"type": "string", "description": "only if the page has no readable move list: the moves so far, e.g. '1. e4 c6 2. d4'"}}}}},
     {"type": "function", "function": {"name": "click_point",
         "description": "Click something that has no element id, at a screen point look_closer gave. "
+                       "Points from a screenshot are often off by a few buttons: if the element list has it "
+                       "(a rating like '8' under its question, a checkbox), click its id instead. "
                        "(On a board, move pieces with drag, not clicks.)",
         "parameters": {"type": "object", "properties": {"square": {"type": "string"},
                        "x": {"type": "number"}, "y": {"type": "number"}}}}},
