@@ -371,7 +371,11 @@ let cursorTimer = 0;
 /** Glide to where the assistant is about to act, label it, ripple on click. */
 function moveCursor(c: { x?: number; y?: number; label: string; click?: boolean }) {
   clearTimeout(cursorTimer);
-  if (c.x != null && c.y != null) cursor.style.transform = `translate(${c.x}px, ${c.y}px)`;
+  if (c.x != null && c.y != null) {
+    cursor.style.transform = `translate(${c.x}px, ${c.y}px)`;
+    cursor.classList.add("moving");  // leans into the glide, straightens when it arrives
+    setTimeout(() => cursor.classList.remove("moving"), 350);
+  }
   cursor.querySelector("span")!.textContent = c.label;
   cursor.hidden = false;
   checkBusy();

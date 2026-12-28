@@ -73,13 +73,20 @@ body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Noto S
   transition: transform .35s cubic-bezier(.3,.8,.3,1), opacity .3s;
 }
 #cursor[hidden] { display: flex; opacity: 0; }
-#cursor svg { width: 26px; height: 26px; fill: #ff8a3d; stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; filter: drop-shadow(0 2px 4px rgba(0,0,0,.5)); }
+/* a little ghost whose tip is the pointer: it bobs as it floats, blinks, and leans while it glides */
+#cursor svg { width: 28px; height: 30px; margin: -2px 0 0 -3px; overflow: visible; filter: drop-shadow(0 2px 5px rgba(0,0,0,.45));
+  transform-origin: 3px 2.5px; animation: bob 2.4s ease-in-out infinite; transition: rotate .3s ease-out; }
+#cursor .body { fill: #f2f2f5; stroke: #1c1c1e; stroke-width: 1.3; stroke-linejoin: round; }
+#cursor .eyes { transform-origin: 14.5px 16px; animation: blink 4.5s infinite; }
+#cursor.moving svg { rotate: -10deg; }
+@keyframes bob { 50% { translate: 0 -2px; } }
+@keyframes blink { 0%, 94%, 100% { transform: none; } 97% { transform: scaleY(.1); } }
 #cursor span {
   margin-top: 18px; padding: 3px 9px; border-radius: 10px;
   background: #ff8a3d; color: #1a0d03; font: 600 13px -apple-system, sans-serif; white-space: nowrap;
   box-shadow: 0 2px 8px rgba(0,0,0,.35);
 }
-#cursor.press svg { animation: press .35s ease-out; }
+#cursor.press svg { animation: press .35s ease-out, bob 2.4s ease-in-out infinite; }
 @keyframes press { 40% { transform: scale(.75); } }
 #cursor::before {  /* click ripple */
   content: ""; position: absolute; left: -14px; top: -14px; width: 28px; height: 28px;
