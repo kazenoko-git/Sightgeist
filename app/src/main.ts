@@ -1130,7 +1130,8 @@ function setCall(on: boolean) {
   $("#call").title = on ? "Hang up" : "Call Sightgeist (hands-free)";
   clearInterval(callTick);
   if (on) {
-    if (!expanded()) toggle();  // a call happens in the chat
+    if (!expanded()) { body.dataset.page = "chat"; toggle(); }  // a call happens in the chat
+    else if (body.dataset.page !== "chat") showPage("chat");  // so Transcript has the chat to show
     callStart = Date.now();
     callMuted = false; delete body.dataset.callmuted; delete body.dataset.calllog;
     callScreen.querySelector(".c-mute + span")!.textContent = "Mute";
