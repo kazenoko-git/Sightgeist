@@ -1,11 +1,12 @@
 // Turns the page into the same element list Sightgeist gets from macOS Accessibility:
 //   #12 button "Send" (840,610,90,32)
 // Every listed element gets data-bid so the harness can find it again.
-() => {
+// asList: return the elements as objects instead (the Freefall adapter's ax.elements).
+(asList) => {
   const W = innerWidth, H = innerHeight;
   const ROLES = { A: "link", BUTTON: "button", INPUT: "textfield", TEXTAREA: "textarea", SELECT: "popupbutton",
                   H1: "heading", H2: "heading", H3: "heading", H4: "heading", IMG: "image", CANVAS: "canvas", LABEL: "text" };
-  const lines = [];
+  const lines = [], list = [];
   let n = 0;
   document.querySelectorAll("[data-bid]").forEach((e) => e.removeAttribute("data-bid"));
   const visible = (e, r) => {
@@ -44,8 +45,11 @@
     const flat = (x) => String(x).replace(/\s*\n\s*/g, " ⏎ ");
     const text70 = flat(label || "").slice(0, 70);
     const val = value && value !== label ? ` ="${flat(value).slice(0, 60)}"` : "";
+    list.push({ n, role, label: flat(label || "").slice(0, 120), value: value && value !== label ? flat(value).slice(0, 120) : "",
+                x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) });
     lines.push(`#${n} ${role} "${text70}"${val} (${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)},${Math.round(r.height)})`);
     if (n >= 400) break;
   }
+  if (asList) return { app: document.title, elements: list };
   return `App: ${document.title}\n` + lines.join("\n");
 }
