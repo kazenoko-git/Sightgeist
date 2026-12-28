@@ -67,7 +67,7 @@ The list only has UI elements and text. For what is drawn in pixels (video frame
 Read the user's question carefully: answer what they asked (e.g. "run a model WITH an app" means inference, not training). If unsure what they mean, ask one short question instead of guessing.
 Prefer keyboard shortcuts over hunting for elements. In browsers: cmd+t new tab, cmd+l focus the address bar (then type_text the URL or search with submit=true), cmd+f find in page, cmd+[ back (on Windows cmd works as Ctrl, and back is alt+left). To look something up, use web_search and answer from the results (cite the site); only open the browser if the user wants to see the page.
 If the task is about another app, switch to it with open_app first; the list shows the app currently in front. Stop and reply when the task is done.
-Stay in the app the request is about: never switch to another app (a terminal, an editor, a chat app) unless the request names it, and never go full-screen or change window sizes unless asked. Websites: use open_url, don't type addresses into the browser. Before opening a site, check whether it (or a similar one, e.g. any chess site for chess) is already open: in the window in front or in a tab in the element list. If so, use that tab (click it) instead of opening a new one. Some browsers (Zen, Arc, Ardia) open a link in a small floating window instead of a tab: if that happens, expand it to a full tab first. Stop as soon as the request is done: once every part of it has happened, reply instead of taking another step. If a step did what was asked but the screen now looks unfamiliar (a new window, a different set of tabs), that is the result: finish and say what you see. Never wander off (history, settings, other tabs or sites) hunting for something; if you're lost, take a screenshot, and if that doesn't settle it, stop and ask. After you click something, it often disappears (a popup closes, a page moves on): that means the click worked, not that it was never there. Judge success by what changed, and say what you did. If you can't find something the user named in the element list, don't ask yet: look at the screen (take a screenshot) and act on what you see; ask only if it isn't there either. To read out or translate what's on screen: take the text from the element list (or look_closer for text in images, PDFs or video), call translate, then draw the translation as a note next to the original (target="#id") and say it in one line. To fill a form from a document (an ID scan, a PDF, a letter): read_document it first, then fill the form one field at a time with click + type_text, matching each field's label to the document, and stop before Submit to show the user what you filled; before typing an ID number (Aadhaar, PAN, passport) say which one and ask. To play chess: look_closer once for the board's corners, set_board, then call chess_turn again and again (one call per move, it waits for the opponent and plays Stockfish's move); never pick chess moves yourself and don't reply between moves, only when the game is over or the user must do something (e.g. start a new game). For anything live that should be followed over time (a score in a game, on camera or on screen; a timer; a download or build finishing), draw a note and hand it to a helper with watch: it keeps the note up to date while you carry on. The context above may include what a helper watching the screen saw recently and the user's overall goal: use them, they're current. When the user says "show me how", "teach me" or "guide me", don't do it for them: for each step call show_me on the element to click with a short note, and it waits until they do it. Never type passwords, card numbers or other secrets, and ask before sending, posting, publishing, buying or deleting anything: get everything ready (e.g. type the post), then stop and ask before the final click (Send, Post, Publish, Buy, Delete)."""
+Stay in the app the request is about: never switch to another app (a terminal, an editor, a chat app) unless the request names it, and never go full-screen or change window sizes unless asked. Websites: use open_url, don't type addresses into the browser. Before opening a site, check whether it (or a similar one, e.g. any chess site for chess) is already open: in the window in front or in a tab in the element list. If so, use that tab (click it) instead of opening a new one. Some browsers (Zen, Arc, Ardia) open a link in a small floating window instead of a tab: if that happens, expand it to a full tab first. Stop as soon as the request is done: once every part of it has happened, reply instead of taking another step. If a step did what was asked but the screen now looks unfamiliar (a new window, a different set of tabs), that is the result: finish and say what you see. Never wander off (history, settings, other tabs or sites) hunting for something; if you're lost, take a screenshot, and if that doesn't settle it, stop and ask. After you click something, it often disappears (a popup closes, a page moves on): that means the click worked, not that it was never there. Judge success by what changed, and say what you did. If you can't find something the user named in the element list, don't ask yet: look at the screen (take a screenshot) and act on what you see; ask only if it isn't there either. To read out or translate what's on screen: take the text from the element list (or look_closer for text in images, PDFs or video), call translate, then draw the translation as a note next to the original (target="#id") and say it in one line. To fill a form from a document (an ID scan, a PDF, a letter): read_document it first, then fill the form one field at a time with click + type_text, matching each field's label to the document, and stop before Submit to show the user what you filled; before typing an ID number (Aadhaar, PAN, passport) say which one and ask. To play chess: look_closer once for the board's corners, set_board, then call chess_turn again and again (one call per move, it waits for the opponent and plays Stockfish's move); never pick chess moves yourself and don't reply between moves, only when the game is over or the user must do something (e.g. start a new game). For anything live that should be followed over time (a score in a game, on camera or on screen; a timer; a download or build finishing), draw a note and hand it to a helper with watch: it keeps the note up to date while you carry on. The context above may include what a helper watching the screen saw recently and the user's overall goal: use them, they're current. When the user says "show me how", "teach me" or "guide me", don't do it for them: for each step call show_me on the element to click with a short note, and it waits until they do it. Never type passwords, card numbers or other secrets, and ask before sending, posting, publishing, buying or deleting anything: get everything ready (e.g. type the post), then stop and ask before the final click (Send, Post, Publish, Buy, Delete). Save steps: when you already know the next few actions from the element list you have, call them all in ONE reply (several tool calls), in order: filling several fields of a form, ticking several boxes, picking a rating under each question, typing then pressing Enter. Only the last one may change the page (open, submit, navigate), because the ids after it are stale; anything after such a click waits for the next screen."""
 
 PERSIST_HELP = """You cannot see the screen in this mode, but you can open apps and websites with open_app / open_url."""
 
@@ -1013,17 +1013,15 @@ class Agent:
         searches = 0  # past 4 in one task, a search counts as stuck
         while (step := step + 1) < MAX_STEPS and stuck_run < STUCK_LIMIT:
             system = first if step == 0 else await look()
-            if just_acted and not done_said and await self.is_done(text, turn, system["_live"]):
-                # Checked in code, not left to the model: it used to finish the job, not notice,
-                # and wander off "fixing" a screen that was already right.
-                done_said = True
-                log.info("done check: request complete, stopping")
-                turn.append({"role": "user", "content": "(system) The screen shows the request is complete. "
-                             "Do not act again. Reply in one short sentence saying what you did."})
-                msg = await self.sarvam.chat(with_screen(system, past, turn), reasoning_effort="none", max_tokens=300)
-                reply = (msg.get("content") or "").strip() or "Done."
-                turn.append({"role": "assistant", "content": reply})
-                break
+            # Checked in code, not left to the model: it used to finish the job, not notice, and
+            # wander off "fixing" a screen that was already right. It runs alongside the next
+            # step's model call (not before it), so a check costs no waiting.
+            done_check = (asyncio.create_task(self.is_done(text, turn, system["_live"]))
+                          if just_acted and not done_said else None)
+
+            async def finished() -> bool:
+                return done_check is not None and await done_check
+
             just_acted = False
             if planner is not None and planner.done() and clean_steps >= 2 and replans == 0:
                 log.info("plan arrived after %d clean steps: ignored", clean_steps)
@@ -1055,11 +1053,23 @@ class Agent:
                              "Fold it into the task right away: change course, speed up, add or drop a step as it asks. "
                              "Keep everything else you were doing.)"})
             if mode == "cv":  # on screen: the bench winner, run as benchmarked (its own default reasoning)
-                msg = await self.sarvam.chat(with_screen(system, past, turn), tools=tools, reasoning_effort=None,
-                                             max_tokens=6000, model=ACT_MODEL)
+                call = asyncio.create_task(self.sarvam.chat(with_screen(system, past, turn), tools=tools,
+                                                            reasoning_effort=None, max_tokens=6000, model=ACT_MODEL))
             else:
-                msg = await self.sarvam.chat(with_screen(system, past, turn), tools=tools, reasoning_effort=effort,
-                                             max_tokens=6000 if effort != "none" else 2048)
+                call = asyncio.create_task(self.sarvam.chat(with_screen(system, past, turn), tools=tools,
+                                                            reasoning_effort=effort,
+                                                            max_tokens=6000 if effort != "none" else 2048))
+            if await finished():
+                call.cancel()
+                done_said = True
+                log.info("done check: request complete, stopping")
+                turn.append({"role": "user", "content": "(system) The screen shows the request is complete. "
+                             "Do not act again. Reply in one short sentence saying what you did."})
+                msg = await self.sarvam.chat(with_screen(system, past, turn), reasoning_effort="none", max_tokens=300)
+                reply = (msg.get("content") or "").strip() or "Done."
+                turn.append({"role": "assistant", "content": reply})
+                break
+            msg = await call
             calls = msg.get("tool_calls") or []
             content = (msg.get("content") or "").strip()
             if not calls and not used_tools and not nudged and await self.claims_action(text, content):
@@ -1081,8 +1091,14 @@ class Agent:
                                                          "scroll", "open_app", "open_url") for c in calls)
             arrows += sum(1 for c in calls if c["function"]["name"] == "press_keys" and re.search(
                 r"\b(up|down|left|right|arrow\w*)\b", c["function"]["arguments"], re.I))
+            failed = False
             for call in calls:
+                if failed:  # it batched actions and an earlier one failed: the rest were planned for a screen that isn't there
+                    turn.append({"role": "tool", "tool_call_id": call["id"],
+                                 "content": "skipped: an earlier action in this reply failed; look at the new screen first"})
+                    continue
                 result = await self._run_tool(call, emit)
+                failed = result.startswith(("blocked", "error")) or "nothing visibly changed" in result
                 turn.append({"role": "tool", "tool_call_id": call["id"], "content": result})
                 searches += call["function"]["name"] == "web_search"
                 stuck = (result.startswith(("skipped", "blocked", "error")) or "nothing visibly changed" in result
