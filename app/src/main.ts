@@ -324,6 +324,7 @@ async function startDictation() {
   dictStarting = false;
 }
 /* ⌥Esc (Alt+Esc) anywhere: stop what Sightgeist is doing, mid-task. Plain Esc stays the apps'. */
+$("#stop").addEventListener("click", () => send({ type: "stop" }));
 register("Alt+Escape", (e) => { if (e.state === "Pressed") send({ type: "stop" }); })
   .catch((err) => console.warn("stop shortcut unavailable", err));
 register(DICTATE_KEY, (e) => {

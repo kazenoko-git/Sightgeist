@@ -446,3 +446,11 @@ body:not([data-expanded]):not([data-calling]) .call { display: none; }
 .setting .va input { height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--edge); background: rgba(255,255,255,.05);
   color: var(--text); font: inherit; font-size: 13px; outline: none; }
 .setting .va input:focus { border-color: color-mix(in srgb, var(--persist) 70%, transparent); box-shadow: 0 0 0 3px rgba(124,156,255,.18); }
+
+/* Stop: only while Sightgeist works, so nobody has to know ⌥Esc */
+.stop { display: none; width: 30px; height: 30px; border-radius: 50%; color: #fff; background: #e5484d;
+  transition: transform var(--fast) var(--ease), background-color var(--mid) var(--ease); }
+.stop svg { width: 14px; height: 14px; fill: currentColor; }
+.stop:hover { background: #f2555a; }
+.stop:active { transform: scale(.92); }
+body[data-thinking] .stop { display: grid; place-items: center; animation: pop var(--mid) var(--spring); }
