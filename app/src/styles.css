@@ -485,16 +485,16 @@ body[data-ghost] .stage { padding: 0; justify-content: center; align-items: cent
 body[data-ghost] .bar { display: none; }
 body[data-ghost] .voice-ghost { display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .voice-ghost .spirit { position: relative; display: grid; place-items: center; height: 84px; }
-.voice-ghost .ghost-mark { width: 62px; height: 72px; animation: float 3s ease-in-out infinite; transform-origin: 50% 80%;
+.voice-ghost .ghost-mark { width: 62px; height: 72px; animation: ghost-float 3s ease-in-out infinite; transform-origin: 50% 80%;
   filter: drop-shadow(0 6px 14px rgba(0,0,0,.45)); transition: filter .1s; }
 .voice-ghost .shadow { position: absolute; bottom: -2px; width: 40px; height: 7px; border-radius: 50%; background: rgba(0,0,0,.35);
   filter: blur(3px); animation: shadow 3s ease-in-out infinite; }
-@keyframes float { 50% { transform: translateY(-6px); } }
+@keyframes ghost-float { 50% { transform: translateY(-6px); } }
 @keyframes shadow { 50% { transform: scale(.75); opacity: .6; } }
 /* listening: a green glow that swells with your voice */
 body[data-listening] .voice-ghost .ghost-mark {
   filter: drop-shadow(0 0 calc(4px + var(--level, 0) * 18px) rgba(111,220,140,.85)) drop-shadow(0 6px 14px rgba(0,0,0,.45)); }
-body[data-thinking] .voice-ghost .ghost-mark { animation: float 3s ease-in-out infinite, breathe 1s ease-in-out infinite; }
+body[data-thinking] .voice-ghost .ghost-mark { animation: ghost-float 3s ease-in-out infinite, breathe 1s ease-in-out infinite; }
 body[data-talking] .voice-ghost .ghost-mark { animation: talk .32s ease-in-out infinite alternate;
   filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 70%, transparent)) drop-shadow(0 6px 14px rgba(0,0,0,.45)); }
 @keyframes talk { from { transform: scale(1, 1); } to { transform: scale(1.07, .93) translateY(2px); } }
