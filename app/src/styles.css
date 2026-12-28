@@ -414,7 +414,8 @@ body[data-openmic] .mic { box-shadow: 0 0 0 2px #6fdc8c inset; }
 .can-grid span { font-size: 12px; opacity: .7; }
 
 .pic-chip { flex: none; align-self: center; margin-right: 6px; padding: 2px 8px; border-radius: 10px;
-  background: var(--persist); color: #fff; font-size: 12px; cursor: pointer; }
+  background: var(--persist); color: #0b1020; font-size: 12px; font-weight: 600; cursor: pointer; }
+.pic-chip:hover { background: #93aeff; }
 
 .task-chip { align-self: flex-start; margin: 2px 4px; font-size: 12px; opacity: .75; }
 .task-chip:not(.done) { animation: chipfade 1.6s ease-in-out infinite; }
