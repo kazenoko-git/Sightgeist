@@ -94,6 +94,16 @@ class Desk:
             self.precision.append(math.dist((x, y), (hit["cx"], hit["cy"])) / hit["half"])
 
     async def run(self, name: str, a: dict) -> str:
+        if name == "do":  # the app's batch tool: each step as its own action, stopping at a failure
+            from sightgeist_core.agent import unbatch, _failed
+            steps, done = unbatch(a.get("steps")), []
+            for i, (tool, args) in enumerate(steps):
+                r = await self.run(tool, args)
+                await self.page.wait_for_timeout(60)
+                done.append(f"{i + 1}. {tool} -> {r[:80]}")
+                if _failed(r):
+                    return f"error at step {i + 1} of {len(steps)}, the rest were not done:\n" + "\n".join(done)
+            return (f"did all {len(steps)} steps:\n" + "\n".join(done)) if steps else "error: no steps"
         p = self.page
         try:
             if name == "click":
@@ -218,7 +228,7 @@ class SightgeistAgent:
         self.name = f"sightgeist:{model}"
 
     def start(self, prompt: str):
-        self.msgs, self._sys = [{"role": "user", "content": prompt}], None
+        self.msgs, self._sys, self.think = [{"role": "user", "content": prompt}], None, True
 
     async def step(self, screen: str):
         # The prompt stays byte-for-byte the same every step (so Token Factory serves it from cache,
@@ -243,6 +253,9 @@ class SightgeistAgent:
                 "tools": self.tools, "tool_choice": "auto", "max_tokens": 2000}
         if self.model == "sarvam-105b":
             body["reasoning_effort"] = "none"
+        elif self.model.startswith("deepseek") and not self.think:
+            body["reasoning_effort"] = "none"  # like the app: think on the first step and after a failure only
+        self.think = False
         msg, usage, dt = await post(self.client, self.key, body)
         calls = []
         for c in msg.get("tool_calls") or []:
@@ -256,6 +269,8 @@ class SightgeistAgent:
         return calls, (msg.get("content") or "").strip(), usage, dt
 
     def result(self, call_id: str, text: str):
+        if text.startswith(("skipped", "blocked", "error")) or "no element" in text or text.startswith("**"):
+            self.think = True  # something failed, or it just looked at the pixels: think about it
         self.msgs.append({"role": "tool", "tool_call_id": call_id, "content": text})
 
 
