@@ -829,7 +829,13 @@ class Agent:
                    + f"Today is {time.strftime('%A %d %B %Y, %H:%M')}. "
                    "Your own knowledge stops well before today: products, chips, models and events you don't know "
                    "may be real and new. Never call something fake or a scam just because you haven't heard of it; "
-                   "say you don't know it yet and offer to look it up.\n" + (screen or "(none)") + (f"\nMarks on screen:\n{on_screen}" if on_screen else "")
+                   "say you don't know it yet and offer to look it up.\n"
+                   "Questions about an app (what can I do here?) get an answer in words. A request to DO something "
+                   "in an app on screen (make, design, build, set up, train, fill, change...) gets done with your "
+                   "tools, even right after a question: take the first step yourself (open the right section, click "
+                   "the matching button) and keep going. Never answer such a request with a how-to guide, and never "
+                   "say you can't before trying. Ask the user only about a choice the app actually puts in front of "
+                   "you (e.g. which dataset), one short question at a time.\n" + (screen or "(none)") + (f"\nMarks on screen:\n{on_screen}" if on_screen else "")
                    + ("\nWhat you remember about the user (long-term memory; use recall for more):\n"
                       + "\n".join(f"- {k}" for k in self._known) if self._known else ""),
         )
