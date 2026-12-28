@@ -41,6 +41,20 @@ agent = Agent(sarvam)
 
 
 @app.on_event("startup")
+
+def _main_screen() -> tuple[float, float] | None:
+    """The main display's size in points: the one screenshots are taken of. The window's own
+    screen can be another monitor (a 1080-wide portrait one squeezed every click toward the
+    top-left), so on a Mac this, not what the window reports, sizes the screen."""
+    if sys.platform != "darwin":
+        return None
+    try:
+        from Quartz import CGDisplayBounds, CGMainDisplayID
+        b = CGDisplayBounds(CGMainDisplayID())
+        return (float(b.size.width), float(b.size.height))
+    except Exception:
+        return None
+
 async def _simplify_memory() -> None:
     # keep long-term memory short, in the background (never delays the first answer)
     asyncio.create_task(agent.simplify())
@@ -145,7 +159,7 @@ async def ws(socket: WebSocket) -> None:
                         watcher.append(asyncio.create_task(offers.run(emit)))  # "you opened X: want me to…?"
                     from . import account as _acct  # every window load: show the account's conversation
                     asyncio.create_task(_acct.history(emit, agent.said_elsewhere, context=not agent.turns))
-                    agent.screen_size = tuple(msg.get("screen", agent.screen_size))
+                    agent.screen_size = _main_screen() or tuple(msg.get("screen", agent.screen_size))
                     if sys.platform == "win32":
                         from .actions_win import set_logical_width
                         set_logical_width(agent.screen_size[0])
