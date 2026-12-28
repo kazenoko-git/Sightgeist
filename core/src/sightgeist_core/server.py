@@ -356,7 +356,7 @@ async def ws(socket: WebSocket) -> None:
                         text, lang = await sarvam.stt(base64.b64decode(msg["audio"]), msg.get("filename", "speech.webm"))
                         if not text.strip():
                             return
-                        if agent.on_call and _echo(text, agent):
+                        if (agent.on_call or msg.get("open_mic")) and _echo(text, agent):
                             log.info("dropped an echo of our own reply: %s", text[:80])
                             return
                         await said(text, mode, bool(msg.get("speak")), spoken=True, language=lang, open_mic=open_mic)

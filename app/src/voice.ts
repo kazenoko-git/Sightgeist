@@ -66,7 +66,7 @@ export async function record(onDone: (wav: Blob) => void, onLevel?: (rms: number
     const rate = ctx.sampleRate;
     ctx.close();
     if (keep && spoke) onDone(toWav(resample(join(chunks), rate, RATE), RATE));
-    else if (keep) onDone(new Blob()); // nothing said
+    else onDone(new Blob()); // nothing said, or cancelled: whoever waits on it moves on
   }
   return { stop: () => finish(true), cancel: () => finish(false) };
 }

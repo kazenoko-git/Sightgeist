@@ -795,6 +795,7 @@ const send = connectCore((e) => {
       const clip = new Audio(`data:audio/${e.format};base64,${e.audio}`);
       if (!e.queue) { speechQueue.length = 0; audio?.pause(); audio = null; }
       moreComing = !(e as any).last;
+      if (openMic && rec) { rec.cancel(); rec = null; delete body.dataset.listening; }  // it would record the reply
       speechQueue.push(clip);
       if (!audio || audio.ended || audio.paused) playNext();
       break;
