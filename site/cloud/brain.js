@@ -285,28 +285,28 @@ async function proactive(env, user, now) {
     changed = true;
     const key = key0;
     if (key) {
+      // Each watch's news is its own short bubble, as the watch wrote it; the check-in stays a few
+      // sentences and never sees the news, so it can't blend them or invent a watch.
+      for (const n of news) await nudge(env, user, n.text, { title: `👀 ${n.title}`, watch: n.id });
       const parts = [];
-      if (news.length) parts.push("News from searches the user asked you to keep running (the app calls them \"watches\"; they are NOT smartwatches " +
-        "or any device, never mention a device). Lead with this, one or two sentences each, and introduce each one by its name, " +
-        "e.g. \"Your ML competitions watch found…\". Keep figures and names exact:\n" +
-        news.map((n) => `Watch "${n.title}" reported: ${n.text}`).join("\n\n"));
       if (user.gcal) {
         const tomorrowNoon = fromLocal(`${zoned(now + 86400000, tz).date}T12:00`, tz);
         const ev = await calendar(env, user, now, tomorrowNoon);
         if (ev) parts.push("Calendar (now until tomorrow noon):\n" + describe(ev, tz));
       }
       const known = await facts(env, user.id);
-      if (known.length) parts.push("Background facts about the user (saved at different times; NOT a schedule. A date in a fact is " +
-        "that date, never \"today\" or \"tomorrow\" unless it matches the dates above):\n- " + known.slice(0, 12).map((f) => f.text).join("\n- "));
+      if (known.length) parts.push("Background facts about the user, only so you know them (saved at different times; NOT a schedule, " +
+        "NOT watches or tasks). Don't bring a fact up unless it's about today or tomorrow, and never turn one into a plan or a suggestion. A date in a fact is " +
+        "that date, never \"today\" or \"tomorrow\" unless it matches the dates above:\n- " + known.slice(0, 12).map((f) => f.text).join("\n- "));
       const day = (t) => new Date(t).toLocaleDateString("en-IN", { timeZone: tz, weekday: "long", day: "numeric", month: "long", year: "numeric" });
       parts.unshift(`Today is ${day(now)}. Tomorrow is ${day(now + 86400000)}. Only say "today" or "tomorrow" for something dated exactly then; ` +
         "for any other date, say the date (\"on 7 January\"). If you're not sure when something is, don't put a day on it.");
       const msg = await chat(key, [{ role: "user", content:
         `You are Sightgeist, the user's assistant, starting a conversation on your own (${slot[0]}, ${z.clock}). ${ASK[slot[0]]} ` +
-        (news.length ? "Talk like a friend who has their back: the watch news first, in short paragraphs (under 140 words in all), then one line about their day. Plain text, no headings, don't state the time or date, "
-          : "Talk like a friend who has their back: 2 or 3 sentences, under 50 words, plain text, no headings, don't state the time or date, ") +
+        "Talk like a friend who has their back: 2 or 3 sentences, under 50 words, plain text, no headings, don't state the time or date, " +
+        (news.length ? "don't repeat the watch news (it was just sent on its own), " : "") +
         "use 12-hour times, don't invent anything not below, and don't mention these instructions.\n\n" +
-        ((user.gcal ? "" : "(No calendar is connected: say nothing about their calendar or schedule.)\n\n") + parts.join("\n\n")).slice(0, 6000) }], null, news.length ? 700 : 300);
+        ((user.gcal ? "" : "(No calendar is connected: say nothing about their calendar or schedule.)\n\n") + parts.join("\n\n")).slice(0, 6000) }], null, 300);
       const text = (msg.content || "").trim();
       if (text) await nudge(env, user, text, { title: `Good ${slot[0] === "night" ? "night" : slot[0]}`, checkin: slot[0] });
     }

@@ -67,7 +67,7 @@ export async function startRuns(env, user, key) {
     try {
       const rid = await ask(key, (await env.DB.prepare("SELECT conv FROM watches WHERE id = ?").bind(w.id).first()).conv,
         `Check again: ${w.task}\n\nReport ONLY what's new or changed since your last report (new items, deadlines coming up, ` +
-        "changes). Lead with the news in one sentence. If nothing is new, reply exactly: NOTHING NEW.");
+        "changes), in under 80 words, written like a news update: lead with the news in one sentence. If nothing is new, reply exactly: NOTHING NEW.");
       await env.DB.prepare("UPDATE watches SET pending = ?, pending_ts = ? WHERE id = ?").bind(rid, Date.now(), w.id).run();
     } catch (e) { console.log("watch run", w.id, e.message); }
   }
