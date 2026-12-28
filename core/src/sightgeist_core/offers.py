@@ -39,7 +39,14 @@ def big_files(what: str) -> bool:
 
 
 SHOW_FOR = 25  # seconds the note stays up
-SKIP = {"Sightgeist", "Finder", "loginwindow", "Dock", "Spotlight", "System Settings", "Terminal", "Warp", "iTerm2"}
+SKIP = {"Sightgeist", "Finder", "loginwindow", "Dock", "Spotlight", "System Settings", "Terminal", "Warp", "iTerm2",
+        # where people write code or talk to another AI: an offer there is noise (and can name secrets)
+        "Zed", "Code", "Visual Studio Code", "Cursor", "Windsurf", "Xcode", "Android Studio", "IntelliJ IDEA",
+        "PyCharm", "WebStorm", "Sublime Text", "Nova", "Ghostty", "Alacritty", "kitty", "WezTerm",
+        "Claude", "ChatGPT", "Perplexity", "1Password", "Keychain Access", "Bitwarden"}
+# Never offer (or send the title to the model) when the window shows a secret or adult content.
+QUIET = re.compile(r"\.env\b|secret|password|credential|api[ _-]?key|token|private key|\.pem\b|"
+                   r"porn|xxx|nsfw|rule ?34|hentai|onlyfans|xvideos|xhamster|nude|\bsex|\bcum\b", re.I)
 BROWSERS = ("zen", "arc", "ardia", "safari", "chrome", "firefox", "edge", "brave", "opera", "vivaldi", "orion", "dia", "comet")
 
 
@@ -107,7 +114,7 @@ class Offers:
             except Exception:
                 continue
             app = key.split(":")[0]
-            if not key or app in SKIP:
+            if not key or app in SKIP or QUIET.search(what):
                 here = ""
                 continue
             if key != here:
@@ -133,7 +140,10 @@ class Offers:
 
     async def _expire(self, emit: Emit) -> None:
         await asyncio.sleep(SHOW_FOR)
-        await emit({"type": "remove", "id": "offer"})
+        try:
+            await emit({"type": "remove", "id": "offer"})
+        except Exception:
+            pass  # the window reloaded or closed meanwhile: the note went with it
 
     async def _offer(self, what: str) -> dict | None:
         low = what.lower()
@@ -149,7 +159,7 @@ class Offers:
             + ("This app makes big files, so checking free storage is a fair offer.\n" if big_files(what)
                else "Never offer storage checks here.\n") +
             "The user is already using it (signed in, on a page): never offer to log in, sign up or open it.\n"
-            "Write ONE friendly question under 20 words that names the app or site by its plain name and offers the "
+            "Write ONE friendly question under 20 words that names the app or site by its plain name (the app itself, never the file, folder or project open in it) and offers the "
             "single most useful thing for what's on screen, e.g. \"You're on YouTube! Want me to find the part of this "
             "video you're looking for?\" Never write \"…\" or leave the offer open-ended.\n"
             "Then 3 short choices (under 7 words each), written as requests to you, most useful first.\n"
