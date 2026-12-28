@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/png" href="/icon.png" />
 <title>Sightgeist Bench — computer-use models on 49 full tasks</title>
-<meta name="description" content="49 full tasks in 8 sandbox apps, from searching a video site to arranging a song in a DAW. Five Sarvam Token Factory models, scored on how many they finish, how fast and how cleanly.">
+<meta name="description" content="49 full tasks in 8 sandbox apps, from searching a video site to arranging a song in a DAW. Five Sarvam Token Factory models in Sightgeist, plus the open-source agent Freefall, scored on how many they finish, how fast and how cleanly.">
 <meta property="og:title" content="Sightgeist Bench">
 <meta property="og:description" content="49 full computer-use tasks in 8 sandbox apps. Five models, scored on how many they finish, how fast and how cleanly.">
 <meta property="og:image" content="https://sightgeist.wingit.tech/poster.jpg">
 <style>
-  :root { --accent: #ff8a3d; --bg: #1c1d22; --card: #24262c; --line: rgba(255,255,255,.08); --text: #eceef3; --dim: #9aa1ae; --faint: #6b707c;
+  :root { --blue: #5b8cff; --accent: #ff8a3d; --bg: #1c1d22; --card: #24262c; --line: rgba(255,255,255,.08); --text: #eceef3; --dim: #9aa1ae; --faint: #6b707c;
     --good: #3fb37f; --part: #d9a441; --bad: #e5484d; }
   * { box-sizing: border-box; }
   body { margin: 0; font: 16px/1.55 -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; color: var(--text); background: var(--bg); }
@@ -35,7 +35,12 @@
   .bars .track { position: relative; height: 22px; }
   .bars .grid { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgba(255,255,255,.06) 0 1px, transparent 1px 20%); }
   .bars .bar { position: absolute; left: 0; top: 3px; bottom: 3px; background: var(--accent); border-radius: 0 4px 4px 0; }
+  .bars .bar.ff { background: var(--blue); }
   .bars .row:hover .bar, .bars .bar.hot { filter: brightness(1.15); }
+  .legend { display: flex; gap: 18px; color: var(--dim); font-size: 13px; margin: 0 0 14px; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+  .vs td:first-child { color: var(--dim); }
+  .vs .win { font-weight: 650; }
   .bars .val { font-variant-numeric: tabular-nums; font-weight: 650; text-align: right; }
   .bars .hit { display: contents; cursor: default; }
   .axis { display: grid; grid-template-columns: max-content 1fr max-content; gap: 0 14px; margin-top: 6px; color: var(--faint); font-size: 12px; }
@@ -89,12 +94,13 @@
   <h2>Score</h2>
   <p class="sub">Out of 100. Harder tasks count for more (a tier 4 task is worth four tier 1 tasks), and a task that is partly done gets part of its points.</p>
   <div class="card">
+    <div class="legend"><span><i style="background:var(--accent)"></i>Sightgeist, by model</span><span><i style="background:var(--blue)"></i>Freefall</span></div>
     <div class="bars" id="bars"></div>
     <div class="axis"><div id="axpad"></div><div><span>0</span><span>20</span><span>40</span><span>60</span><span>80</span><span>100</span></div><div id="axpad2"></div></div>
   </div>
 
   <h2>Everything we measured</h2>
-  <p class="sub">One run of all 49 tasks per model, through Sightgeist's own agent loop and tools. Only the model changes.</p>
+  <p class="sub">One run of all 49 tasks each. Five rows are Sightgeist with a different model; one is Freefall, a separate open-source agent, on GLM 5.3 Flash.</p>
   <div class="card scroll"><table id="board"></table></div>
   <dl class="key">
     <div><dt>Tier 1–4</dt><dd>tasks finished at each level of difficulty.</dd></div>
@@ -105,6 +111,15 @@
     <div><dt>False "done"</dt><dd>tasks the model said it finished when it hadn't.</dd></div>
     <div><dt>Cost</dt><dd>Token Factory list price for the whole run, in rupees. Screenshot reading is not included.</dd></div>
   </dl>
+
+  <h2>Sightgeist vs Freefall</h2>
+  <p class="sub">The same 49 tasks and the same model, GLM 5.3 Flash, through two different agents.
+    <a href="https://github.com/walidboulanouar/freefall">Freefall</a> is an open-source computer-use agent; the bench runs its real brain and acts as its client.</p>
+  <div class="card scroll"><table class="vs" id="vs"></table></div>
+  <p class="key">Freefall is far faster and cheaper per task and almost never sends an invalid action. It finishes fewer tasks: some hit its
+    default limit of 6 model turns, and many more end with it saying it's done when it isn't. GLM 5.3 Flash is not one of the models Freefall
+    recommends, so read this as Freefall on Sarvam's GLM, not Freefall at its best. It ran with its offline safety checker and default settings,
+    except thinking set to low so its short replies aren't used up by thinking.</p>
 
   <h2>How it works</h2>
   <p class="sub">Real apps change, log you out and can't be reset. So the bench brings its own.</p>
@@ -127,7 +142,7 @@
   <h2>Read this before quoting it</h2>
   <div class="card"><p class="sub" style="margin:0">
     Each model ran each task once, so a gap of a point or two is noise. Sarvam 105B ran with reasoning off, the way Sightgeist used it for speed;
-    the other models used their default settings. Scores depend on Sightgeist's prompt and tools, which were first tuned on Sarvam 105B.
+    the other models used their default settings. Scores depend on Sightgeist's prompt and tools, which were first tuned on Sarvam 105B. Freefall sees the page through its own protocol: a screenshot and an element list each turn, with clicks and keys run in the browser rather than by the real mouse; where an app redraws an element, the bench finds the new one by its role and label.
     No model finished <span id="nobody"></span>. Results from 28 December 2026.</p></div>
 
   <footer>Sightgeist by Wing It · <a href="https://github.com/kazenoko-git/Sightgeist/tree/main/bench">bench source on GitHub</a></footer>
@@ -157,10 +172,10 @@ fetch("/benchmarks.json").then(r => r.json()).then(d => {
     [best.name, "best score, " + best.score + " / 100"],
     [passed(best) + " / " + best.tasks, "tasks it finished"],
     [T.length, "tasks in " + apps.length + " apps"],
-    ["₹" + Math.round(total), "at list price, all " + M.length + " models"],
+    ["₹" + Math.round(total), "at list price, all " + M.length + " runs"],
   ].map(([b, s]) => `<div class="tile"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
 
-  $("bars").innerHTML = M.map((m, i) => `<div class="name">${esc(m.name)}</div><div class="track" data-i="${i}"><div class="grid"></div><div class="bar" style="width:${m.score}%"></div></div><div class="val">${m.score}</div>`).join("");
+  $("bars").innerHTML = M.map((m, i) => `<div class="name">${esc(m.name)}</div><div class="track" data-i="${i}"><div class="grid"></div><div class="bar${m.agent === "Freefall" ? " ff" : ""}" style="width:${m.score}%"></div></div><div class="val">${m.score}</div>`).join("");
   $("bars").querySelectorAll(".track").forEach(el => {
     const m = M[+el.dataset.i];
     hover(el, `<b>${esc(m.name)}</b><div>Score ${m.score} · finished ${passed(m)} of ${m.tasks}</div><div>Tiers 1–4: ${Object.values(m.by_tier).join(", ")}</div>`);
@@ -179,12 +194,25 @@ fetch("/benchmarks.json").then(r => r.json()).then(d => {
   $("board").innerHTML = `<thead><tr>${cols.map(c => `<th>${c[0]}</th>`).join("")}</tr></thead><tbody>` +
     M.map((m, i) => `<tr class="${i ? "" : "best"}">${cols.map(c => `<td>${c[1](m)}</td>`).join("")}</tr>`).join("") + "</tbody>";
 
+  const sg = M.find(m => m.id === "sightgeist:glm5.3-flash"), ff = M.find(m => m.agent === "Freefall");
+  if (sg && ff) {
+    const k = n => n >= 1000 ? Math.round(n / 1000) + "K" : n;
+    const rows = [["Score", m => m.score, 1], ["Tasks finished", m => passed(m), 1], ["Seconds per task", m => m.sec_per_task.toFixed(1), -1],
+      ["Seconds per action", m => m.sec_per_action.toFixed(2), -1], ["Invalid actions per task", m => m.invalid_per_task.toFixed(2), -1],
+      ["False “done”", m => m.false_success, -1], ["Tokens per task", m => m.tokens_per_task, -1, k], ["Cost for 49 tasks", m => m.rupees, -1, v => "₹" + v.toFixed(2)]];
+    $("vs").innerHTML = `<thead><tr><th></th><th>Sightgeist</th><th>Freefall</th></tr></thead><tbody>` + rows.map(([n, f, dir, fmt]) => {
+      const a = +f(sg), b = +f(ff);
+      const win = a === b ? -1 : (a - b) * dir > 0 ? 0 : 1;
+      return `<tr><td>${n}</td><td class="${win === 0 ? "win" : ""}">${fmt ? fmt(a) : f(sg)}</td><td class="${win === 1 ? "win" : ""}">${fmt ? fmt(b) : f(ff)}</td></tr>`;
+    }).join("") + "</tbody>";
+  }
+
   $("applist").textContent = apps.join(", ") + ". Static web apps that look and behave like the ones they stand in for, and save their state so it can be checked.";
   const none = T.filter(t => t.runs.every(r => r && !r.passed)).map(t => t.id);
   $("nobody").textContent = none.length ? none.join(", ") : "every task at least once";
 
   let app = "All", tier = 0;
-  const short = n => n.replace("DeepSeek V4.1 Flash", "DeepSeek").replace("GLM 5.3 Flash", "GLM Flash");
+  const short = n => n.startsWith("Freefall") ? "Freefall" : n.replace("DeepSeek V4.1 Flash", "DeepSeek").replace("GLM 5.3 Flash", "GLM Flash");
   function drawTasks() {
     const rows = T.filter(t => (app === "All" || t.app === app) && (!tier || t.tier === tier));
     $("tasks").innerHTML = `<thead><tr><th>Task</th><th style="text-align:center">Tier</th><th style="text-align:left">What the agent was asked</th>${M.map(m => `<th style="text-align:center">${esc(short(m.name))}</th>`).join("")}</tr></thead><tbody>` +
