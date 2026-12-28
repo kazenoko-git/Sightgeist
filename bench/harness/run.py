@@ -218,11 +218,21 @@ class SightgeistAgent:
         self.name = f"sightgeist:{model}"
 
     def start(self, prompt: str):
-        self.msgs = [{"role": "user", "content": prompt}]
+        self.msgs, self._sys = [{"role": "user", "content": prompt}], None
 
     async def step(self, screen: str):
-        system = self.agent._system("cv", "en-IN", screen)
-        body = {"model": self.model, "messages": [{"role": "system", "content": system}] + self.msgs,
+        # The prompt stays byte-for-byte the same every step (so Token Factory serves it from cache,
+        # ~40x cheaper); the live screen goes last and is never kept in the history.
+        if not getattr(self, "_sys", None):
+            self._sys = self.agent._system("cv", "en-IN", "(the current screen is in the last message)")
+        # The screen rides on the newest message (the request, or the last action's result), so the
+        # history only ever grows at the end and stays cacheable.
+        last = self.msgs[-1]
+        if not last.get("_screen"):
+            last["content"] = (last["content"] or "") + "\n\nScreen now:\n" + screen
+            last["_screen"] = True
+        clean = [{k: v for k, v in m.items() if k != "_screen"} for m in self.msgs]
+        body = {"model": self.model, "messages": [{"role": "system", "content": self._sys}] + clean,
                 "tools": self.tools, "tool_choice": "auto", "max_tokens": 2000}
         if self.model == "sarvam-105b":
             body["reasoning_effort"] = "none"
@@ -259,12 +269,15 @@ async def run_task(browser, port, agent, task, vision, max_seconds=300) -> dict:
         await page.evaluate("cfg => window.bench.setup(cfg)", task.get("setup") or {})
         agent.start(task["prompt"])
         limit = min(60, (task.get("steps") or 8) * 3 + 6)
-        model_calls, tokens = 0, 0
+        model_calls, tokens, cached, prompt_t, out_t = 0, 0, 0, 0, 0
         while len(rec["actions"]) < limit and time.perf_counter() - t_start < max_seconds:
             screen = await desk.screen()
             calls, text, usage, dt = await agent.step(screen)
             model_calls += 1
             tokens += usage.get("total_tokens", 0) or 0
+            cached += ((usage.get("prompt_tokens_details") or {}).get("cached_tokens") or 0)
+            prompt_t += usage.get("prompt_tokens", 0) or 0
+            out_t += usage.get("completion_tokens", 0) or 0
             if not calls:
                 final = text
                 break
@@ -279,7 +292,7 @@ async def run_task(browser, port, agent, task, vision, max_seconds=300) -> dict:
         verdict = await page.evaluate("([body, s]) => { try { const r = new Function('s', body)(s); "
                                       "return typeof r === 'object' ? r : {pass: !!r}; } catch (e) { return {pass: false, note: 'check error: ' + e}; } }",
                                       [task["check"], states])
-        rec.update(model_calls=model_calls, tokens=tokens)
+        rec.update(model_calls=model_calls, tokens=tokens, prompt_tokens=prompt_t, cached_tokens=cached, output_tokens=out_t)
     except Exception as e:  # noqa: BLE001
         verdict = {"pass": False, "note": "harness/agent error"}
         rec["error"] = f"{type(e).__name__}: {str(e)[:300]}"

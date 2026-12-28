@@ -41,8 +41,9 @@
     if (!label && !value && !isAct) continue;
     n += 1;
     e.setAttribute("data-bid", n);
-    const text70 = (label || "").slice(0, 70);
-    const val = value && value !== label ? ` ="${String(value).slice(0, 40)}"` : "";
+    const flat = (x) => String(x).replace(/\s*\n\s*/g, " ⏎ ");
+    const text70 = flat(label || "").slice(0, 70);
+    const val = value && value !== label ? ` ="${flat(value).slice(0, 60)}"` : "";
     lines.push(`#${n} ${role} "${text70}"${val} (${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)},${Math.round(r.height)})`);
     if (n >= 400) break;
   }
