@@ -39,11 +39,14 @@
     font: inherit; font-size: 14px; cursor: pointer; }
   .ask:hover { border-color: var(--accent); color: #fff; }
 
-  .links { display: flex; align-items: center; gap: 10px; }
+  .links { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px; }
+  .links a { white-space: nowrap; }
   .links a, .links button { height: 40px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 999px;
     border: 1px solid rgba(255,255,255,.1); background: #2a2c33; color: #eceef3; text-decoration: none; font: inherit; font-size: 15px; }
   .links .icon { width: 40px; }
   .links .icon:hover { border-color: rgba(255,255,255,.3); }
+  .links .text { padding: 0 16px; }
+  .links .text:hover { border-color: rgba(255,255,255,.3); }
   .links svg { width: 18px; height: 18px; fill: currentColor; }
   .links .download { padding: 0 22px; background: var(--accent); color: #1a0d03; font-weight: 650; border-color: var(--accent);
     cursor: pointer; }
@@ -135,6 +138,7 @@
       <a class="icon" href="https://x.com/ivan_kazenoko" target="_blank" title="Follow on X" aria-label="X">
         <svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
       </a>
+      <a class="text" href="/benchmarks" title="How computer-use models do on 49 full tasks">Benchmarks</a>
     </div>
     <div class="tiny">Scripted demo, no AI connected. The real Sightgeist runs on your Windows PC or Mac.</div>
   </div>
