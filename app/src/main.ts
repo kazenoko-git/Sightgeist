@@ -836,6 +836,7 @@ const send = connectCore((e) => {
       // First launch of a downloaded app: no key yet. The next thing typed is the key,
       // sent straight to the core and never shown as a chat bubble.
       needKey = true;
+      input.type = "password";  // a key pasted into the box isn't shown in the clear
       input.placeholder = "Paste your Sarvam API key";
       if (tourOn()) $("#tour-key-msg").textContent = "Sarvam didn't accept that key. Copy it again from the dashboard.";
       else if (localStorage.getItem("tour") !== "done") openTour();
@@ -844,6 +845,7 @@ const send = connectCore((e) => {
       break;
     case "key_saved":
       needKey = false;
+      input.type = "text";
       input.placeholder = expanded() ? "Message Sightgeist" : "Control computer";
       if (body.dataset.page === "setup") send({ type: "settings" });
       else if (tourOn()) { $("#tour-key-msg").textContent = ""; send({ type: "settings" }); if (tourAt === "key") tourNext(); }
