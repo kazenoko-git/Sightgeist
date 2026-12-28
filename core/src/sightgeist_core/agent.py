@@ -824,7 +824,9 @@ class Agent:
             screen_w=self.screen_size[0], screen_h=self.screen_size[1],
             default_style=json.dumps(self.prefs.get("style", {})),
             cv_help=CV_HELP if mode == "cv" else PERSIST_HELP,
-            screen=f"Today is {time.strftime('%A %d %B %Y, %H:%M')}. "
+            screen=("You are on a voice CALL with the user: answer like a person on the phone, in one to three short "
+                    "spoken sentences, no lists, no markdown, no emoji. Ask back when it helps.\n" if getattr(self, "on_call", False) else "")
+                   + f"Today is {time.strftime('%A %d %B %Y, %H:%M')}. "
                    "Your own knowledge stops well before today: products, chips, models and events you don't know "
                    "may be real and new. Never call something fake or a scam just because you haven't heard of it; "
                    "say you don't know it yet and offer to look it up.\n" + (screen or "(none)") + (f"\nMarks on screen:\n{on_screen}" if on_screen else "")

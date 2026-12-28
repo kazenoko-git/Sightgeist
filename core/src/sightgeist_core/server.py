@@ -288,6 +288,7 @@ async def ws(socket: WebSocket) -> None:
                     await emit({"type": "dictated", "text": text, "language": lang})
                 elif msg["type"] == "audio":
                     open_mic = bool(msg.get("open_mic"))
+                    agent.on_call = bool(msg.get("call"))
 
                     async def heard(msg=msg, mode=mode, open_mic=open_mic) -> None:
                         text, lang = await sarvam.stt(base64.b64decode(msg["audio"]), msg.get("filename", "speech.webm"))
