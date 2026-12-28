@@ -25,8 +25,8 @@ const MIC: MediaTrackConstraints = isMac
 export type Recording = { stop: () => void; cancel: () => void };
 
 /** hold: keep listening through pauses until stop() (hold-to-dictate), still capped at 30 s. */
-/** echo: cancel the speakers' sound (on a call, where Sightgeist talks right before you do). On a
- * Mac this lowers other audio while the mic is open, which a call does anyway. */
+/** echo: cancel the speakers' sound (voice mode and calls, which listen while Sightgeist talks). On
+ * a Mac this lowers other audio while the mic is open, as on a phone call; a single mic press doesn't. */
 export async function record(onDone: (wav: Blob) => void, onLevel?: (rms: number) => void,
                              hold = false, echo = false): Promise<Recording> {
   let stream: MediaStream;

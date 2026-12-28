@@ -720,7 +720,6 @@ const send = connectCore((e) => {
     case "status":
       if (e.state === "thinking") body.dataset.thinking = "";
       else {
-        moreComing = false;  // a reply cut off partway never sends its last sentence
         delete body.dataset.thinking; emitTo("overlay", "cursor-hide");
         tourSawReply(!expanded());  // a task that ended without a reply still counts
         if (input.placeholder.includes(" · ") || input.placeholder.startsWith("● "))
@@ -787,6 +786,9 @@ const send = connectCore((e) => {
       if (!("thinking" in body.dataset)) input.placeholder = expanded() ? "Message Sightgeist" : "Control computer";
       if ((e as any).route === "steer" || (e as any).route === "side") flash(`↳ ${e.text}`);
       if ((e as any).typed) break;  // already shown when it was sent
+      if (e.text.trim() && (openMic || calling)) {  // talked over it: stop speaking and listen
+        speechQueue.length = 0; audio?.pause();
+      }
       if (e.text.trim()) bubble("user", e.text, mode());
       else say("I didn't catch that. Try again?");
       break;
@@ -794,8 +796,6 @@ const send = connectCore((e) => {
       // A reply comes sentence by sentence: the first replaces whatever was playing, the rest queue.
       const clip = new Audio(`data:audio/${e.format};base64,${e.audio}`);
       if (!e.queue) { speechQueue.length = 0; audio?.pause(); audio = null; }
-      moreComing = !(e as any).last;
-      if (openMic && rec) { rec.cancel(); rec = null; delete body.dataset.listening; }  // it would record the reply
       speechQueue.push(clip);
       if (!audio || audio.ended || audio.paused) playNext();
       break;
@@ -947,16 +947,9 @@ $("#widen").addEventListener("click", () => { moving = moving.then(toggleWide).c
 
 const speakerBtn = $<HTMLButtonElement>("#speaker");
 const speechQueue: HTMLAudioElement[] = [];
-/** Sightgeist is talking, or about to: a clip plays or waits, more sentences of the reply are still
- * coming, or it stopped under 0.8 s ago (the room's echo). The mic stays shut meanwhile, or a call
- * hears its own voice and answers it. */
-let moreComing = false;
-let quietSince = 0;
-const voiceBusy = () => (!!audio && !audio.paused && !audio.ended) || speechQueue.length > 0 || moreComing
-  || Date.now() - quietSince < 800;
 function playNext() {
   audio = speechQueue.shift() ?? null;
-  if (!audio) { delete body.dataset.talking; quietSince = Date.now(); return; }
+  if (!audio) { delete body.dataset.talking; return; }
   body.dataset.talking = "";  // the voice-mode ghost talks along
   audio.onpause = () => { if (audio && !audio.ended) delete body.dataset.talking; };
   audio.onended = playNext;
@@ -1248,11 +1241,14 @@ function ghostShape() {
 
 async function micLoop() {
   while (openMic) {
-    if (voiceBusy() || (calling && callMuted)) { await new Promise((r) => setTimeout(r, 200)); continue; }  // don't hear ourselves
+    if (calling && callMuted) { await new Promise((r) => setTimeout(r, 200)); continue; }
+    // It keeps listening while it talks, so "stop" or "faster" can cut in: echo cancellation takes its
+    // own voice out of the mic (other audio dips meanwhile, as on a phone call), and the core drops
+    // anything that still repeats the reply.
     let wav: Blob;
     try {
       wav = await new Promise<Blob>((resolve, reject) => {
-        record(resolve, (rms) => body.style.setProperty("--level", String(Math.min(1, rms * 12))), false, calling)
+        record(resolve, (rms) => body.style.setProperty("--level", String(Math.min(1, rms * 12))), false, true)
           .then((r) => { rec = r; body.dataset.listening = ""; }).catch(reject);
       });
     } catch (err) {
