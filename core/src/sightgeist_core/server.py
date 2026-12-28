@@ -42,6 +42,32 @@ agent = Agent(sarvam)
 
 @app.on_event("startup")
 
+def _echo(heard: str, agent) -> bool:
+    """On a call, the mic sometimes catches Sightgeist's own voice from the speakers: most of the
+    words it heard are in the reply it just spoke. Then it's not the user talking."""
+    import re as _re
+    last = next((m.get("content") or "" for t in reversed(agent.turns) for m in reversed(t)
+                 if m.get("role") == "assistant" and m.get("content")), "")
+    common = {"i", "you", "the", "a", "an", "and", "or", "to", "of", "in", "on", "is", "it", "what", "can", "do",
+              "with", "for", "me", "my", "your", "hey", "hi", "that", "this", "are", "be", "want", "help", "so", "have", "got"}
+    words = [w for w in _re.findall(r"\w+", heard.lower()) if w not in common]
+    said = [w for w in _re.findall(r"\w+", last.lower()) if w not in common]
+    if not words or not said:
+        return False
+    # Words in the same order as the reply (an echo keeps its order; a new request that reuses a
+    # few of its words, "open Discord and close the npm logs", doesn't). Speech-to-text garbles
+    # names ("SideGeist Thor"), so not every word has to match.
+    run = [0] * (len(said) + 1)
+    for w in words:
+        prev = 0
+        for j, x in enumerate(said, 1):
+            cur = run[j]
+            run[j] = prev + 1 if w == x else max(run[j], run[j - 1])
+            prev = cur
+    hits = run[-1]
+    return hits >= 4 and hits / len(words) >= 0.4
+
+
 def _main_screen() -> tuple[float, float] | None:
     """The main display's size in points: the one screenshots are taken of. The window's own
     screen can be another monitor (a 1080-wide portrait one squeezed every click toward the
@@ -329,6 +355,9 @@ async def ws(socket: WebSocket) -> None:
                     async def heard(msg=msg, mode=mode, open_mic=open_mic) -> None:
                         text, lang = await sarvam.stt(base64.b64decode(msg["audio"]), msg.get("filename", "speech.webm"))
                         if not text.strip():
+                            return
+                        if agent.on_call and _echo(text, agent):
+                            log.info("dropped an echo of our own reply: %s", text[:80])
                             return
                         await said(text, mode, bool(msg.get("speak")), spoken=True, language=lang, open_mic=open_mic)
                     # Open mic: phrases keep coming while a task runs; transcribe without blocking the socket.
