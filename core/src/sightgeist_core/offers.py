@@ -26,6 +26,18 @@ SAME_PLACE = 24 * 3600  # one offer per app or site a day
 PER_HOUR = 3  # and never more than this many offers an hour
 BIG_FILES = ("final cut", "premiere", "davinci", "imovie", "after effects", "logic", "garageband", "ableton",
              "photoshop", "lightroom", "blender", "unity", "unreal", "xcode", "steam", "parallels", "vmware", "utm")
+
+
+def big_files(what: str) -> bool:
+    """Is the app (its name only, never the window title: "#community" isn't Unity) one that makes
+    big files? Whole words, so "Logic Pro" counts and "technological" doesn't."""
+    m = re.match(r'the app (.+?)(?:, with "|$)', what)
+    if not m:
+        return False  # a website: never a storage offer
+    name = m.group(1).lower()
+    return any(re.search(rf"\b{re.escape(b)}\b", name) for b in BIG_FILES)
+
+
 SHOW_FOR = 25  # seconds the note stays up
 SKIP = {"Sightgeist", "Finder", "loginwindow", "Dock", "Spotlight", "System Settings", "Terminal", "Warp", "iTerm2"}
 BROWSERS = ("zen", "arc", "ardia", "safari", "chrome", "firefox", "edge", "brave", "opera", "vivaldi", "orion", "dia", "comet")
@@ -134,7 +146,7 @@ class Offers:
             "the piano), filling forms from a document, translating what's on screen, teaching step by step "
             "(\"show me how…\"), finding things on a page or in a video, checking storage and settings, writing "
             "and summarising.\n"
-            + ("This app makes big files, so checking free storage is a fair offer.\n" if any(b in low for b in BIG_FILES)
+            + ("This app makes big files, so checking free storage is a fair offer.\n" if big_files(what)
                else "Never offer storage checks here.\n") +
             "The user is already using it (signed in, on a page): never offer to log in, sign up or open it.\n"
             "Write ONE friendly question under 20 words that names the app or site by its plain name and offers the "
@@ -151,7 +163,7 @@ class Offers:
         data = json.loads(m.group(0))
         if data.get("none") or not data.get("text") or "…" in data["text"] or "..." in data["text"]:
             return None
-        if not any(b in low for b in BIG_FILES) and re.search(r"storage|disk space", data["text"] + " ".join(data.get("choices", [])), re.I):
+        if not big_files(what) and re.search(r"storage|disk space", data["text"] + " ".join(data.get("choices", [])), re.I):
             return None  # the model offered storage anyway
         # Generic offers that would fit any app are noise: the offer must name something specific.
         if re.search(r"find (something|that|it) (on|for)|summari[sz]e (this|what'?s on|your) screen|"
