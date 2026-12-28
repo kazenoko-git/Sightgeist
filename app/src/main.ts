@@ -210,6 +210,8 @@ type Settings = { key: { name: string; hint: string; ok?: boolean }; facts: { id
   account?: Account };
 type Account = { signed_in: boolean; email: string; name?: string; waiting?: boolean; error?: string };
 let account: Account | null = null;
+/** A moment of feedback in Settings after a new key is saved there. */
+let keyNote = "";
 
 function renderAccount() {
   const a = account;
@@ -221,9 +223,9 @@ $("#account-btn").addEventListener("click", () => send({ type: account?.signed_i
 
 function renderSettings(s: Settings) {
   if (s.account) { account = s.account; renderAccount(); }
-  $("#key-status").textContent = s.key.name
-    ? "Key saved ✓ Paste a new one below to replace it."
-    : "No key yet: paste one below.";
+  $("#key-status").textContent = keyNote || (s.key.name
+    ? "Your key is saved. Paste a new one below to replace it."
+    : "No key yet: paste one below.");
   ($("#speak-toggle") as HTMLInputElement).checked = speaking();
   ($("#proactive-toggle") as HTMLInputElement).checked = s.proactive !== false;
   ($("#offers-toggle") as HTMLInputElement).checked = (s as any).offers !== false;
@@ -316,6 +318,7 @@ $("#key-save").addEventListener("click", () => {
   const k = ($("#key-input") as HTMLInputElement);
   if (k.value.trim() && send({ type: "set_key", key: k.value.trim() })) { k.value = ""; send({ type: "settings" }); }
 });
+($("#key-input") as HTMLInputElement).addEventListener("keydown", (e) => { if (e.key === "Enter") $("#key-save").click(); });
 $("#offers-toggle").addEventListener("change", (e) => send({ type: "set_offers", on: (e.target as HTMLInputElement).checked }));
 $("#speak-toggle").addEventListener("change", (e) => setSpeaking((e.target as HTMLInputElement).checked));
 $("#proactive-toggle").addEventListener("change", (e) => send({ type: "set_proactive", on: (e.target as HTMLInputElement).checked }));
@@ -842,6 +845,11 @@ const send = connectCore((e) => {
       input.placeholder = expanded() ? "Message Sightgeist" : "Control computer";
       if (body.dataset.page === "setup") send({ type: "settings" });
       else if (tourOn()) { $("#tour-key-msg").textContent = ""; send({ type: "settings" }); if (tourAt === "key") tourNext(); }
+      else if (body.dataset.page === "settings") {  // saved from Settings: say so right there
+        keyNote = "New key saved ✓";
+        $("#key-status").textContent = keyNote;
+        setTimeout(() => { keyNote = ""; send({ type: "settings" }); }, 3000);
+      }
       else say("Key saved. Ask me anything!");
       break;
     case "error":
