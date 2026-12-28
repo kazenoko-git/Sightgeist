@@ -751,6 +751,7 @@ const send = connectCore((e) => {
     case "engine": askEngine(e as unknown as EngineAsk).then((r) => send({ type: "engine_result", ...r })); break;
     case "nudge":
       nudgeCard(e);
+      if (e.urgent) ringMe(e.title, e.text || "");
       if (!expanded() && !e.quiet) {  // in the pill: the eye glows blue until the chat is opened
         body.dataset.nudge = e.urgent ? "urgent" : "";
         input.placeholder = `🔔 ${e.title}`;
@@ -1107,6 +1108,66 @@ function setCall(on: boolean) {
   }
 }
 $("#call").addEventListener("click", () => setCall(!calling));
+
+/* Sightgeist calls you (Settings → Let Sightgeist call me, off by default): an urgent reminder or a
+ * meeting about to start rings like a phone call. Answer and it says it aloud on a call; decline,
+ * or let it ring out after 30 s, and it stays the card it already is in the chat. */
+const ringToggle = $("#ring-toggle") as HTMLInputElement;
+ringToggle.checked = localStorage.getItem("ringMe") === "1";
+ringToggle.addEventListener("change", () => localStorage.setItem("ringMe", ringToggle.checked ? "1" : "0"));
+const incoming = document.createElement("div");
+incoming.className = "incoming";
+incoming.innerHTML =
+  `<div class="who"><span class="name">Sightgeist</span><span class="time">is calling you</span></div>` +
+  `<div class="orb"><span class="ring"></span><span class="ring two"></span>${$("#mode .ghost-mark").outerHTML}</div>` +
+  `<div class="what"></div>` +
+  `<div class="controls">` +
+  `<label><button type="button" class="c-decline" aria-label="Decline"><svg viewBox="0 0 24 24"><path d="M3 15.5c5-4.7 13-4.7 18 0l-2.3 2.3a1 1 0 0 1-1.3.1l-2.6-1.9a1 1 0 0 1-.4-.9l.2-1.9a11 11 0 0 0-5.2 0l.2 1.9a1 1 0 0 1-.4.9l-2.6 1.9a1 1 0 0 1-1.3-.1z"/></svg></button><span>Decline</span></label>` +
+  `<label><button type="button" class="c-answer" aria-label="Answer"><svg viewBox="0 0 24 24"><path d="M3 15.5c5-4.7 13-4.7 18 0l-2.3 2.3a1 1 0 0 1-1.3.1l-2.6-1.9a1 1 0 0 1-.4-.9l.2-1.9a11 11 0 0 0-5.2 0l.2 1.9a1 1 0 0 1-.4.9l-2.6 1.9a1 1 0 0 1-1.3-.1z"/></svg></button><span>Answer</span></label>` +
+  `</div>`;
+$("#chat").appendChild(incoming);
+let ringing: { title: string; text: string } | null = null;
+let ringStop: (() => void) | null = null;
+/** A soft two-tone ring, every 3 s, made in the page (no sound file). */
+function ringtone(): () => void {
+  const ctx = new AudioContext();
+  const beep = (at: number, f: number) => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.value = f; o.type = "sine";
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.18, at + 0.03); g.gain.linearRampToValueAtTime(0, at + 0.35);
+    o.connect(g).connect(ctx.destination); o.start(at); o.stop(at + 0.4);
+  };
+  const ring = () => { const t = ctx.currentTime; beep(t, 880); beep(t + 0.42, 660); beep(t + 1.0, 880); beep(t + 1.42, 660); };
+  ring();
+  const id = window.setInterval(ring, 3000);
+  return () => { clearInterval(id); ctx.close().catch(() => {}); };
+}
+function ringMe(title: string, text: string) {
+  if (calling || ringing || localStorage.getItem("ringMe") !== "1") return;
+  ringing = { title, text };
+  incoming.querySelector(".what")!.textContent = title;
+  body.dataset.ringing = "";
+  win.isVisible().then((v) => { if (!v) win.show(); }).catch(() => {});
+  if (!expanded()) toggle();
+  ringStop = ringtone();
+  const missed = window.setTimeout(() => endRing(), 30000);
+  const prev = ringStop;
+  ringStop = () => { clearTimeout(missed); prev(); };
+}
+function endRing() {
+  ringStop?.(); ringStop = null; ringing = null;
+  delete body.dataset.ringing;
+}
+incoming.querySelector(".c-decline")!.addEventListener("click", endRing);
+incoming.querySelector(".c-answer")!.addEventListener("click", () => {
+  const r = ringing;
+  endRing();
+  if (!r) return;
+  setCall(true);
+  const line = r.text ? `${r.title.replace(/^\W+\s*/, "")}. ${r.text}` : r.title.replace(/^\W+\s*/, "");
+  callCaption("assistant", line);
+  send({ type: "say", text: line });
+});
 async function vaStart(key: string, context: string) {
   try {
     vaStop = await startVoiceAgent(key, vaIds()!, context, (role, text) => {

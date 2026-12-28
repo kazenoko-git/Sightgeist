@@ -570,3 +570,36 @@ body[data-callmuted] .callscreen .c-mute { background: #f2f2f5; color: #1c1c1e; 
 body[data-callmuted] .callscreen .c-mute .slash { display: inline; }
 body[data-calllog] .callscreen .c-log { background: rgba(140,150,255,.35); }
 body[data-calling][data-calllog] .log { padding-bottom: 160px; }
+
+/* ---- Incoming call: Sightgeist rings you (urgent reminders and meetings, if allowed) ---- */
+.incoming { display: none; }
+body[data-ringing] .incoming {
+  position: absolute; inset: 44px 0 0; z-index: 6; display: flex; flex-direction: column; align-items: center;
+  padding: 28px 24px 30px; gap: 10px; border-radius: 0 0 var(--radius, 18px) var(--radius, 18px);
+  background: radial-gradient(120% 70% at 50% 30%, #23402f 0%, #1a2420 55%, #151519 100%);
+}
+body[data-ringing] :is(.log, form) { visibility: hidden; }
+.incoming .who { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.incoming .name { font-size: 20px; font-weight: 600; color: #f2f2f5; }
+.incoming .time { font-size: 13px; color: #9fb3a6; }
+.incoming .orb { position: relative; width: 190px; height: 190px; margin: auto 0 4px; display: grid; place-items: center; }
+.incoming .orb .ghost-mark { position: relative; z-index: 1; width: 104px; height: 120px;
+  animation: ghost-ring .9s ease-in-out infinite; filter: drop-shadow(0 10px 18px rgba(0,0,0,.45)); }
+.incoming .ring { position: absolute; inset: 22px; border-radius: 50%; border: 2px solid rgba(70,200,120,.45);
+  animation: ring-out 1.8s ease-out infinite; }
+.incoming .ring.two { animation-delay: .9s; }
+@keyframes ring-out { from { transform: scale(.7); opacity: .9; } to { transform: scale(1.25); opacity: 0; } }
+@keyframes ghost-ring { 0%, 60%, 100% { transform: none; } 10%, 30%, 50% { transform: translateX(-3px); } 20%, 40% { transform: translateX(3px); } }
+.incoming .what { max-width: 300px; text-align: center; font-size: 15px; font-weight: 500; color: #e6efe9; min-height: 22px; }
+.incoming .controls { display: flex; gap: 64px; margin-top: auto; padding-top: 14px; }
+.incoming label { display: flex; flex-direction: column; align-items: center; gap: 6px; font-size: 11.5px; color: #9a9aa8; }
+.incoming .controls button { width: 58px; height: 58px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer;
+  transition: transform .1s, filter .15s; }
+.incoming .controls button:hover { filter: brightness(1.1); }
+.incoming .controls button:active { transform: scale(.94); }
+.incoming .controls svg { width: 28px; height: 28px; fill: #fff; }
+.incoming .c-decline { background: #e5484d; }
+.incoming .c-answer { background: #30a46c; animation: answer-pulse 1.2s ease-in-out infinite; }
+.incoming .c-answer svg { transform: rotate(-135deg); }
+@keyframes answer-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(48,164,108,.55); } 50% { box-shadow: 0 0 0 10px rgba(48,164,108,0); } }
+.incoming .controls svg, .callscreen .c-end svg { width: 36px; height: 36px; }

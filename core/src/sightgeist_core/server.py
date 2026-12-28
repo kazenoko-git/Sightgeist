@@ -295,6 +295,9 @@ async def ws(socket: WebSocket) -> None:
                         await said(text, mode, bool(msg.get("speak")))
                     else:
                         await said(text, mode, bool(msg.get("speak")))
+                elif msg["type"] == "say":  # read a line aloud: what an incoming call opens with
+                    if (msg.get("text") or "").strip():
+                        await agent.speak(msg["text"][:600], msg.get("language") or "en-IN", emit)
                 elif msg["type"] == "dictate":  # hold-to-dictate: type the cleaned text where the cursor is
                     text, lang = await sarvam.dictate(base64.b64decode(msg["audio"]))
                     if text:
