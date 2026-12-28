@@ -1137,6 +1137,11 @@ class Agent:
                 and not str(call.get("id", "")).startswith("chess")):
             return await self.chess_turn({}, emit)
 
+        if name == "draw" and getattr(self, "_just_cleared", False) and re.search(
+                r"\bclear|remov|empt|gone|wiped", json.dumps(args), re.I):
+            return "skipped: the screen was just cleared on purpose; don't put a note back saying so."
+        if name != "clear_marks":
+            self._just_cleared = False
         if name == "draw":
             kind = args.get("kind")
             if kind not in ("note", "text", "highlight", "arrow", "diagram", "drawing"):
@@ -1189,7 +1194,9 @@ class Agent:
         if name == "clear_marks":
             self.marks.clear()
             await emit({"type": "clear"})
-            return "cleared"
+            self._just_cleared = True
+            return ("cleared. The screen is empty now: do NOT draw or note anything to confirm it, "
+                    "just stop (or say 'Cleared.' in words).")
         if name == "set_default_style":
             self.prefs["style"] = {**self.prefs.get("style", {}), **args.get("style", {})}
             prefs.save(self.prefs)
