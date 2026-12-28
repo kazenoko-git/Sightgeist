@@ -709,6 +709,7 @@ async function toggleMeeting() {
     m.stop();  // sends the last piece
     delete body.dataset.recording;
     recLabel.textContent = "Record meeting";
+    recBtn.title = "Record a meeting or lecture: notes with who said what";
     setTimeout(() => send({ type: "meeting_end", id: m.id }), 300);
     meetingCard(m.id, "Making notes…", "Transcribing with speaker labels. This takes about a minute per half hour.");
     return;
@@ -727,6 +728,7 @@ async function toggleMeeting() {
     meeting = { id, stop: rec.stop, started, timer };
     body.dataset.recording = "";
     recLabel.textContent = "Stop · 0:00";
+    recBtn.title = "Stop recording and make the notes";
     showPage("chat");
     meetingCard(id, "🔴 Recording", "Everything your microphone hears is recorded, including the other side of a call on speakers. Press Stop for notes.");
   } catch {
