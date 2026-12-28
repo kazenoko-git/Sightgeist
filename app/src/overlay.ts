@@ -77,6 +77,15 @@ const autoPlace = (el: HTMLElement) => placeFree(el, innerWidth - el.offsetWidth
 
 /* ---------- hit areas: only cards/text catch the mouse (for the ✕) ---------- */
 
+/** The overlay window only exists on screen while it shows something (a note or the cursor):
+ *  a full-screen window, even an empty one, is what ⌘⇧5's window picker lands on. */
+let busyNow = false;
+function checkBusy() {
+  const on = marks.size > 0 || !cursor.hidden;
+  if (on !== busyNow) { busyNow = on; invoke("set_overlay_busy", { on }); }
+}
+function hideCursor() { cursor.hidden = true; checkBusy(); }
+
 function syncHitAreas() {
   const rects = [...canvas.querySelectorAll<HTMLElement>(".hit:not(.out)")].map((n) => {
     const r = n.getBoundingClientRect();
@@ -351,7 +360,7 @@ function remove(id: string) {
   if (!el) return;
   el.classList.add("out");
   syncHitAreas();
-  setTimeout(() => el.remove(), 300);
+  setTimeout(() => { el.remove(); checkBusy(); }, 300);
 }
 
 /* ---------- Sightgeist's cursor ---------- */
@@ -365,18 +374,19 @@ function moveCursor(c: { x?: number; y?: number; label: string; click?: boolean 
   if (c.x != null && c.y != null) cursor.style.transform = `translate(${c.x}px, ${c.y}px)`;
   cursor.querySelector("span")!.textContent = c.label;
   cursor.hidden = false;
+  checkBusy();
   if (c.click) {
     cursor.classList.remove("press");
     void cursor.offsetWidth; // restart the animation
     setTimeout(() => cursor.classList.add("press"), 350);
   }
-  cursorTimer = window.setTimeout(() => (cursor.hidden = true), 4000);
+  cursorTimer = window.setTimeout(hideCursor, 4000);
 }
 
 listen<{ x?: number; y?: number; label: string; click?: boolean }>("cursor", (e) => moveCursor(e.payload));
 // Hidden briefly while the core takes a screenshot, so vision sees only the user's screen.
 listen<boolean>("ink", (e) => { document.body.style.visibility = e.payload ? "" : "hidden"; });
-listen("cursor-hide", () => { cursor.hidden = true; });
+listen("cursor-hide", hideCursor);
 
 // Cards change size after they are placed (KaTeX fonts, Mermaid, images): keep
 // the hit areas in step, or the ✕ sits outside the area that catches the mouse.
@@ -387,7 +397,7 @@ new MutationObserver((records) => {
 document.fonts?.ready.then(syncHitAreas);
 
 // Marks never expire on their own: only the user (✕) or the assistant removes them.
-listen<Mark>("draw", (e) => draw(e.payload));
+listen<Mark>("draw", (e) => { draw(e.payload); checkBusy(); });
 listen<{ x: number; y: number; w: number; h: number }>("pill", (e) => { pill = e.payload; });
 listen<MarkPatch>("update", (e) => update(e.payload));
 listen<string>("remove", (e) => remove(e.payload));

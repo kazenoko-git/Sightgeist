@@ -106,12 +106,27 @@ fn snap(win: &WebviewWindow) -> tauri::Result<()> {
 /// paused, so the notes overlay is hidden until the user comes back to the pill.
 static PERSISTENT: AtomicBool = AtomicBool::new(false);
 
+/// The overlay shows something (a note or Sightgeist's cursor). It is only on screen then:
+/// an empty full-screen window still catches macOS's window picker (⌘⇧5).
+static OVERLAY_BUSY: AtomicBool = AtomicBool::new(false);
+
+fn overlay_visibility(app: &tauri::AppHandle) {
+    if let Some(overlay) = app.get_webview_window("overlay") {
+        let show = OVERLAY_BUSY.load(Ordering::SeqCst) && !PERSISTENT.load(Ordering::SeqCst);
+        let _ = if show { overlay.show() } else { overlay.hide() };
+    }
+}
+
+#[tauri::command]
+fn set_overlay_busy(on: bool, app: tauri::AppHandle) {
+    OVERLAY_BUSY.store(on, Ordering::SeqCst);
+    overlay_visibility(&app);
+}
+
 #[tauri::command]
 fn set_persistent(on: bool, app: tauri::AppHandle) {
     PERSISTENT.store(on, Ordering::SeqCst);
-    if let Some(overlay) = app.get_webview_window("overlay") {
-        let _ = if on { overlay.hide() } else { overlay.show() };
-    }
+    overlay_visibility(&app);
     if !on {
         if let Some(bar) = app.get_webview_window("bar") {
             let _ = snap(&bar);
@@ -277,7 +292,7 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(HitAreas::default())
         .manage(Core::default())
-        .invoke_handler(tauri::generate_handler![set_hit_areas, set_persistent, open_privacy, restart_app])
+        .invoke_handler(tauri::generate_handler![set_hit_areas, set_persistent, set_overlay_busy, open_privacy, restart_app])
         .setup(|app| {
             // Start the core beside the window, not before it: the window shows at once even
             // while the last launch's core is still letting go of the port.
@@ -302,7 +317,11 @@ pub fn run() {
                     overlay.set_size(*m.size())?;
                 }
                 overlay.set_ignore_cursor_events(true)?;
-                overlay.show()?;
+                // Never the key window: showing it again (a new note) must not take the keyboard
+                // from the app the user is typing in. It shows only while it has something on it.
+                overlay.set_focusable(false)?;
+                overlay.show()?; // once, so its page loads; it hides itself until there's a note
+                overlay.hide()?;
                 watch_cursor(app.handle().clone(), overlay.clone());
                 bar.set_focus()?;
             }
