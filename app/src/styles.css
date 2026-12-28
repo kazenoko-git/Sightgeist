@@ -597,7 +597,7 @@ body[data-ringing] :is(.log, form) { visibility: hidden; }
   transition: transform .1s, filter .15s; }
 .incoming .controls button:hover { filter: brightness(1.1); }
 .incoming .controls button:active { transform: scale(.94); }
-.incoming .controls svg { width: 28px; height: 28px; fill: #fff; }
+.incoming .controls svg { width: 28px; height: 28px; fill: #fff; stroke: none; }
 .incoming .c-decline { background: #e5484d; }
 .incoming .c-answer { background: #30a46c; animation: answer-pulse 1.2s ease-in-out infinite; }
 .incoming .c-answer svg { transform: rotate(-135deg); }
