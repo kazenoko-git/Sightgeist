@@ -756,8 +756,8 @@ class Agent:
               "(never cmd+tab). "
               "If the user asks Sightgeist to play a piece on the piano (they say piano or keys), plan one step: play_midi "
               "with the piece's name (it finds the file and opens the piano page itself, so no open_url); never a video "
-              "instead. A song without the word piano (\"play Gangnam Style\") is to listen to: play it in the music "
-              "app or site already open (search it there), else on YouTube, never on the piano. "
+              "instead. Any other request to play a song is to listen to it: play it in the music app or site that's "
+              "already open (search for it there), else on YouTube. "
               "Never open System Settings or password apps unless the request is about them. "
               "End with 'Done when: ...'. No other text."
         )
