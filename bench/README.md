@@ -33,3 +33,16 @@ and the grader reads the app's exact internal state instead of guessing from pix
 `check` is a JS function body. `s` holds every app's saved state by slug (`s.mail`, `s.files`, ...).
 Tiers: 1 easy (1-3 actions), 2 medium (4-8), 3 hard (9-20, several screens), 4 very hard
 (long, precise, or across apps).
+
+## Other agents: Freefall
+
+`harness/freefall.py` runs [Freefall](https://github.com/walidboulanouar/freefall) on the same tasks. The
+harness acts as a Freefall client: it sends the page's screenshot and element table to a real Freefall brain
+over Freefall's own protocol, runs the command lines it sends back in the page, and grades the app the same way.
+
+    git clone https://github.com/walidboulanouar/freefall <dir> && cd <dir> && uv venv .venv --python 3.11 && uv pip install --python .venv/bin/python -e .
+    cd bench && uv run --project ../core --with playwright --with websockets python harness/freefall.py \
+        --freefall <dir> --model glm5.3-flash --tasks mail-01
+
+Freefall's planner needs a model that reads images. `--model fake:demo --dry-run` tests the wiring for free.
+Token counts come from Freefall's `model.call` events, which don't report cached tokens, so cost is an upper bound.
