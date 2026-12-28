@@ -655,6 +655,22 @@ wheels = [
 ]
 
 [[package]]
+name = "sarvamai"
+version = "0.1.54a1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx" },
+    { name = "pydantic" },
+    { name = "pydantic-core" },
+    { name = "typing-extensions" },
+    { name = "websockets" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/11/e1/b9dd59c4ef119e9bb52fcd25fe54d41d53e4986ebe73fab13334fa6f83dc/sarvamai-0.1.54a1.tar.gz", hash = "sha256:3233ca76fad53b9c18678c3ba0d627b9dce70692a8b075a33db32cdf51992ea4", size = 362470, upload-time = "2026-12-24T06:59:15.977Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/93/0a/ff16bb9881bd09978d9aba649356d0cb9ee0a46f1445d47075133e8ba558/sarvamai-0.1.54a1-py3-none-any.whl", hash = "sha256:c39d645005bc00f78cdadea29e69aa4e82dbc5b9300213d423b2f7734feaa92d", size = 741684, upload-time = "2026-12-24T06:59:14.636Z" },
+]
+
+[[package]]
 name = "setuptools"
 version = "84.2.1"
 source = { registry = "https://pypi.org/simple" }
@@ -678,6 +694,7 @@ dependencies = [
     { name = "pyobjc-framework-quartz", marker = "sys_platform == 'darwin'" },
     { name = "python-dotenv" },
     { name = "sarvam-managed-agents" },
+    { name = "sarvamai" },
     { name = "uiautomation", marker = "sys_platform == 'win32'" },
     { name = "uvicorn", extra = ["standard"] },
 ]
@@ -699,6 +716,7 @@ requires-dist = [
     { name = "pyobjc-framework-quartz", marker = "sys_platform == 'darwin'", specifier = ">=13.1" },
     { name = "python-dotenv", specifier = ">=1.2.4" },
     { name = "sarvam-managed-agents", specifier = ">=0.2.0" },
+    { name = "sarvamai", specifier = ">=0.1.31a1" },
     { name = "uiautomation", marker = "sys_platform == 'win32'", specifier = ">=2.0" },
     { name = "uvicorn", extras = ["standard"], specifier = ">=0.58.0" },
 ]
