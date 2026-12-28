@@ -1,0 +1,751 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Gridline — Household budget 2026</title>
+<style>
+:root{--line:#e2e5ea;--hdr:#f6f7f9;--accent:#1a7f5a;--acc2:#e6f4ee;--sel:rgba(26,127,90,.10);--text:#1f2328;--muted:#6b7280}
+*{box-sizing:border-box}
+body{margin:0;font:13px -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;color:var(--text);height:100vh;display:flex;flex-direction:column;background:#fff;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+#head{height:56px;display:flex;align-items:center;gap:12px;padding:0 14px;border-bottom:1px solid var(--line);background:#fff}
+#logo{width:30px;height:30px;border-radius:7px;background:linear-gradient(135deg,#22a06b,#127a52);display:grid;place-items:center;color:#fff;font-weight:700;font-size:15px;box-shadow:0 1px 2px rgba(0,0,0,.15)}
+#doc{display:flex;flex-direction:column;gap:2px}
+#doc .t{font-size:15px;font-weight:600}
+#menus{display:flex;gap:2px;margin-left:-6px}
+#menus>button{border:0;background:none;padding:2px 7px;border-radius:5px;color:#374151}
+#menus>button:hover,#menus>button.open{background:#eef0f3}
+#saved{margin-left:auto;color:var(--muted);font-size:12px}
+#share{border:0;background:var(--accent);color:#fff;border-radius:16px;padding:7px 16px;font-weight:600}
+#avatar{width:30px;height:30px;border-radius:50%;background:#f0c27b;display:grid;place-items:center;font-weight:600;color:#5b3b00}
+#tools{height:40px;display:flex;align-items:center;gap:4px;padding:0 10px;background:#f3f5f7;border-bottom:1px solid var(--line)}
+.tb{border:1px solid transparent;background:none;border-radius:6px;height:28px;min-width:28px;padding:0 7px;display:inline-flex;align-items:center;gap:5px;color:#374151}
+.tb:hover{background:#e6e9ee}.tb.on{background:#dfe9e4;border-color:#bcd8ca;color:#0d5c3f}
+.sep{width:1px;height:20px;background:#d5d9df;margin:0 5px}
+.sw{display:inline-block;width:14px;height:14px;border-radius:3px;border:1px solid rgba(0,0,0,.15)}
+#fbar{height:34px;display:flex;align-items:center;border-bottom:1px solid var(--line);background:#fff}
+#namebox{width:96px;height:100%;border:0;border-right:1px solid var(--line);padding:0 10px;font:600 12.5px ui-monospace,SFMono-Regular,Menlo,monospace;outline:none;background:#fff}
+#fx{width:34px;text-align:center;color:#9aa0a6;font-style:italic;font-family:Georgia,serif;border-right:1px solid var(--line);line-height:34px}
+#formula{flex:1;height:100%;border:0;padding:0 10px;font:13px ui-monospace,SFMono-Regular,Menlo,monospace;outline:none}
+#formula:focus,#namebox:focus{box-shadow:inset 0 -2px 0 var(--accent)}
+#gridwrap{flex:1;position:relative;overflow:hidden}
+#grid{position:absolute;inset:0;overflow:auto;background:#fff}
+#colhdr{position:sticky;top:0;z-index:5;height:24px;display:flex;background:var(--hdr);border-bottom:1px solid #d6dae0;width:max-content}
+#colhdr div{flex:none;height:24px;line-height:24px;text-align:center;color:#5f6368;font-size:11.5px;border-right:1px solid var(--line);cursor:pointer}
+#colhdr div.corner{position:sticky;left:0;background:var(--hdr);z-index:6}
+#colhdr div.hl{background:#dcebe4;color:#0d5c3f;font-weight:600}
+#body{position:relative}
+.r{position:absolute;left:0;height:28px;display:flex}
+.rh{position:sticky;left:0;z-index:3;flex:none;width:46px;height:28px;line-height:28px;text-align:center;background:var(--hdr);color:#5f6368;font-size:11.5px;border-right:1px solid #d6dae0;border-bottom:1px solid var(--line);cursor:pointer}
+.rh.hl{background:#dcebe4;color:#0d5c3f;font-weight:600}
+.c{flex:none;height:28px;line-height:27px;padding:0 6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:cell;position:relative}
+.c.num{text-align:right;font-variant-numeric:tabular-nums}
+.c.b{font-weight:700}.c.err{color:#c5221f}
+.c.sel{background-image:linear-gradient(var(--sel),var(--sel))}
+.c.hdrrow{background:#fafbfc}
+.fbtn{position:absolute;right:3px;top:5px;width:18px;height:18px;border:1px solid #c9d1d9;border-radius:4px;background:#fff;font-size:9px;line-height:16px;padding:0;color:#0d5c3f}
+.fbtn.act{background:var(--accent);color:#fff;border-color:var(--accent)}
+#selbox,#curbox{position:absolute;pointer-events:none;z-index:4}
+#selbox{border:1px solid var(--accent);background:transparent}
+#curbox{border:2px solid var(--accent)}
+#curbox::after{content:"";position:absolute;right:-4px;bottom:-4px;width:6px;height:6px;background:var(--accent);border:1px solid #fff}
+#editor{position:absolute;z-index:8;border:2px solid var(--accent);font:13px -apple-system,system-ui,sans-serif;padding:0 5px;outline:none;box-shadow:0 2px 8px rgba(0,0,0,.18);display:none}
+#tabs{height:38px;display:flex;align-items:center;gap:2px;padding:0 8px;background:#f3f5f7;border-top:1px solid var(--line)}
+#tabs .add{border:0;background:none;width:28px;height:28px;border-radius:6px;font-size:18px;color:#4b5563}
+#tabs .add:hover{background:#e6e9ee}
+.tab{border:0;background:none;height:30px;padding:0 16px;border-radius:0 0 6px 6px;color:#4b5563;font-weight:500}
+.tab[aria-selected=true]{background:#fff;color:var(--accent);box-shadow:inset 0 -3px 0 var(--accent),0 1px 2px rgba(0,0,0,.08);font-weight:600}
+.tab input{font:inherit;width:110px;border:1px solid var(--accent);border-radius:4px;padding:2px 4px}
+#status{margin-left:auto;color:#4b5563;font-size:12px;background:#fff;border:1px solid var(--line);border-radius:6px;padding:4px 10px}
+.menu{position:fixed;z-index:50;background:#fff;border:1px solid #d9dde3;border-radius:9px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:5px;min-width:230px;display:none}
+.menu button{display:flex;width:100%;justify-content:space-between;border:0;background:none;text-align:left;padding:7px 12px;border-radius:6px}
+.menu button:hover{background:#eef3f0}
+.menu button:disabled{color:#b0b5bb;cursor:default;background:none}
+.menu .k{color:#9aa0a6;font-size:12px;margin-left:20px}
+.menu hr{border:0;border-top:1px solid #eceef1;margin:4px 0}
+#palette{display:none;position:fixed;z-index:50;background:#fff;border:1px solid #d9dde3;border-radius:9px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:10px;grid-template-columns:repeat(4,34px);gap:8px}
+#palette button{width:34px;height:34px;border-radius:7px;border:1px solid rgba(0,0,0,.14)}
+#palette button.none{background:linear-gradient(135deg,#fff 45%,#e33 46%,#e33 54%,#fff 55%)}
+.scrim{position:fixed;inset:0;background:rgba(15,23,42,.28);z-index:60;display:none;align-items:center;justify-content:center}
+.dlg{background:#fff;border-radius:12px;width:440px;padding:20px 22px;box-shadow:0 20px 50px rgba(0,0,0,.25)}
+.dlg h2{margin:0 0 14px;font-size:17px}
+.dlg label{display:block;margin:10px 0 4px;color:#4b5563;font-size:12px;font-weight:600}
+.dlg input[type=text]{width:100%;padding:8px 10px;border:1px solid #cfd5dc;border-radius:7px;font:13px ui-monospace,Menlo,monospace}
+.dlg .row{display:flex;gap:10px}
+.ctype{flex:1;border:1.5px solid #d5dae0;border-radius:9px;padding:10px;background:#fff;display:flex;flex-direction:column;align-items:center;gap:6px}
+.ctype[aria-checked=true]{border-color:var(--accent);background:var(--acc2)}
+.dlg .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.btn{border:1px solid #cfd5dc;background:#fff;border-radius:7px;padding:7px 16px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.chart{position:absolute;z-index:6;background:#fff;border:1px solid #d6dbe1;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.12);overflow:hidden}
+.chart .ch{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 12px;font-weight:600;cursor:move;background:#fafbfc;border-bottom:1px solid #eceef1}
+.chart .ch button{border:0;background:none;width:24px;height:24px;border-radius:5px;color:#6b7280}
+.chart .ch button:hover{background:#eceef1}
+#fpop{display:none;position:fixed;z-index:55;width:240px;background:#fff;border:1px solid #d9dde3;border-radius:9px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:10px}
+#fpop .vals{max-height:220px;overflow:auto;margin:6px 0;border:1px solid #eceef1;border-radius:6px;padding:4px}
+#fpop label{display:flex;gap:7px;align-items:center;padding:4px 6px}
+#fpop .links{display:flex;gap:10px;font-size:12px}
+#fpop .links button{border:0;background:none;color:var(--accent);padding:0}
+</style></head><body>
+<div id="head">
+  <div id="logo" aria-hidden="true">G</div>
+  <div id="doc"><div class="t">Household budget 2026</div>
+    <div id="menus">
+      <button data-menu="file">File</button><button data-menu="edit">Edit</button><button data-menu="insert">Insert</button><button data-menu="format">Format</button><button data-menu="data">Data</button>
+    </div></div>
+  <span id="saved">All changes saved</span>
+  <button id="share">Share</button><div id="avatar" aria-hidden="true">AM</div>
+</div>
+<div id="tools">
+  <button class="tb" id="undo" aria-label="Undo" title="Undo (⌘Z)">↶</button>
+  <button class="tb" id="redo" aria-label="Redo" title="Redo (⇧⌘Z)">↷</button>
+  <span class="sep"></span>
+  <button class="tb" id="bold" aria-label="Bold" title="Bold (⌘B)"><b>B</b></button>
+  <button class="tb" id="fill" aria-label="Fill colour" title="Fill colour"><span class="sw" id="fillsw" style="background:#fff2a8"></span>Fill ▾</button>
+  <span class="sep"></span>
+  <button class="tb" id="sum" aria-label="AutoSum" title="AutoSum">Σ Sum</button>
+  <button class="tb" id="sortAsc" aria-label="Sort A to Z" title="Sort sheet A → Z by the selected column">⇡ A→Z</button>
+  <button class="tb" id="sortDesc" aria-label="Sort Z to A" title="Sort sheet Z → A by the selected column">⇣ Z→A</button>
+  <button class="tb" id="filter" aria-label="Filter" title="Create a filter">⏷ Filter</button>
+  <span class="sep"></span>
+  <button class="tb" id="chartBtn" aria-label="Insert chart" title="Insert chart">📊 Chart</button>
+  <button class="tb" id="insRow" aria-label="Insert row above" title="Insert row above">＋ Row</button>
+  <button class="tb" id="delRow" aria-label="Delete row" title="Delete row">－ Row</button>
+</div>
+<div id="fbar"><input id="namebox" aria-label="Name box" spellcheck="false"><div id="fx" aria-hidden="true">fx</div><input id="formula" aria-label="Formula bar" spellcheck="false"></div>
+<div id="gridwrap"><div id="grid"><div id="colhdr" aria-hidden="true"></div><div id="body"><div id="selbox"></div><div id="curbox"></div><input id="editor" aria-label="Cell editor" spellcheck="false"></div></div></div>
+<div id="tabs"><button class="add" id="addSheet" aria-label="Add sheet" title="Add sheet">+</button><div id="tablist" role="tablist" style="display:flex;gap:2px"></div><span id="status"></span></div>
+
+<div class="menu" id="menu" role="menu"></div>
+<div id="palette" role="menu"></div>
+<div id="fpop" role="dialog" aria-label="Filter values"><div style="font-weight:600" id="fpopT"></div><div class="links"><button id="fAll">Select all</button><button id="fNone">Clear</button></div><div class="vals" id="fvals"></div><div style="display:flex;justify-content:flex-end;gap:6px"><button class="btn" id="fCancel">Cancel</button><button class="btn pri" id="fOk">OK</button></div></div>
+<div class="scrim" id="chartDlg"><div class="dlg" role="dialog" aria-label="Insert chart"><h2>Insert chart</h2>
+  <label>Chart type</label>
+  <div class="row" role="radiogroup" aria-label="Chart type">
+    <button class="ctype" role="radio" data-t="bar" aria-label="Bar chart"><svg width="60" height="34"><rect x="6" y="14" width="10" height="20" fill="#22a06b"/><rect x="22" y="4" width="10" height="30" fill="#22a06b"/><rect x="38" y="20" width="10" height="14" fill="#22a06b"/></svg>Bar</button>
+    <button class="ctype" role="radio" data-t="line" aria-label="Line chart"><svg width="60" height="34"><polyline points="4,28 18,12 32,20 46,6 58,14" fill="none" stroke="#3b6fd8" stroke-width="2.5"/></svg>Line</button>
+  </div>
+  <label for="crange">Data range</label><input type="text" id="crange" aria-label="Data range">
+  <label for="ctitle">Chart title</label><input type="text" id="ctitle" aria-label="Chart title" style="font-family:inherit">
+  <div class="foot"><button class="btn" id="cCancel">Cancel</button><button class="btn pri" id="cInsert">Insert</button></div></div></div>
+
+<script src="../_kit.js"></script>
+<script>
+// ---------- model ----------
+const RH = 28, HW = 46, NCOL = 12;
+const WIDTHS = [104, 118, 210, 100, 118, 110, 110, 110, 110, 110, 110, 110];
+const COLS = "ABCDEFGHIJKL".split("");
+const FILLS = {none: null, yellow: "#fff2a8", green: "#cdeed8", blue: "#d3e4ff", red: "#ffd4cf", orange: "#ffe2bf", purple: "#e7dbff", grey: "#e7e9ec"};
+const X = []; { let x = HW; for (const w of WIDTHS) { X.push(x); x += w; } }
+let book, active = 0, anchor = "A1", focus = "A1", undoStack = [], redoStack = [], clip = null, editing = null;
+const $ = (s) => document.querySelector(s);
+const colOf = (a) => a.match(/[A-Z]+/)[0], rowOf = (a) => +a.match(/\d+/)[0];
+const ci = (c) => c.charCodeAt(0) - 65, cn = (i) => String.fromCharCode(65 + i);
+const A = (c, r) => cn(c) + r;
+function seed() {
+  const exp = [["Date", "Category", "Description", "Amount", "Paid with"],
+    ["2026-12-01", "Rent", "December rent", 25000, "Bank transfer"], ["2026-12-01", "Utilities", "Electricity bill", 2140, "UPI"],
+    ["2026-12-02", "Food", "Groceries — BigBasket", 1865, "UPI"], ["2026-12-03", "Transport", "Metro card recharge", 500, "UPI"],
+    ["2026-12-04", "Food", "Dinner at Toit", 2350, "Credit card"], ["2026-12-05", "Health", "Gym membership", 3000, "Credit card"],
+    ["2026-12-06", "Entertainment", "Movie tickets", 780, "UPI"], ["2026-12-07", "Shopping", "Running shoes", 4599, "Credit card"],
+    ["2026-12-08", "Food", "Swiggy order", 642, "UPI"], ["2026-12-09", "Utilities", "Broadband", 1179, "Auto-debit"],
+    ["2026-12-10", "Transport", "Uber to airport", 1240, "UPI"], ["2026-12-11", "Food", "Groceries — Nature's Basket", 2210, "Credit card"],
+    ["2026-12-12", "Health", "Pharmacy", 385, "Cash"], ["2026-12-13", "Entertainment", "Spotify Premium", 119, "Auto-debit"],
+    ["2026-12-14", "Shopping", "Desk lamp", 1499, "Credit card"], ["2026-12-15", "Food", "Coffee beans", 950, "UPI"],
+    ["2026-12-16", "Transport", "Petrol", 2800, "Credit card"], ["2026-12-17", "Utilities", "Mobile recharge", 299, "UPI"],
+    ["2026-12-18", "Food", "Team lunch", 1580, "Credit card"], ["2026-12-19", "Entertainment", "Concert tickets", 3500, "Credit card"],
+    ["2026-12-20", "Shopping", "Gift for Ma", 2750, "UPI"], ["2026-12-21", "Health", "Dentist", 1800, "UPI"],
+    ["2026-12-22", "Food", "Zomato order", 515, "UPI"], ["2026-12-23", "Transport", "Train to Mysuru", 685, "UPI"],
+    ["2026-12-24", "Food", "Christmas cake", 720, "Cash"]];
+  const marks = [["Student", "Maths", "Physics", "Chemistry", "English", "Total", "Result"],
+    ["Aarav", 78, 65, 70, 82], ["Diya", 45, 52, 48, 55], ["Ishaan", 38, 42, 55, 64], ["Meera", 91, 88, 94, 90],
+    ["Kabir", 30, 41, 36, 50], ["Ananya", 67, 72, 58, 80], ["Rohan", 55, 47, 60, 39], ["Saanvi", 84, 79, 88, 92],
+    ["Vihaan", 40, 35, 44, 58], ["Zara", 72, 69, 75, 85], ["Arjun", 49, 50, 51, 49], ["Nisha", 62, 58, 66, 71]];
+  const toCells = (rows) => { const c = {}; rows.forEach((row, r) => row.forEach((v, i) => { c[A(i, r + 1)] = {raw: String(v)}; })); return c; };
+  return [{name: "Expenses", rows: 40, cells: toCells(exp), charts: [], filter: null},
+          {name: "Marks", rows: 40, cells: toCells(marks), charts: [], filter: null}];
+}
+const sh = () => book[active];
+const sheetByName = (n) => book.find((s) => s.name.toLowerCase() === String(n).toLowerCase());
+const cell = (s, a) => s.cells[a] || (s.cells[a] = {raw: ""});
+function tidy(s) { for (const [k, v] of Object.entries(s.cells)) if (!v.raw && !v.bold && !v.fill) delete s.cells[k]; }
+function snapshotUndo() { undoStack.push(JSON.stringify({book, active})); if (undoStack.length > 80) undoStack.shift(); redoStack = []; }
+
+// ---------- formulas ----------
+const ERR = (e) => ({err: e});
+const isErr = (v) => v && typeof v === "object" && "err" in v;
+function tokenize(src) {
+  const out = []; let s = src;
+  while (s.length) {
+    let m;
+    if ((m = s.match(/^\s+/))) { s = s.slice(m[0].length); continue; }
+    if ((m = s.match(/^"([^"]*)"/))) out.push({t: "str", v: m[1]});
+    else if ((m = s.match(/^'([^']+)'!/)) || (m = s.match(/^([A-Za-z_][A-Za-z0-9_]*)!/))) out.push({t: "sheet", v: m[1]});
+    else if ((m = s.match(/^\$?([A-Za-z]{1,2})\$?(\d+)(?![\w(])/))) out.push({t: "ref", v: m[1].toUpperCase() + m[2]});
+    else if ((m = s.match(/^\d*\.?\d+(?:[eE][+-]?\d+)?/))) out.push({t: "num", v: parseFloat(m[0])});
+    else if ((m = s.match(/^[A-Za-z_][A-Za-z0-9_.]*/))) out.push({t: "id", v: m[0].toUpperCase()});
+    else if ((m = s.match(/^(<=|>=|<>|[-+*/^&=<>(),:%;])/))) out.push({t: "op", v: m[0] === ";" ? "," : m[0]});
+    else throw "#ERROR!";
+    s = s.slice(m[0].length);
+  }
+  return out;
+}
+function parse(src) {
+  const T = tokenize(src); let i = 0;
+  const peek = () => T[i], eat = (v) => { if (T[i] && T[i].v === v && T[i].t === "op") { i++; return true; } return false; };
+  const need = (v) => { if (!eat(v)) throw "#ERROR!"; };
+  function expr() { let l = cat(); while (peek() && peek().t === "op" && ["=", "<>", "<", ">", "<=", ">="].includes(peek().v)) { const op = T[i++].v; l = {k: "bin", op, l, r: cat()}; } return l; }
+  function cat() { let l = add(); while (eat("&")) l = {k: "bin", op: "&", l, r: add()}; return l; }
+  function add() { let l = mul(); while (peek() && peek().t === "op" && (peek().v === "+" || peek().v === "-")) { const op = T[i++].v; l = {k: "bin", op, l, r: mul()}; } return l; }
+  function mul() { let l = un(); while (peek() && peek().t === "op" && (peek().v === "*" || peek().v === "/")) { const op = T[i++].v; l = {k: "bin", op, l, r: un()}; } return l; }
+  function un() { if (eat("-")) return {k: "neg", e: un()}; if (eat("+")) return un(); return pow(); }
+  function pow() { let l = post(); while (eat("^")) l = {k: "bin", op: "^", l, r: post()}; return l; }
+  function post() { let e = prim(); while (eat("%")) e = {k: "bin", op: "/", l: e, r: {k: "num", v: 100}}; return e; }
+  function refOrRange(sheet) {
+    const a = T[i++]; if (!a || a.t !== "ref") throw "#ERROR!";
+    if (eat(":")) { const b = T[i++]; if (!b || b.t !== "ref") throw "#ERROR!"; return {k: "range", sheet, a: a.v, b: b.v}; }
+    return {k: "ref", sheet, a: a.v};
+  }
+  function prim() {
+    const t = peek(); if (!t) throw "#ERROR!";
+    if (t.t === "num") { i++; return {k: "num", v: t.v}; }
+    if (t.t === "str") { i++; return {k: "str", v: t.v}; }
+    if (t.t === "sheet") { i++; return refOrRange(t.v); }
+    if (t.t === "ref") return refOrRange(null);
+    if (t.t === "id") {
+      i++;
+      if (t.v === "TRUE" || t.v === "FALSE") return {k: "bool", v: t.v === "TRUE"};
+      need("("); const args = [];
+      if (!eat(")")) { do { args.push(expr()); } while (eat(",")); need(")"); }
+      return {k: "fn", n: t.v, args};
+    }
+    if (eat("(")) { const e = expr(); need(")"); return e; }
+    throw "#ERROR!";
+  }
+  const e = expr(); if (i < T.length) throw "#ERROR!"; return e;
+}
+let cache = {};
+function numish(raw) { const t = String(raw).trim().replace(/,/g, "").replace(/^₹\s?/, ""); return /^-?\d*\.?\d+(e[+-]?\d+)?$/i.test(t) ? parseFloat(t) : null; }
+function valueAt(si, a, stack = new Set()) {
+  const key = si + "!" + a;
+  if (key in cache) return cache[key];
+  const s = book[si], c = s.cells[a];
+  if (!c || c.raw === "") return (cache[key] = null);
+  const raw = c.raw;
+  if (raw[0] !== "=") { const n = numish(raw); return (cache[key] = n !== null ? n : raw.toUpperCase() === "TRUE" ? true : raw.toUpperCase() === "FALSE" ? false : raw); }
+  if (stack.has(key)) return ERR("#CYCLE!");
+  stack.add(key);
+  let v; try { v = ev(parse(raw.slice(1)), si, stack); if (v && v.range) v = v.range[0][0]; } catch (e) { v = ERR(typeof e === "string" ? e : "#ERROR!"); }
+  stack.delete(key);
+  if (typeof v === "number" && !isFinite(v)) v = ERR("#DIV/0!");
+  return (cache[key] = v === undefined ? null : v);
+}
+function rangeVals(si, a, b, stack) {
+  const c1 = Math.min(ci(colOf(a)), ci(colOf(b))), c2 = Math.max(ci(colOf(a)), ci(colOf(b)));
+  const r1 = Math.min(rowOf(a), rowOf(b)), r2 = Math.max(rowOf(a), rowOf(b)), out = [];
+  for (let r = r1; r <= r2; r++) { const row = []; for (let c = c1; c <= c2; c++) row.push(valueAt(si, A(c, r), stack)); out.push(row); }
+  return out;
+}
+function toNum(v) { if (isErr(v)) throw v.err; if (v === null || v === "") return 0; if (typeof v === "boolean") return +v; if (typeof v === "number") return v; const n = numish(v); if (n === null) throw "#VALUE!"; return n; }
+function flat(args) { const out = []; for (const a of args) { if (a && a.range) for (const row of a.range) out.push(...row); else out.push({lit: a}); } return out; }
+function nums(args) { const out = []; for (const x of flat(args)) { if (x && typeof x === "object" && "lit" in x) out.push(toNum(x.lit)); else if (isErr(x)) throw x.err; else if (typeof x === "number") out.push(x); } return out; }
+function crit(c) {
+  if (typeof c === "number") return (v) => v === c || numish(v) === c;
+  const m = String(c).match(/^(<=|>=|<>|<|>|=)?(.*)$/); const op = m[1] || "=", rhs = m[2], n = numish(rhs);
+  return (v) => {
+    if (n !== null && op !== "=" && op !== "<>") { const x = typeof v === "number" ? v : numish(v); if (x === null) return false; return op === "<" ? x < n : op === ">" ? x > n : op === "<=" ? x <= n : x >= n; }
+    const eq = n !== null ? (typeof v === "number" ? v === n : numish(v) === n) : String(v ?? "").toLowerCase() === rhs.toLowerCase();
+    return op === "<>" ? !eq : eq;
+  };
+}
+const FN = {
+  SUM: (a) => nums(a).reduce((x, y) => x + y, 0),
+  AVERAGE: (a) => { const n = nums(a); if (!n.length) throw "#DIV/0!"; return n.reduce((x, y) => x + y, 0) / n.length; },
+  MIN: (a) => { const n = nums(a); return n.length ? Math.min(...n) : 0; },
+  MAX: (a) => { const n = nums(a); return n.length ? Math.max(...n) : 0; },
+  COUNT: (a) => flat(a).filter((x) => typeof x === "number" || (x && "lit" in x && typeof x.lit === "number")).length,
+  COUNTA: (a) => flat(a).filter((x) => x !== null && x !== "" && !(x && "lit" in x && (x.lit === null || x.lit === ""))).length,
+  ROUND: (a) => { const p = a[1] === undefined ? 0 : toNum(a[1]); return Math.round(toNum(a[0]) * 10 ** p) / 10 ** p; },
+  ABS: (a) => Math.abs(toNum(a[0])),
+  AND: (a) => nums(a).every(Boolean), OR: (a) => nums(a).some(Boolean),
+  SUMIF: (a) => { const r = a[0].range.flat(), s = (a[2] || a[0]).range.flat(), f = crit(a[1]); let t = 0; r.forEach((v, i) => { if (f(v) && typeof s[i] === "number") t += s[i]; }); return t; },
+  COUNTIF: (a) => a[0].range.flat().filter(crit(a[1])).length,
+};
+function ev(n, si, stack) {
+  switch (n.k) {
+    case "num": case "str": case "bool": return n.v;
+    case "ref": { const s = n.sheet ? book.findIndex((x) => x.name.toLowerCase() === n.sheet.toLowerCase()) : si; if (s < 0) throw "#REF!"; return valueAt(s, n.a, stack); }
+    case "range": { const s = n.sheet ? book.findIndex((x) => x.name.toLowerCase() === n.sheet.toLowerCase()) : si; if (s < 0) throw "#REF!"; return {range: rangeVals(s, n.a, n.b, stack)}; }
+    case "neg": return -toNum(ev(n.e, si, stack));
+    case "bin": {
+      let l = ev(n.l, si, stack), r = ev(n.r, si, stack);
+      if (l && l.range) l = l.range[0][0]; if (r && r.range) r = r.range[0][0];
+      if (isErr(l)) throw l.err; if (isErr(r)) throw r.err;
+      if (n.op === "&") return String(l ?? "") + String(r ?? "");
+      if (["=", "<>", "<", ">", "<=", ">="].includes(n.op)) {
+        const nl = typeof l === "number" ? l : numish(l ?? ""), nr = typeof r === "number" ? r : numish(r ?? "");
+        let x = l ?? "", y = r ?? ""; if (nl !== null && nr !== null) { x = nl; y = nr; } else { x = String(x).toLowerCase(); y = String(y).toLowerCase(); }
+        return {"=": x === y, "<>": x !== y, "<": x < y, ">": x > y, "<=": x <= y, ">=": x >= y}[n.op];
+      }
+      const a = toNum(l), b = toNum(r);
+      if (n.op === "/" && b === 0) throw "#DIV/0!";
+      return {"+": a + b, "-": a - b, "*": a * b, "/": a / b, "^": a ** b}[n.op];
+    }
+    case "fn": {
+      if (n.n === "IF") { let c = ev(n.args[0], si, stack); if (c && c.range) c = c.range[0][0]; if (isErr(c)) throw c.err; const t = typeof c === "string" ? c !== "" : !!c; const b = t ? n.args[1] : n.args[2]; return b ? ev(b, si, stack) : t; }
+      const f = FN[n.n]; if (!f) throw "#NAME?";
+      return f(n.args.map((x) => ev(x, si, stack)));
+    }
+  }
+}
+function show(v) {
+  if (v === null || v === undefined) return "";
+  if (isErr(v)) return v.err;
+  if (typeof v === "boolean") return v ? "TRUE" : "FALSE";
+  if (typeof v === "number") { const r = Math.round(v * 100) / 100; return Number.isInteger(r) ? String(r) : r.toFixed(2); }
+  return String(v);
+}
+// rewrite cell references in a formula (outside string literals)
+function rewrite(f, fn) {
+  return f.split(/("[^"]*")/).map((part, i) => i % 2 ? part : part.replace(/((?:'[^']+'|[A-Za-z_][A-Za-z0-9_]*)!)?(\$?)([A-Z]{1,2})(\$?)(\d+)(?![\w(])/g,
+    (m, sp, ac, c, ar, r, off, str) => { if (off > 0 && /[A-Za-z0-9_$]/.test(str[off - 1]) && !sp) return m;
+      const out = fn({sheet: sp ? sp.slice(0, -1).replace(/^'|'$/g, "") : null, absC: !!ac, absR: !!ar, c: ci(c), r: +r});
+      return out === null ? "#REF!" : (sp || "") + (out.absC ? "$" : "") + cn(out.c) + (out.absR ? "$" : "") + out.r; })).join("");
+}
+const shiftCopy = (f, dr, dc) => rewrite(f, (x) => x.sheet ? x : ({...x, c: x.absC ? x.c : x.c + dc, r: x.absR ? x.r : x.r + dr}));
+
+// ---------- rendering ----------
+const grid = $("#grid"), body = $("#body");
+function visibleRows(s = sh()) {
+  const rows = []; const f = s.filter;
+  for (let r = 1; r <= s.rows; r++) {
+    if (f && r > f.header && r <= f.last && f.hidden.length) { const v = show(valueAt(active, f.col + r)); if (f.hidden.includes(v)) continue; }
+    rows.push(r);
+  }
+  return rows;
+}
+function renderHeaders() {
+  const h = $("#colhdr"); h.innerHTML = `<div class="corner" style="width:${HW}px" data-all="1"></div>` +
+    WIDTHS.map((w, i) => `<div data-col="${COLS[i]}" style="width:${w}px">${COLS[i]}</div>`).join("");
+}
+function render() {
+  cache = {};
+  const s = sh(), vr = visibleRows(s);
+  body.style.height = vr.length * RH + "px";
+  body.style.width = X[NCOL - 1] + WIDTHS[NCOL - 1] + "px";
+  const top = grid.scrollTop, hgt = grid.clientHeight - 24;
+  const first = Math.max(0, Math.floor(top / RH)), last = Math.min(vr.length - 1, Math.ceil((top + hgt) / RH) - 1);
+  [...body.querySelectorAll(".r,.chart")].forEach((e) => e.remove());
+  const f = s.filter, frag = document.createDocumentFragment();
+  for (let k = first; k <= last; k++) {
+    const r = vr[k], row = document.createElement("div");
+    row.className = "r"; row.style.top = k * RH + "px"; row.dataset.row = r;
+    let html = `<div class="rh" aria-hidden="true" data-rowh="${r}">${r}</div>`;
+    for (let c = 0; c < NCOL; c++) {
+      const a = A(c, r), cl = s.cells[a], v = valueAt(active, a), t = show(v);
+      const cls = ["c"]; if (typeof v === "number") cls.push("num"); if (isErr(v)) cls.push("err"); if (cl && cl.bold) cls.push("b");
+      const bg = cl && cl.fill ? `background-color:${FILLS[cl.fill]};` : "";
+      const fb = f && r === f.header && c >= f.c1 && c <= f.c2 ? `<button class="fbtn${f.col === COLS[c] && f.hidden.length ? " act" : ""}" data-fcol="${COLS[c]}" aria-label="Filter ${esc(show(valueAt(active, a)) || COLS[c])}">▼</button>` : "";
+      html += `<div class="${cls.join(" ")}" role="gridcell" data-a="${a}" aria-label="${esc((a + " " + t).trim())}" style="width:${WIDTHS[c]}px;${bg}">${esc(t)}${fb}</div>`;
+    }
+    row.innerHTML = html; frag.append(row);
+  }
+  body.append(frag);
+  for (const ch of s.charts) drawChart(ch);
+  paintSel(); renderTabs(); status();
+}
+const esc = (t) => String(t).replace(/[&<>"]/g, (m) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[m]);
+function rect() {
+  const c1 = Math.min(ci(colOf(anchor)), ci(colOf(focus))), c2 = Math.max(ci(colOf(anchor)), ci(colOf(focus)));
+  const r1 = Math.min(rowOf(anchor), rowOf(focus)), r2 = Math.max(rowOf(anchor), rowOf(focus));
+  return {c1, c2, r1, r2};
+}
+const selText = () => { const {c1, c2, r1, r2} = rect(); return c1 === c2 && r1 === r2 ? A(c1, r1) : A(c1, r1) + ":" + A(c2, r2); };
+function rowY(r) { const k = visibleRows().indexOf(r); return k < 0 ? null : k * RH; }
+function paintSel() {
+  const {c1, c2, r1, r2} = rect();
+  body.querySelectorAll(".c").forEach((e) => { const a = e.dataset.a, c = ci(colOf(a)), r = rowOf(a); e.classList.toggle("sel", c >= c1 && c <= c2 && r >= r1 && r <= r2 && !(c1 === c2 && r1 === r2)); });
+  $("#colhdr").querySelectorAll("[data-col]").forEach((e) => { const c = ci(e.dataset.col); e.classList.toggle("hl", c >= c1 && c <= c2); });
+  body.querySelectorAll(".rh").forEach((e) => { const r = +e.dataset.rowh; e.classList.toggle("hl", r >= r1 && r <= r2); });
+  const vr = visibleRows(), ys = vr.filter((r) => r >= r1 && r <= r2);
+  const box = (el, cA, cB, rA, rB) => { const y1 = rowY(rA), y2 = rowY(rB); if (y1 === null || y2 === null) { el.style.display = "none"; return; }
+    el.style.display = "block"; el.style.left = X[cA] - 1 + "px"; el.style.top = y1 - 1 + "px"; el.style.width = X[cB] + WIDTHS[cB] - X[cA] + 1 + "px"; el.style.height = y2 - y1 + RH + 1 + "px"; };
+  if (ys.length) box($("#selbox"), c1, c2, ys[0], ys[ys.length - 1]); else $("#selbox").style.display = "none";
+  box($("#curbox"), ci(colOf(anchor)), ci(colOf(anchor)), rowOf(anchor), rowOf(anchor));
+  $("#namebox").value = document.activeElement === $("#namebox") ? $("#namebox").value : selText();
+  if (document.activeElement !== $("#formula")) $("#formula").value = editing ? $("#editor").value : (sh().cells[anchor]?.raw || "");
+  const allB = cellsIn().every((a) => sh().cells[a]?.bold); $("#bold").classList.toggle("on", allB);
+  status();
+}
+function cellsIn() { const {c1, c2, r1, r2} = rect(), out = []; for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) out.push(A(c, r)); return out; }
+function status() {
+  const vals = cellsIn().map((a) => valueAt(active, a)), n = vals.filter((v) => typeof v === "number");
+  const el = $("#status");
+  if (vals.length > 1 && n.length) { const s = n.reduce((a, b) => a + b, 0); el.textContent = `Sum: ${s.toLocaleString("en-IN")}   Average: ${(Math.round(s / n.length * 100) / 100).toLocaleString("en-IN")}   Count: ${n.length}`; }
+  else el.textContent = vals.length > 1 ? `Count: ${vals.filter((v) => v !== null).length}` : `${sh().name} · ${selText()}`;
+}
+function renderTabs() {
+  const tl = $("#tablist"); if (tl.querySelector("input")) return;
+  const tabs = [...tl.querySelectorAll(".tab")];
+  if (tabs.length === book.length && tabs.every((t, i) => t.textContent === book[i].name)) { tabs.forEach((t, i) => t.setAttribute("aria-selected", i === active)); return; }
+  tl.innerHTML = book.map((s, i) => `<button class="tab" role="tab" aria-selected="${i === active}" data-i="${i}">${esc(s.name)}</button>`).join("");
+}
+function scrollTo(a) {
+  const y = rowY(rowOf(a)); if (y === null) return;
+  const top = grid.scrollTop, h = grid.clientHeight - 24;
+  if (y < top) grid.scrollTop = y; else if (y + RH > top + h) grid.scrollTop = y + RH - h;
+}
+function select(a, f = a) { anchor = a; focus = f; scrollTo(f); render(); }
+
+// ---------- editing ----------
+function setRaw(a, raw) { snapshotUndo(); cell(sh(), a).raw = raw; tidy(sh()); }
+function startEdit(initial) {
+  const a = anchor, y = rowY(rowOf(a)); if (y === null) return;
+  scrollTo(a);
+  const ed = $("#editor"), c = ci(colOf(a));
+  editing = a; ed.style.display = "block"; ed.style.left = X[c] - 1 + "px"; ed.style.top = y - 1 + "px";
+  ed.style.width = Math.max(WIDTHS[c] + 2, 160) + "px"; ed.style.height = RH + 2 + "px";
+  ed.value = initial !== undefined ? initial : (sh().cells[a]?.raw || ""); ed.focus(); ed.setSelectionRange(ed.value.length, ed.value.length);
+  $("#formula").value = ed.value;
+}
+function commitEdit(move) {
+  lastDown = {t: 0, a: null};
+  if (!editing) return;
+  const a = editing, v = $("#editor").value; editing = null; $("#editor").style.display = "none";
+  if (v !== (sh().cells[a]?.raw || "")) setRaw(a, v);
+  if (move) moveSel(move[0], move[1]); else render();
+  grid.focus({preventScroll: true});
+}
+function cancelEdit() { editing = null; $("#editor").style.display = "none"; render(); }
+function moveSel(dc, dr, extend) {
+  const base = extend ? focus : anchor; let c = Math.min(NCOL - 1, Math.max(0, ci(colOf(base)) + dc)), r = rowOf(base);
+  const vr = visibleRows(); let k = vr.indexOf(r) + dr; k = Math.min(vr.length - 1, Math.max(0, k)); r = vr[k] || r;
+  if (extend) select(anchor, A(c, r)); else select(A(c, r));
+}
+$("#editor").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); commitEdit([0, e.shiftKey ? -1 : 1]); }
+  else if (e.key === "Tab") { e.preventDefault(); commitEdit([e.shiftKey ? -1 : 1, 0]); }
+  else if (e.key === "Escape") { e.preventDefault(); cancelEdit(); }
+  e.stopPropagation();
+});
+$("#editor").addEventListener("input", () => { $("#formula").value = $("#editor").value; });
+$("#editor").addEventListener("blur", () => setTimeout(() => { if (editing && document.activeElement !== $("#editor")) commitEdit(); }, 0));
+$("#formula").addEventListener("focus", () => { if (editing) { const v = $("#editor").value; editing = null; $("#editor").style.display = "none"; $("#formula").value = v; } });
+$("#formula").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); const v = $("#formula").value; if (v !== (sh().cells[anchor]?.raw || "")) setRaw(anchor, v); $("#formula").blur(); moveSel(0, 1); }
+  else if (e.key === "Escape") { $("#formula").value = sh().cells[anchor]?.raw || ""; $("#formula").blur(); }
+  e.stopPropagation();
+});
+$("#namebox").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); const v = $("#namebox").value.trim().toUpperCase(); const m = v.match(/^([A-L])(\d+)(?::([A-L])(\d+))?$/);
+    $("#namebox").blur(); if (m && +m[2] >= 1 && +m[2] <= sh().rows) select(m[1] + m[2], m[3] ? m[3] + Math.min(+m[4], sh().rows) : m[1] + m[2]); else render(); }
+  else if (e.key === "Escape") { $("#namebox").blur(); render(); }
+  e.stopPropagation();
+});
+$("#namebox").addEventListener("focus", () => $("#namebox").select());
+
+// pointer selection
+let dragSel = false; var lastDown = {t: 0, a: null};
+const cellAt = (x, y) => { const e = document.elementFromPoint(x, y); return e && e.closest(".c") ? e.closest(".c").dataset.a : null; };
+grid.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0) return;
+  if (e.target.closest(".fbtn") || e.target.closest(".chart") || e.target === $("#editor")) return;
+  const hc = e.target.closest("[data-col]"), hr = e.target.closest("[data-rowh]");
+  if (e.target.closest("[data-all]")) { commitEdit(); select("A1", A(NCOL - 1, sh().rows)); return; }
+  if (hc) { commitEdit(); const c = hc.dataset.col; if (e.shiftKey) select(anchor, c + sh().rows); else select(c + "1", c + sh().rows); return; }
+  if (hr) { commitEdit(); const r = hr.dataset.rowh; if (e.shiftKey) select(anchor, "L" + r); else select("A" + r, "L" + r); return; }
+  const a = e.target.closest(".c")?.dataset.a; if (!a) return;
+  e.preventDefault();
+  if (editing) {
+    const v = $("#editor").value;
+    if (v.startsWith("=") && /[=(,+\-*/:<>&^]$/.test(v)) { $("#editor").value = v + a; $("#formula").value = $("#editor").value; setTimeout(() => $("#editor").focus(), 0); return; }
+    commitEdit();
+  }
+  const now = Date.now();
+  if (lastDown.a === a && now - lastDown.t < 450 && !e.shiftKey) { lastDown = {t: 0, a: null}; select(a); startEdit(); return; }
+  lastDown = {t: now, a};
+  if (e.shiftKey) { focus = a; scrollTo(a); render(); } else { anchor = focus = a; render(); }
+  dragSel = true; grid.focus({preventScroll: true});
+});
+addEventListener("pointermove", (e) => { if (!dragSel) return; const a = cellAt(e.clientX, e.clientY); if (a && a !== focus) { focus = a; paintSel(); } });
+addEventListener("pointerup", () => { if (dragSel) { dragSel = false; render(); } });
+grid.addEventListener("scroll", () => { if (!editing) render(); });
+grid.tabIndex = -1; grid.style.outline = "none";
+
+document.addEventListener("keydown", (e) => {
+  const t = e.target; lastDown = {t: 0, a: null};
+  if (t.tagName === "INPUT" && t.id !== "editor") return;
+  if ($("#chartDlg").style.display === "flex") { if (e.key === "Escape") closeChartDlg(); return; }
+  if (editing) return;
+  const mod = e.metaKey || e.ctrlKey;
+  if (e.key === "Escape") { closeMenus(); return; }
+  if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
+  if (mod && e.key.toLowerCase() === "b") { e.preventDefault(); toggleBold(); return; }
+  if (mod && e.key.toLowerCase() === "c") { e.preventDefault(); copy(false); return; }
+  if (mod && e.key.toLowerCase() === "x") { e.preventDefault(); copy(true); return; }
+  if (mod && e.key.toLowerCase() === "v") { e.preventDefault(); paste(); return; }
+  if (mod && e.key.toLowerCase() === "a") { e.preventDefault(); select("A1", A(NCOL - 1, sh().rows)); return; }
+  const arrows = {ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0]};
+  if (arrows[e.key]) { e.preventDefault(); moveSel(...arrows[e.key], e.shiftKey); return; }
+  if (e.key === "Enter") { e.preventDefault(); e.shiftKey ? moveSel(0, -1) : startEdit(); return; }
+  if (e.key === "F2") { e.preventDefault(); startEdit(); return; }
+  if (e.key === "Tab") { e.preventDefault(); moveSel(e.shiftKey ? -1 : 1, 0); return; }
+  if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); snapshotUndo(); for (const a of cellsIn()) if (sh().cells[a]) sh().cells[a].raw = ""; tidy(sh()); render(); return; }
+  if (e.key.length === 1 && !mod && !e.altKey) { e.preventDefault(); startEdit(e.key); }
+});
+
+// ---------- commands ----------
+function undo() { if (!undoStack.length) return; redoStack.push(JSON.stringify({book, active})); const s = JSON.parse(undoStack.pop()); book = s.book; active = Math.min(s.active, book.length - 1); render(); }
+function redo() { if (!redoStack.length) return; undoStack.push(JSON.stringify({book, active})); const s = JSON.parse(redoStack.pop()); book = s.book; active = s.active; render(); }
+function toggleBold() { snapshotUndo(); const cs = cellsIn(), on = !cs.every((a) => sh().cells[a]?.bold); for (const a of cs) cell(sh(), a).bold = on; tidy(sh()); render(); }
+function setFill(name) { snapshotUndo(); for (const a of cellsIn()) cell(sh(), a).fill = name === "none" ? null : name; tidy(sh()); render(); }
+function copy(cut) {
+  const {c1, c2, r1, r2} = rect(), data = [];
+  for (let r = r1; r <= r2; r++) { const row = []; for (let c = c1; c <= c2; c++) row.push({...(sh().cells[A(c, r)] || {raw: ""})}); data.push(row); }
+  clip = {data, c1, r1, cut, sheet: active};
+  $("#saved").textContent = cut ? "Cut " + selText() : "Copied " + selText();
+}
+function paste() {
+  if (!clip) return; snapshotUndo();
+  const {c1, r1} = rect(), R = rect(), h = clip.data.length, w = clip.data[0].length;
+  const tileR = Math.max(h, (R.r2 - R.r1 + 1) % h === 0 ? R.r2 - R.r1 + 1 : h), tileC = Math.max(w, (R.c2 - R.c1 + 1) % w === 0 ? R.c2 - R.c1 + 1 : w);
+  if (clip.cut) { const src = book[clip.sheet]; clip.data.forEach((row, i) => row.forEach((_, j) => { delete src.cells[A(clip.c1 + j, clip.r1 + i)]; })); }
+  for (let i = 0; i < tileR; i++) for (let j = 0; j < tileC; j++) {
+    const s = clip.data[i % h][j % w], r = r1 + i, c = c1 + j; if (c >= NCOL || r > sh().rows) continue;
+    let raw = s.raw || ""; if (raw.startsWith("=") && !clip.cut) raw = shiftCopy(raw, r - (clip.r1 + i % h), c - (clip.c1 + j % w));
+    sh().cells[A(c, r)] = {raw, bold: s.bold, fill: s.fill};
+  }
+  if (clip.cut) clip = null;
+  focus = A(Math.min(NCOL - 1, c1 + tileC - 1), Math.min(sh().rows, r1 + tileR - 1)); tidy(sh()); render();
+}
+function rowShift(sheetName, at, delta) {
+  // fix every formula that points at the sheet whose rows moved
+  for (const s of book) for (const c of Object.values(s.cells)) if (c.raw.startsWith("=")) {
+    c.raw = rewrite(c.raw, (x) => {
+      const target = x.sheet || s.name; if (target.toLowerCase() !== sheetName.toLowerCase()) return x;
+      if (delta > 0) return x.r >= at ? {...x, r: x.r + delta} : x;
+      if (x.r === at) return null; return x.r > at ? {...x, r: x.r - 1} : x;
+    });
+  }
+  for (const s of book) for (const ch of s.charts) if (ch.sheet.toLowerCase() === sheetName.toLowerCase()) {
+    const [a, b] = ch.range.split(":"); const fix = (p, end) => { const r = rowOf(p); if (delta > 0) return colOf(p) + (r >= at ? r + 1 : r); return colOf(p) + (r > at || (end && r === at) ? r - 1 : r); };
+    ch.range = fix(a, false) + ":" + fix(b, true);
+  }
+}
+function insertRow(at) {
+  snapshotUndo(); const s = sh(), cells = {};
+  for (const [a, v] of Object.entries(s.cells)) { const r = rowOf(a); cells[r >= at ? colOf(a) + (r + 1) : a] = v; }
+  s.cells = cells; s.rows += 1; rowShift(s.name, at, 1); if (s.filter && at <= s.filter.last) s.filter.last++; select("A" + at); }
+function deleteRows(r1, r2) {
+  snapshotUndo(); const s = sh();
+  for (let r = r2; r >= r1; r--) { const cells = {}; for (const [a, v] of Object.entries(s.cells)) { const rr = rowOf(a); if (rr === r) continue; cells[rr > r ? colOf(a) + (rr - 1) : a] = v; } s.cells = cells; rowShift(s.name, r, -1); if (s.filter && r <= s.filter.last) s.filter.last--; }
+  s.rows = Math.max(40, s.rows - (r2 - r1 + 1)); select("A" + r1);
+}
+function region() { // contiguous data block under the header row
+  const s = sh(); let last = 1;
+  for (let r = 2; r <= s.rows; r++) { let any = false; for (let c = 0; c < NCOL; c++) if (s.cells[A(c, r)]?.raw) any = true; if (!any) break; last = r; }
+  let c2 = 0; for (let c = 0; c < NCOL; c++) for (let r = 1; r <= last; r++) if (s.cells[A(c, r)]?.raw) c2 = Math.max(c2, c);
+  return {last, c2};
+}
+function sortBy(col, desc) {
+  const s = sh(), {last} = region(); if (last < 3) return; snapshotUndo();
+  const rows = []; for (let r = 2; r <= last; r++) { const row = []; for (let c = 0; c < NCOL; c++) row.push(s.cells[A(c, r)]); rows.push({r, row, v: valueAt(active, col + r)}); }
+  rows.sort((x, y) => { const a = x.v, b = y.v; const na = typeof a === "number", nb = typeof b === "number";
+    let d = na && nb ? a - b : na ? -1 : nb ? 1 : String(a ?? "").localeCompare(String(b ?? ""), undefined, {numeric: true, sensitivity: "base"});
+    if (a === null && b !== null) return 1; if (b === null && a !== null) return -1; return desc ? -d : d; });
+  rows.forEach((x, i) => { const r = i + 2; x.row.forEach((c, j) => { const a = A(j, r); if (c) { const cc = {...c}; if (cc.raw.startsWith("=")) cc.raw = shiftCopy(cc.raw, r - x.r, 0); s.cells[a] = cc; } else delete s.cells[a]; }); });
+  $("#saved").textContent = `Sorted rows 2–${last} by column ${col} (${desc ? "Z → A" : "A → Z"})`; render();
+}
+function autoSum() {
+  const s = sh(), c = colOf(anchor); let r = rowOf(anchor) - 1; while (r >= 1 && s.cells[c + r]?.raw === undefined) r--;
+  const end = r; while (r >= 1 && typeof valueAt(active, c + r) === "number") r--;
+  const start = r + 1; startEdit(end >= start ? `=SUM(${c}${start}:${c}${end})` : "=SUM()");
+}
+function toggleFilter() {
+  snapshotUndo(); const s = sh();
+  if (s.filter) s.filter = null; else { const {last, c2} = region(); s.filter = {header: 1, last, c1: 0, c2, col: null, hidden: []}; }
+  render();
+}
+let fcol = null;
+function openFilter(col, btn) {
+  const s = sh(), f = s.filter; fcol = col;
+  const vals = [...new Set(Array.from({length: f.last - 1}, (_, i) => show(valueAt(active, col + (i + 2)))))].sort((a, b) => a.localeCompare(b, undefined, {numeric: true}));
+  const hidden = f.col === col ? f.hidden : [];
+  $("#fpopT").textContent = "Filter by " + (show(valueAt(active, col + "1")) || "column " + col);
+  $("#fvals").innerHTML = vals.map((v) => `<label><input type="checkbox" value="${esc(v)}" ${hidden.includes(v) ? "" : "checked"} aria-label="${esc(v || "(Blanks)")}"> ${esc(v || "(Blanks)")}</label>`).join("");
+  const r = btn.getBoundingClientRect(), p = $("#fpop"); p.style.display = "block"; p.style.left = Math.min(r.left, innerWidth - 250) + "px"; p.style.top = r.bottom + 4 + "px";
+}
+$("#fAll").onclick = () => $("#fvals").querySelectorAll("input").forEach((i) => (i.checked = true));
+$("#fNone").onclick = () => $("#fvals").querySelectorAll("input").forEach((i) => (i.checked = false));
+$("#fCancel").onclick = () => ($("#fpop").style.display = "none");
+$("#fOk").onclick = () => { snapshotUndo(); const f = sh().filter; f.col = fcol; f.hidden = [...$("#fvals").querySelectorAll("input")].filter((i) => !i.checked).map((i) => i.value); $("#fpop").style.display = "none"; grid.scrollTop = 0; render(); };
+body.addEventListener("click", (e) => { const b = e.target.closest(".fbtn"); if (b) { e.stopPropagation(); openFilter(b.dataset.fcol, b); } });
+
+// ---------- charts ----------
+let ctype = "bar";
+function openChartDlg() {
+  const {c1, c2, r1, r2} = rect(); let range = selText();
+  if (c1 === c2 && r1 === r2) range = "A1:" + A(region().c2, region().last);
+  $("#crange").value = range.includes(":") ? range : range + ":" + range; $("#ctitle").value = "";
+  setCtype("bar"); $("#chartDlg").style.display = "flex"; $("#crange").focus();
+}
+function setCtype(t) { ctype = t; document.querySelectorAll(".ctype").forEach((b) => b.setAttribute("aria-checked", b.dataset.t === t)); }
+document.querySelectorAll(".ctype").forEach((b) => (b.onclick = () => setCtype(b.dataset.t)));
+function closeChartDlg() { $("#chartDlg").style.display = "none"; }
+$("#cCancel").onclick = closeChartDlg;
+$("#cInsert").onclick = () => {
+  let rg = $("#crange").value.trim().toUpperCase().replace(/\$/g, ""); let sheet = sh().name;
+  const m0 = rg.match(/^(?:'?([^'!]+)'?!)?([A-L]\d+)(?::([A-L]\d+))?$/i); if (!m0) { $("#crange").style.borderColor = "#d33"; return; }
+  if (m0[1]) { const s = sheetByName(m0[1]); if (s) sheet = s.name; }
+  rg = m0[2] + ":" + (m0[3] || m0[2]);
+  snapshotUndo(); const n = sh().charts.length;
+  sh().charts.push({type: ctype, sheet, range: rg, title: $("#ctitle").value.trim(), x: X[6] + 14 + n * 24, y: 6 + n * 24, w: 560, h: 340});
+  closeChartDlg(); render();
+};
+function chartData(ch) {
+  const si = book.findIndex((s) => s.name === ch.sheet); if (si < 0) return {labels: [], series: []};
+  const [a, b] = ch.range.split(":"); const v = rangeVals(si, a, b, new Set());
+  const c1 = Math.min(ci(colOf(a)), ci(colOf(b)));
+  let rows = v, header = null;
+  const firstRowText = v[0].slice(v[0].length > 1 ? 1 : 0).every((x) => typeof x === "string" && x !== "");
+  if (v.length > 1 && firstRowText) { header = v[0]; rows = v.slice(1); }
+  rows = rows.filter((r) => r.some((x) => x !== null && x !== ""));
+  const twoD = v[0].length > 1;
+  const labels = rows.map((r, i) => twoD ? show(r[0]) : String(i + 1));
+  const series = []; for (let j = twoD ? 1 : 0; j < v[0].length; j++) series.push({name: header ? show(header[j]) : "Column " + cn(c1 + j), values: rows.map((r) => typeof r[j] === "number" ? r[j] : numish(r[j] ?? "") ?? 0)});
+  return {labels, series, title: ch.title || (series.length === 1 ? series[0].name + (header && twoD ? " by " + show(header[0]) : "") : "Chart")};
+}
+const PAL = ["#22a06b", "#3b6fd8", "#e8833a", "#a855f7", "#e5484d", "#0ea5a4"];
+function drawChart(ch) {
+  const i = sh().charts.indexOf(ch), d = chartData(ch);
+  const box = document.createElement("div"); box.className = "chart"; box.dataset.i = i;
+  box.style.cssText = `left:${ch.x}px;top:${ch.y}px;width:${ch.w}px;height:${ch.h}px`;
+  box.innerHTML = `<div class="ch" data-bench="chart-${i}-handle"><span>${esc(d.title)}</span><span><button aria-label="Change chart type" data-ct="${i}" title="Switch bar/line">⇄</button><button aria-label="Delete chart" data-del="${i}" title="Delete chart">✕</button></span></div>`;
+  const cv = document.createElement("canvas"); cv.width = ch.w * 2; cv.height = (ch.h - 33) * 2; cv.style.width = ch.w + "px"; cv.style.height = ch.h - 33 + "px";
+  cv.setAttribute("aria-label", `${ch.type} chart of ${ch.sheet}!${ch.range}`); box.append(cv); body.append(box);
+  const g = cv.getContext("2d"); g.scale(2, 2); const W = ch.w, H = ch.h - 33, L = 62, R = 16, T = 18, B = 56;
+  const all = d.series.flatMap((s) => s.values), mx = Math.max(1, ...all), mn = Math.min(0, ...all);
+  const step = niceStep((mx - mn) / 5), top = Math.ceil(mx / step) * step, bot = Math.floor(mn / step) * step;
+  const yv = (v) => T + (H - T - B) * (1 - (v - bot) / (top - bot || 1));
+  g.font = "11px -apple-system,system-ui,sans-serif"; g.fillStyle = "#6b7280"; g.strokeStyle = "#eceef1"; g.textAlign = "right"; g.textBaseline = "middle";
+  for (let v = bot; v <= top + 1e-9; v += step) { const y = yv(v); g.beginPath(); g.moveTo(L, y); g.lineTo(W - R, y); g.stroke(); g.fillText(v.toLocaleString("en-IN"), L - 8, y); }
+  const n = d.labels.length || 1, slot = (W - L - R) / n;
+  g.textAlign = "center"; g.textBaseline = "top";
+  d.labels.forEach((l, k) => { const x = L + slot * (k + .5); g.save(); g.translate(x, H - B + 8); if (n > 6) { g.rotate(-0.5); g.textAlign = "right"; } g.fillStyle = "#4b5563"; g.fillText(l.length > 14 ? l.slice(0, 13) + "…" : l, 0, 0); g.restore(); });
+  d.series.forEach((s, j) => {
+    g.fillStyle = g.strokeStyle = PAL[j % PAL.length];
+    if (ch.type === "bar") { const bw = Math.min(46, slot * .7 / d.series.length); s.values.forEach((v, k) => { const x = L + slot * (k + .5) - bw * d.series.length / 2 + bw * j, y = yv(Math.max(0, v)), y0 = yv(Math.min(0, v)); g.beginPath(); g.roundRect ? g.roundRect(x, y, bw - 2, Math.max(1, y0 - y), [3, 3, 0, 0]) : g.rect(x, y, bw - 2, y0 - y); g.fill(); }); }
+    else { g.lineWidth = 2.5; g.beginPath(); s.values.forEach((v, k) => { const x = L + slot * (k + .5); k ? g.lineTo(x, yv(v)) : g.moveTo(x, yv(v)); }); g.stroke(); s.values.forEach((v, k) => { g.beginPath(); g.arc(L + slot * (k + .5), yv(v), 3.5, 0, 7); g.fill(); }); }
+  });
+  g.strokeStyle = "#c9ced6"; g.lineWidth = 1; g.beginPath(); g.moveTo(L, yv(Math.max(bot, 0))); g.lineTo(W - R, yv(Math.max(bot, 0))); g.stroke();
+  if (d.series.length > 1) d.series.forEach((s, j) => { g.fillStyle = PAL[j % PAL.length]; g.fillRect(L + j * 110, 4, 10, 10); g.fillStyle = "#374151"; g.textAlign = "left"; g.fillText(s.name, L + 14 + j * 110, 3); });
+}
+function niceStep(x) { const p = 10 ** Math.floor(Math.log10(x || 1)), f = x / p; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p; }
+let chDrag = null;
+body.addEventListener("pointerdown", (e) => {
+  const del = e.target.closest("[data-del]"), ct = e.target.closest("[data-ct]");
+  if (del) { e.stopPropagation(); snapshotUndo(); sh().charts.splice(+del.dataset.del, 1); render(); return; }
+  if (ct) { e.stopPropagation(); snapshotUndo(); const c = sh().charts[+ct.dataset.ct]; c.type = c.type === "bar" ? "line" : "bar"; render(); return; }
+  const h = e.target.closest(".ch"); if (!h) return;
+  const ch = sh().charts[+h.parentElement.dataset.i]; chDrag = {ch, x: e.clientX, y: e.clientY, ox: ch.x, oy: ch.y, el: h.parentElement}; e.preventDefault();
+}, true);
+addEventListener("pointermove", (e) => { if (!chDrag) return; chDrag.ch.x = Math.max(HW, chDrag.ox + e.clientX - chDrag.x); chDrag.ch.y = Math.max(0, chDrag.oy + e.clientY - chDrag.y); chDrag.el.style.left = chDrag.ch.x + "px"; chDrag.el.style.top = chDrag.ch.y + "px"; });
+addEventListener("pointerup", () => { chDrag = null; });
+
+// ---------- menus ----------
+const menu = $("#menu");
+function closeMenus() { menu.style.display = "none"; $("#palette").style.display = "none"; $("#fpop").style.display = "none"; document.querySelectorAll("#menus>button").forEach((b) => b.classList.remove("open")); }
+function showMenu(items, x, y) {
+  menu.innerHTML = items.map((it, i) => it === "-" ? "<hr>" : `<button role="menuitem" data-mi="${i}" ${it.off ? "disabled" : ""}>${esc(it.label)}<span class="k">${it.k || ""}</span></button>`).join("");
+  menu.style.display = "block"; menu.style.left = Math.min(x, innerWidth - 260) + "px"; menu.style.top = Math.min(y, innerHeight - menu.offsetHeight - 8) + "px";
+  menu.onclick = (e) => { const b = e.target.closest("[data-mi]"); if (!b) return; closeMenus(); items[+b.dataset.mi].fn(); };
+}
+const col = () => colOf(anchor), colName = () => show(valueAt(active, col() + "1")) || "column " + col();
+const MENUS = {
+  file: () => [{label: "New spreadsheet", off: true}, {label: "Make a copy", off: true}, "-", {label: "Download as CSV", off: true}, {label: "Print", k: "⌘P", off: true}],
+  edit: () => [{label: "Undo", k: "⌘Z", fn: undo, off: !undoStack.length}, {label: "Redo", k: "⇧⌘Z", fn: redo, off: !redoStack.length}, "-",
+    {label: "Cut", k: "⌘X", fn: () => copy(true)}, {label: "Copy", k: "⌘C", fn: () => copy(false)}, {label: "Paste", k: "⌘V", fn: paste, off: !clip}, "-",
+    {label: "Clear contents", k: "⌫", fn: () => { snapshotUndo(); cellsIn().forEach((a) => sh().cells[a] && (sh().cells[a].raw = "")); tidy(sh()); render(); }},
+    {label: `Delete row${rect().r2 > rect().r1 ? "s " + rect().r1 + "–" + rect().r2 : " " + rect().r1}`, fn: () => deleteRows(rect().r1, rect().r2)}],
+  insert: () => [{label: "Row above", fn: () => insertRow(rect().r1)}, {label: "Row below", fn: () => insertRow(rect().r2 + 1)}, "-",
+    {label: "Chart", fn: openChartDlg}, {label: "New sheet", fn: addSheet}, "-", {label: "Function: SUM", fn: autoSum}],
+  format: () => [{label: "Bold", k: "⌘B", fn: toggleBold}, ...Object.keys(FILLS).filter((k) => k !== "none").map((k) => ({label: "Fill: " + k[0].toUpperCase() + k.slice(1), fn: () => setFill(k)})),
+    "-", {label: "Clear formatting", fn: () => { snapshotUndo(); cellsIn().forEach((a) => { const c = sh().cells[a]; if (c) { c.bold = false; c.fill = null; } }); tidy(sh()); render(); }}],
+  data: () => [{label: `Sort sheet by ${colName()} (A → Z)`, fn: () => sortBy(col(), false)}, {label: `Sort sheet by ${colName()} (Z → A)`, fn: () => sortBy(col(), true)}, "-",
+    {label: sh().filter ? "Remove filter" : "Create a filter", fn: toggleFilter}],
+};
+document.querySelectorAll("#menus>button").forEach((b) => b.addEventListener("click", (e) => {
+  e.stopPropagation(); const open = b.classList.contains("open"); closeMenus(); if (open) return;
+  if (editing) commitEdit(); b.classList.add("open"); const r = b.getBoundingClientRect(); showMenu(MENUS[b.dataset.menu](), r.left, r.bottom + 4);
+}));
+grid.addEventListener("contextmenu", (e) => {
+  const c = e.target.closest(".c"), hr = e.target.closest("[data-rowh]"); if (!c && !hr) return; e.preventDefault();
+  const a = c ? c.dataset.a : "A" + hr.dataset.rowh; const {c1, c2, r1, r2} = rect(); const r = rowOf(a), cc = ci(colOf(a));
+  if (!(r >= r1 && r <= r2 && cc >= c1 && cc <= c2)) { if (hr) select(a, "L" + r); else select(a); }
+  showMenu([{label: "Cut", k: "⌘X", fn: () => copy(true)}, {label: "Copy", k: "⌘C", fn: () => copy(false)}, {label: "Paste", k: "⌘V", fn: paste, off: !clip}, "-",
+    {label: "Insert row above", fn: () => insertRow(rect().r1)}, {label: "Insert row below", fn: () => insertRow(rect().r2 + 1)},
+    {label: `Delete row${rect().r2 > rect().r1 ? "s " + rect().r1 + "–" + rect().r2 : " " + rect().r1}`, fn: () => deleteRows(rect().r1, rect().r2)}, "-",
+    {label: `Sort sheet A → Z by ${colName()}`, fn: () => sortBy(col(), false)}, {label: `Sort sheet Z → A by ${colName()}`, fn: () => sortBy(col(), true)}, "-",
+    {label: "Clear contents", fn: () => { snapshotUndo(); cellsIn().forEach((x) => sh().cells[x] && (sh().cells[x].raw = "")); tidy(sh()); render(); }}], e.clientX, e.clientY);
+});
+addEventListener("pointerdown", (e) => { if (!e.target.closest(".menu,#palette,#fpop,#menus,#fill,.fbtn")) closeMenus(); }, true);
+const pal = $("#palette");
+pal.innerHTML = Object.entries(FILLS).map(([k, v]) => `<button aria-label="${k === "none" ? "No fill" : k[0].toUpperCase() + k.slice(1)}" title="${k}" data-fill="${k}" class="${k === "none" ? "none" : ""}" style="${v ? "background:" + v : ""}"></button>`).join("");
+pal.onclick = (e) => { const b = e.target.closest("[data-fill]"); if (!b) return; closeMenus(); setFill(b.dataset.fill); if (b.dataset.fill !== "none") $("#fillsw").style.background = FILLS[b.dataset.fill]; };
+$("#fill").onclick = (e) => { const open = pal.style.display === "grid"; closeMenus(); if (open) return; if (editing) commitEdit(); const r = e.currentTarget.getBoundingClientRect(); pal.style.display = "grid"; pal.style.left = r.left + "px"; pal.style.top = r.bottom + 4 + "px"; };
+$("#bold").onclick = () => { if (editing) commitEdit(); toggleBold(); };
+$("#undo").onclick = undo; $("#redo").onclick = redo;
+$("#sum").onclick = autoSum;
+$("#sortAsc").onclick = () => sortBy(col(), false); $("#sortDesc").onclick = () => sortBy(col(), true);
+$("#filter").onclick = toggleFilter; $("#chartBtn").onclick = () => { if (editing) commitEdit(); openChartDlg(); };
+$("#insRow").onclick = () => insertRow(rect().r1); $("#delRow").onclick = () => deleteRows(rect().r1, rect().r2);
+function addSheet() { snapshotUndo(); let n = book.length + 1; while (sheetByName("Sheet" + n)) n++; book.push({name: "Sheet" + n, rows: 40, cells: {}, charts: [], filter: null}); active = book.length - 1; grid.scrollTop = 0; anchor = focus = "A1"; render(); }
+$("#addSheet").onclick = addSheet;
+$("#tablist").addEventListener("click", (e) => { const t = e.target.closest(".tab"); if (!t || t.querySelector("input")) return; if (editing) commitEdit(); active = +t.dataset.i; anchor = focus = "A1"; grid.scrollTop = 0; render(); });
+function renameTab(i) {
+  const t = $(`#tablist .tab[data-i="${i}"]`); if (!t) return; const old = book[i].name;
+  t.innerHTML = `<input aria-label="Sheet name" value="${esc(old)}">`; const inp = t.querySelector("input"); inp.focus(); inp.select();
+  let fin = false; const done = (ok) => { if (fin) return; fin = true; const v = inp.value.trim();
+    if (ok && v && v !== old && !sheetByName(v)) { snapshotUndo(); book[i].name = v;
+      for (const s of book) { for (const c of Object.values(s.cells)) if (c.raw.startsWith("=")) c.raw = c.raw.split(/("[^"]*")/).map((p, k) => k % 2 ? p : p.replace(new RegExp("('?)" + old.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\1!", "gi"), /\s/.test(v) ? `'${v}'!` : v + "!")).join("");
+        for (const ch of s.charts) if (ch.sheet === old) ch.sheet = v; } }
+    $("#tablist").innerHTML = ""; render(); };
+  inp.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") done(true); if (e.key === "Escape") done(false); });
+  inp.addEventListener("blur", () => done(true));
+}
+$("#tablist").addEventListener("dblclick", (e) => { const t = e.target.closest(".tab"); if (t) renameTab(+t.dataset.i); });
+$("#tablist").addEventListener("contextmenu", (e) => { const t = e.target.closest(".tab"); if (!t) return; e.preventDefault(); const i = +t.dataset.i;
+  showMenu([{label: "Rename", fn: () => renameTab(i)}, {label: "Delete", off: book.length < 2, fn: () => { snapshotUndo(); book.splice(i, 1); active = Math.min(active, book.length - 1); render(); }}], e.clientX, e.clientY - 80); });
+
+// ---------- bench ----------
+function fullState() {
+  cache = {};
+  return {
+    active: sh().name, selection: selText(), cell: anchor, editing: editing,
+    sheets: book.map((s, si) => {
+      const cells = {};
+      for (const [a, c] of Object.entries(s.cells)) { const v = valueAt(si, a); cells[a] = {raw: c.raw, value: isErr(v) ? v.err : v, bold: !!c.bold, fill: c.fill || null}; }
+      return {name: s.name, rows: s.rows, cells, filter: s.filter ? {...s.filter} : null,
+              charts: s.charts.map((ch) => { const d = chartData(ch); return {type: ch.type, sheet: ch.sheet, range: ch.range, title: d.title, labels: d.labels, series: d.series}; })};
+    }),
+  };
+}
+function setup(cfg) {
+  book = seed(); active = 0; anchor = focus = "A1"; undoStack = []; redoStack = []; clip = null; editing = null;
+  $("#editor").style.display = "none";
+  for (const [name, cells] of Object.entries(cfg.cells || {})) { const s = sheetByName(name); if (s) for (const [a, raw] of Object.entries(cells)) s.cells[a] = {raw: String(raw)}; }
+  if (cfg.sheet) active = Math.max(0, book.findIndex((s) => s.name === cfg.sheet));
+  if (cfg.notes) sessionStorage.setItem("bench:notes", JSON.stringify({notes: cfg.notes, open: null}));
+  grid.scrollTop = 0; closeMenus(); closeChartDlg(); render();
+}
+book = seed(); renderHeaders();
+benchKit.register("sheets", {
+  state: fullState,
+  load: (s) => {
+    book = s.sheets.map((x) => ({name: x.name, rows: x.rows || 40, filter: null,
+      cells: Object.fromEntries(Object.entries(x.cells).map(([a, c]) => [a, {raw: c.raw, bold: c.bold, fill: c.fill}])),
+      charts: x.charts.map((c, i) => ({type: c.type, sheet: c.sheet, range: c.range, title: c.title, x: X[6] + 14 + i * 24, y: 6 + i * 24, w: 560, h: 340}))}));
+    s.sheets.forEach((x, i) => { if (x.filter && x.filter.header) book[i].filter = {...x.filter}; });
+    active = Math.max(0, book.findIndex((x) => x.name === s.active)); anchor = focus = s.cell || "A1";
+  },
+  setup,
+});
+render();
+</script></body></html>
