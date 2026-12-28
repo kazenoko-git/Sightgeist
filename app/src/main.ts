@@ -240,7 +240,7 @@ function renderSettings(s: Settings) {
     : perm("Read and control apps", true, "") + perm("See the screen", true, "");
   $("#facts").innerHTML = s.facts.length
     ? s.facts.map((f) => `<div class="item"><span class="grow">${esc(f.text)}</span>` +
-        `<button type="button" class="x" data-forget="${f.id}" title="Forget this">${X}</button></div>`).join("")
+        `<button type="button" class="x" data-forget="${f.id}" title="Forget this" aria-label="Forget this">${X}</button></div>`).join("")
     : '<div class="empty">Nothing remembered yet.</div>';
 }
 
