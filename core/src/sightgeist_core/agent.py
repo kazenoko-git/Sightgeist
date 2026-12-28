@@ -701,7 +701,8 @@ class Agent:
         return ""
 
     async def _open_url(self, args: dict) -> str:
-        url = args.get("url", "")
+        from . import links
+        args["url"] = url = await links.fix(args.get("url", "") if "://" in args.get("url", "") else "https://" + args.get("url", ""))
         # A plain site (no search or page in the URL) that's already open in a tab: use that tab.
         site = re.sub(r"^(https?://)?(www\.)?", "", url).split("/")[0].split(".")[0].lower()
         path = re.sub(r"^(https?://)?[^/]+", "", url).strip("/")
@@ -1062,6 +1063,9 @@ class Agent:
         elif not reply:
             reply = "I couldn't finish that one. Tell me to continue, or try a simpler request."
 
+        if reply and "://" in reply:  # a link read off the screen: make sure it's the real one
+            from . import links
+            reply = await links.fix(reply)
         if nudged:  # keep history clean: drop the false claim and the nudge
             del turn[nudged:nudged + 2]
         self.turns.append(turn)
