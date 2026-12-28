@@ -1055,9 +1055,9 @@ callScreen.innerHTML =
   `<div class="state">Connecting…</div>` +
   `<div class="caption"></div>` +
   `<div class="controls">` +
-  `<label><button type="button" class="c-mute" aria-label="Mute"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="slash" d="M4 4l16 16"/></svg></button><span>Mute</span></label>` +
-  `<label><button type="button" class="c-end" aria-label="End call"><svg viewBox="0 0 24 24"><path d="M3 15.5c5-4.7 13-4.7 18 0l-2.3 2.3a1 1 0 0 1-1.3.1l-2.6-1.9a1 1 0 0 1-.4-.9l.2-1.9a11 11 0 0 0-5.2 0l.2 1.9a1 1 0 0 1-.4.9l-2.6 1.9a1 1 0 0 1-1.3-.1z"/></svg></button><span>End</span></label>` +
-  `<label><button type="button" class="c-log" aria-label="Show transcript"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button><span>Transcript</span></label>` +
+  `<label><button type="button" class="c-mute" aria-label="Mute" title="Mute your mic"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="slash" d="M4 4l16 16"/></svg></button><span>Mute</span></label>` +
+  `<label><button type="button" class="c-end" aria-label="End call" title="End the call"><svg viewBox="0 0 24 24"><path d="M3 15.5c5-4.7 13-4.7 18 0l-2.3 2.3a1 1 0 0 1-1.3.1l-2.6-1.9a1 1 0 0 1-.4-.9l.2-1.9a11 11 0 0 0-5.2 0l.2 1.9a1 1 0 0 1-.4.9l-2.6 1.9a1 1 0 0 1-1.3-.1z"/></svg></button><span>End</span></label>` +
+  `<label><button type="button" class="c-log" aria-label="Show transcript" title="Show what was said"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button><span>Transcript</span></label>` +
   `</div>`;
 $("#chat").appendChild(callScreen);
 const callState = () => {
@@ -1084,6 +1084,9 @@ callScreen.querySelector(".c-mute")!.addEventListener("click", () => {
   if (callMuted) { body.dataset.callmuted = ""; rec?.cancel(); rec = null; delete body.dataset.listening; }
   else delete body.dataset.callmuted;
   callScreen.querySelector(".c-mute + span")!.textContent = callMuted ? "Unmute" : "Mute";
+  const mute = callScreen.querySelector<HTMLElement>(".c-mute")!;
+  mute.setAttribute("aria-label", callMuted ? "Unmute" : "Mute");
+  mute.title = callMuted ? "Unmute your mic" : "Mute your mic";
   callState();
 });
 let callTick: number | undefined;
@@ -1103,6 +1106,8 @@ function setCall(on: boolean) {
     callStart = Date.now();
     callMuted = false; delete body.dataset.callmuted; delete body.dataset.calllog;
     callScreen.querySelector(".c-mute + span")!.textContent = "Mute";
+    callScreen.querySelector(".c-mute")!.setAttribute("aria-label", "Mute");
+    (callScreen.querySelector(".c-mute") as HTMLElement).title = "Mute your mic";
     callScreen.querySelector(".caption")!.textContent = "";
     callState();
     const show = () => {
@@ -1135,8 +1140,8 @@ incoming.innerHTML =
   `<div class="orb"><span class="ring"></span><span class="ring two"></span>${$("#mode .ghost-mark").outerHTML}</div>` +
   `<div class="what"></div>` +
   `<div class="controls">` +
-  `<label><button type="button" class="c-decline" aria-label="Decline"><svg viewBox="0 0 24 24"><path d="M3 15.5c5-4.7 13-4.7 18 0l-2.3 2.3a1 1 0 0 1-1.3.1l-2.6-1.9a1 1 0 0 1-.4-.9l.2-1.9a11 11 0 0 0-5.2 0l.2 1.9a1 1 0 0 1-.4.9l-2.6 1.9a1 1 0 0 1-1.3-.1z"/></svg></button><span>Decline</span></label>` +
-  `<label><button type="button" class="c-answer" aria-label="Answer"><svg viewBox="0 0 24 24"><path d="M3 15.5c5-4.7 13-4.7 18 0l-2.3 2.3a1 1 0 0 1-1.3.1l-2.6-1.9a1 1 0 0 1-.4-.9l.2-1.9a11 11 0 0 0-5.2 0l.2 1.9a1 1 0 0 1-.4.9l-2.6 1.9a1 1 0 0 1-1.3-.1z"/></svg></button><span>Answer</span></label>` +
+  `<label><button type="button" class="c-decline" aria-label="Decline" title="Decline (Esc)"><svg viewBox="0 0 24 24"><path d="M3 15.5c5-4.7 13-4.7 18 0l-2.3 2.3a1 1 0 0 1-1.3.1l-2.6-1.9a1 1 0 0 1-.4-.9l.2-1.9a11 11 0 0 0-5.2 0l.2 1.9a1 1 0 0 1-.4.9l-2.6 1.9a1 1 0 0 1-1.3-.1z"/></svg></button><span>Decline</span></label>` +
+  `<label><button type="button" class="c-answer" aria-label="Answer" title="Answer (Return)"><svg viewBox="0 0 24 24"><path d="M3 15.5c5-4.7 13-4.7 18 0l-2.3 2.3a1 1 0 0 1-1.3.1l-2.6-1.9a1 1 0 0 1-.4-.9l.2-1.9a11 11 0 0 0-5.2 0l.2 1.9a1 1 0 0 1-.4.9l-2.6 1.9a1 1 0 0 1-1.3-.1z"/></svg></button><span>Answer</span></label>` +
   `</div>`;
 $("#chat").appendChild(incoming);
 let ringing: { title: string; text: string } | null = null;
