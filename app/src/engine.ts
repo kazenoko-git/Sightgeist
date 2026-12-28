@@ -40,19 +40,44 @@ function uci(cmds: string[], done: (line: string) => boolean, timeout = 15000): 
   });
 }
 
-/** Move-list text from a page has noise ("1.", clocks, "0-1", figurine icons as letters): keep what's legal. */
+/** Move-list text from a page has noise ("1.", clocks, "0-1") and, on sites that draw pieces as icons
+ *  (chess.com), moves without their piece letter: "♘c3" reads as "c3". A word shaped like a move must be
+ *  used as one; a bare one may be a pawn or any piece, and the reading that keeps the WHOLE rest of the
+ *  list legal wins (a wrong guess makes a later move impossible). */
+const MOVE = /^([NBRQK])?([a-h]?[1-8]?)(x)?([a-h][1-8])(=?[NBRQ])?$|^O-O(-O)?$/;
+function clean(raw: string) {
+  return raw.replace(/[+#?!]+$/g, "").replace(/^\d+\.+/, "").replace(/0/g, "O").trim();
+}
 function replay(tokens: string[]) {
+  const toks = tokens.map(clean).filter((t) => t && !/^(1-O|O-1|½-½|1\/2-1\/2|\*)$/.test(t) && MOVE.test(t));
   const game = new Chess();
   const used: string[] = [];
-  for (const raw of tokens) {
-    const tok = raw.replace(/[+#?!]+$/g, "").replace(/^\d+\.+/, "").replace(/0/g, "O").trim();
-    if (!tok || /^(1-O|O-1|½-½|1\/2-1\/2|\*)$/.test(tok)) continue;
-    try {
-      const m = game.move(tok, { strict: false });
+  let budget = 20000;  // tries in all: plenty for a real game, bounded for junk
+  const go = (i: number): boolean => {
+    if (i === toks.length) return true;
+    if (--budget < 0) return false;
+    const t = toks[i];
+    const options = /^[NBRQK]|^O-O/.test(t) ? [t] : [t, ...["N", "B", "R", "Q", "K"].map((p) => p + t)];
+    for (const o of options) {
+      let m;
+      try { m = game.move(o, { strict: false }); } catch { continue; }
       used.push(m.san);
-    } catch { /* not a move from this position: page noise */ }
+      if (go(i + 1)) return true;
+      used.pop();
+      game.undo();
+    }
+    return false;
+  };
+  if (!go(0)) {  // couldn't explain every move: keep the longest legal start, and say so
+    game.reset(); used.length = 0;
+    for (const t of toks) {
+      const options = /^[NBRQK]|^O-O/.test(t) ? [t] : [t, ...["N", "B", "R", "Q", "K"].map((p) => p + t)];
+      const m = options.map((o) => { try { return game.move(o, { strict: false }); } catch { return null; } }).find(Boolean);
+      if (!m) return { game, used, partial: true };
+      used.push(m.san);
+    }
   }
-  return { game, used };
+  return { game, used, partial: false };
 }
 
 let ready = false;
