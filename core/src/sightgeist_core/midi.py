@@ -170,7 +170,8 @@ def to_events(ns: list[tuple[float, float, int]], speed: float = 1.0) -> list[di
 
 TOOL = {"type": "function", "function": {"name": "play_midi", "description":
     "Play a piano piece YOURSELF, note by note, on the Sightgeist piano page, with exact timing (uses burst). "
-    "Use this, not a video or music app, when the user says to play something on the piano or keys, or asks "
+    "Use this, not a video or music app, ONLY when the user says to play something on the piano or keys (\"play "
+    "Gangnam Style\" alone means listen to the song in a music app), or asks "
     "you to play a piece while the 'Sightgeist piano' page is on screen. "
     "Just give the piece's name (it checks the user's Downloads, Desktop and Documents first, then a MIDI library; no web_search, never browse MIDI sites); or a .mid URL or file "
     "path if the user gave one. This opens the piano page itself (https://sightgeist.wingit.tech/piano, the only Sightgeist piano; never open_url it or guess another address) and plays the whole piece; the user can stop "
