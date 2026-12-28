@@ -963,12 +963,23 @@ class Agent:
             return {"role": "system", "content": self._system(mode, language, seen, live=False),
                     "_live": self._live(seen)}
 
+        seen_at: dict[int, str] = {}  # turn index -> the screen that was shown with that message
+
         def with_screen(system: dict, past: list, turn: list) -> list:
-            """The fixed system prompt, the history, and the live screen on the newest message
-            only (never stored): every call starts with the previous call's exact prefix."""
-            last = dict(turn[-1])
-            last["content"] = (last.get("content") or "") + "\n\nScreen now:\n" + system["_live"]
-            return [{"role": "system", "content": system["content"]}, *past, *turn[:-1], last]
+            """The fixed system prompt, the history, and the screens of the last 3 steps on the
+            messages they came with (never stored), so it sees what its last moves changed; with
+            only the newest it repeated clicks it couldn't see the effect of. Each call starts with
+            most of the previous call's exact prefix, so the cache still serves it."""
+            seen_at[len(turn) - 1] = system["_live"]
+            for i in sorted(seen_at)[:-3]:
+                del seen_at[i]
+            out = []
+            for i, m in enumerate(turn):
+                if i in seen_at:
+                    m = dict(m)
+                    m["content"] = (m.get("content") or "") + "\n\nScreen now:\n" + seen_at[i]
+                out.append(m)
+            return [{"role": "system", "content": system["content"]}, *past, *out]
 
         # Prism says this needs eyes: look BEFORE the model answers. Left to itself
         # the model reads the element list, finds no "chess board" and says so.
