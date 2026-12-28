@@ -857,6 +857,10 @@ class Agent:
             await self._can_do(mode, emit)
             self.task = ""
             return
+        if mode == "cv":  # a new task: the last answer note would sit over what we're about to do
+            for mid in [m for m in self.marks if m.startswith("reply")]:
+                self.marks.pop(mid, None)
+                await emit({"type": "remove", "id": mid})
         namer = asyncio.create_task(name()) if mode == "cv" else None
         if mode == "cv":
             await self._no_access_note(emit)
