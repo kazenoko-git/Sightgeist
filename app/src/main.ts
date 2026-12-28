@@ -217,7 +217,7 @@ $("#setup-restart").addEventListener("click", () => {
 });
 $("#setup-mic").addEventListener("click", async () => {
   try {
-    const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false } });
     st.getTracks().forEach((t) => t.stop());
     micOk = true; localStorage.setItem("mic", "1");
   } catch {
@@ -446,7 +446,7 @@ $("#tour-folders").addEventListener("click", () => {
 });
 $("#tour-mic").addEventListener("click", async () => {
   try {
-    const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const st = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false } });
     st.getTracks().forEach((t) => t.stop());
     micOk = true; localStorage.setItem("mic", "1");
   } catch {

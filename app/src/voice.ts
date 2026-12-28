@@ -13,6 +13,15 @@ const SILENCE_MS = 1300;
 const MAX_MS = 30000;
 const LOUD = 0.02; // RMS above this counts as speech
 
+/* On a Mac, echo cancellation makes WebKit open the mic through Apple's voice-processing unit,
+ * which turns every other app's sound down while the mic is on and cuts it for a moment when the
+ * mic closes. Sightgeist never listens while it speaks (voice mode and calls wait for the reply to
+ * finish), so it needs none of that: plain capture leaves your music and videos alone. */
+const isMac = navigator.userAgent.includes("Mac");
+const MIC: MediaTrackConstraints = isMac
+  ? { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+  : { channelCount: 1, echoCancellation: true, noiseSuppression: true };
+
 export type Recording = { stop: () => void; cancel: () => void };
 
 /** hold: keep listening through pauses until stop() (hold-to-dictate), still capped at 30 s. */
@@ -20,9 +29,7 @@ export async function record(onDone: (wav: Blob) => void, onLevel?: (rms: number
                              hold = false): Promise<Recording> {
   let stream: MediaStream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
-    });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: MIC });
   } catch (err) {
     // Some (Windows) drivers reject these settings: a plain request still works there.
     if ((err as Error).name === "NotAllowedError") throw err;
@@ -107,7 +114,7 @@ export async function recordLong(onPiece: (wav: Blob, seq: number) => void, piec
                                  onLevel?: (rms: number) => void): Promise<{ stop: () => void }> {
   let stream: MediaStream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true } });
+    stream = await navigator.mediaDevices.getUserMedia({ audio: { ...MIC, echoCancellation: false } });
   } catch (err) {
     if ((err as Error).name === "NotAllowedError") throw err;
     stream = await navigator.mediaDevices.getUserMedia({ audio: true });
