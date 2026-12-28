@@ -1170,6 +1170,7 @@ function ringMe(title: string, text: string) {
 function endRing() {
   ringStop?.(); ringStop = null; ringing = null;
   delete body.dataset.ringing;
+  if (!calling) input.focus();
 }
 incoming.querySelector(".c-decline")!.addEventListener("click", endRing);
 incoming.querySelector(".c-answer")!.addEventListener("click", () => {
@@ -1277,6 +1278,12 @@ async function micLoop() {
 }
 
 window.addEventListener("keydown", (e) => {
+  // Sightgeist is calling: Return answers, Esc declines
+  if (ringing && (e.key === "Escape" || e.key === "Enter")) {
+    e.preventDefault();
+    incoming.querySelector<HTMLElement>(e.key === "Enter" ? ".c-answer" : ".c-decline")!.click();
+    return;
+  }
   if (e.key === "Escape" && rec) { rec.cancel(); rec = null; delete body.dataset.listening; return; }
   if (e.key === "Escape" && audio && !audio.paused) { audio.pause(); return; }
   if (e.key === "Escape" && !expanded()) emitTo("overlay", "clear");
