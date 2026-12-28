@@ -215,7 +215,7 @@ body[data-expanded]:not([data-page="chat"]) .bar { display: none; }
 .page h3 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 18px 0 6px; }
 .hint { font-size: 13px; color: var(--muted); line-height: 1.45; }
 .row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 14px; }
-.row input[type=password] { flex: 1; height: 34px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--edge);
+.row input[type=password] { flex: 1; min-width: 0; height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--edge);
   background: rgba(255,255,255,.05); color: var(--text); font: inherit; outline: none;
   transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease), background-color var(--fast); }
 .row input[type=password]:hover { background: rgba(255,255,255,.07); }
