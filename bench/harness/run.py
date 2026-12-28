@@ -231,11 +231,12 @@ class SightgeistAgent:
         if not last.get("_screen"):
             last["content"] = (last["content"] or "") + "\n\nScreen now:\n" + screen
             last["_screen"] = True
-        # Old screens pile up; past ~45K tokens drop all but the newest (one cache miss, no overflow).
-        if sum(len(m.get("content") or "") for m in self.msgs) > 160_000:
-            for m in self.msgs[:-1]:
-                if m.get("_screen") and "\n\nScreen now:\n" in (m.get("content") or ""):
-                    m["content"] = m["content"].split("\n\nScreen now:\n")[0] + "\n\n(older screen removed)"
+        # Like the app: only the newest message carries a screen. Older ones would be resent on
+        # every step (the bulk of the tokens); dropping them only costs the cache from that message on.
+        for m in self.msgs[:-1]:
+            if m.get("_screen") and "\n\nScreen now:\n" in (m.get("content") or ""):
+                m["content"] = m["content"].split("\n\nScreen now:\n")[0]
+                m["_screen"] = False
         clean = [{k: v for k, v in m.items() if k != "_screen"} for m in self.msgs]
         body = {"model": self.model, "messages": [{"role": "system", "content": self._sys}] + clean,
                 "tools": self.tools, "tool_choice": "auto", "max_tokens": 2000}
