@@ -15,8 +15,8 @@ const LOUD = 0.02; // RMS above this counts as speech
 
 /* On a Mac, echo cancellation makes WebKit open the mic through Apple's voice-processing unit,
  * which turns every other app's sound down while the mic is on and cuts it for a moment when the
- * mic closes. Sightgeist never listens while it speaks (voice mode and calls wait for the reply to
- * finish), so it needs none of that: plain capture leaves your music and videos alone. */
+ * mic closes. A single mic press needs none of that: plain capture leaves your music and videos
+ * alone. Voice mode and calls, which keep listening while Sightgeist talks, ask for it (echo). */
 const isMac = navigator.userAgent.includes("Mac");
 const MIC: MediaTrackConstraints = isMac
   ? { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false }
