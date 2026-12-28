@@ -12,6 +12,9 @@ import sys
 import time
 
 from ApplicationServices import (
+    AXUIElementCopyAttributeValue,
+    AXUIElementCreateSystemWide,
+    AXUIElementGetPid,
     AXUIElementPerformAction,
     AXUIElementSetAttributeValue,
     kAXErrorSuccess,
@@ -161,6 +164,15 @@ def open_url(url: str) -> str:
 
 
 # ---- raw key and button events, for burst playback (chords: several keys down at once) ----
+
+def front_pid() -> int | None:
+    """The app that gets the keyboard right now (safe off the main thread). None = can't tell."""
+    err, app = AXUIElementCopyAttributeValue(AXUIElementCreateSystemWide(), "AXFocusedApplication", None)
+    if err != kAXErrorSuccess or app is None:
+        return None
+    err, pid = AXUIElementGetPid(app, None)
+    return pid if err == kAXErrorSuccess else None
+
 
 def key_event(key: str, down: bool) -> bool:
     if key not in KEYS:

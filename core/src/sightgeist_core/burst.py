@@ -73,14 +73,24 @@ def play(timeline: list, act, stop: threading.Event) -> str:
     always releasing every key and button it pressed."""
     held: set[str] = set()
     button_down = None
+    # The app the keys are for. If another app takes the keyboard (the user clicked Sightgeist's
+    # bar to say "stop"), stop: the keys would be typed into it.
+    front = getattr(act, "front_pid", lambda: None)
+    target, checked = front(), 0.0
     start = time.perf_counter()
     done = 0
     try:
         for t, kind, arg, down in timeline:
             while True:
-                left = start + t - time.perf_counter()
+                now = time.perf_counter()
+                left = start + t - now
                 if stop.is_set():
                     return f"stopped after {done} of {len(timeline)} events"
+                if target and now - checked > 0.1:
+                    checked = now
+                    if (pid := front()) and pid != target:
+                        return (f"stopped after {done} of {len(timeline)} events: the user switched to another "
+                                "window (maybe Sightgeist's bar, to talk), so the rest wasn't played")
                 if left <= 0:
                     break
                 # short naps (so a stop is noticed within 20 ms), then spin the last 5 ms

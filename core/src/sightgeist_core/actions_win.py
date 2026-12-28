@@ -177,6 +177,16 @@ def open_url(url: str) -> str:
 
 # ---- raw key and button events, for burst playback (chords: several keys down at once) ----
 
+def front_pid() -> int | None:
+    """The app that gets the keyboard right now. None = can't tell."""
+    hwnd = user32.GetForegroundWindow()
+    if not hwnd:
+        return None
+    pid = wintypes.DWORD()
+    user32.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+    return pid.value or None
+
+
 def key_event(key: str, down: bool) -> bool:
     if key not in KEYS:
         return False
