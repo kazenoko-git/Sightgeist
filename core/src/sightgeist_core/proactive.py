@@ -161,7 +161,8 @@ async def checkin(st: dict, chat: Chat, now: float) -> list[dict]:
         from . import memory
         facts = [f["text"] for f in memory.listed()][:12]
         if facts:
-            parts.append("What you know about the user:\n- " + "\n- ".join(facts))
+            parts.append("What you know about the user, only so you know it (not a schedule, not watches or tasks; "
+                         "don't bring a fact up unless it's about today or tomorrow, and never turn one into a plan or a suggestion):\n- " + "\n- ".join(facts))
     except Exception:
         pass
     clock = time.strftime("%A %d %B, %I:%M %p", time.localtime(now))
