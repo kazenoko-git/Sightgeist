@@ -41,27 +41,62 @@ async function currentRect(): Promise<Rect> {
   const [pos, sz, k] = await Promise.all([win.outerPosition(), win.outerSize(), win.scaleFactor()]);
   return { x: pos.x / k, y: pos.y / k, w: sz.width / k, h: sz.height / k };
 }
-/** Glide the window to a new size and place (ease-out), instead of jumping. */
-async function animateTo(to: Rect, ms = 220) {
-  const from = await currentRect();
-  const start = performance.now();
-  const ease = (t: number) => 1 - Math.pow(1 - t, 3);
-  await new Promise<void>((done) => {
-    const frame = async () => {
-      const t = Math.min(1, (performance.now() - start) / ms), e = ease(t);
-      const r = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e,
-                  w: from.w + (to.w - from.w) * e, h: from.h + (to.h - from.h) * e };
-      await Promise.all([win.setSize(new LogicalSize(Math.round(r.w), Math.round(r.h))),
-                         win.setPosition(new LogicalPosition(Math.round(r.x), Math.round(r.y)))]);
-      if (t < 1) requestAnimationFrame(frame); else done();
-    };
-    requestAnimationFrame(frame);
-  });
+/* ---------- the morph between the pill and the chat window ----------
+ * Resizing a native window frame by frame (two IPC calls a frame) can't be smooth: size and place
+ * land in different frames and the page relays out every step. So the window jumps to its new
+ * size in one step while nothing is drawn, and the motion is a CSS clip on the content, which runs
+ * on the compositor: the pill's outline grows into the window, or the window shrinks into the
+ * pill at the spot it will snap to, with no second slide afterwards. */
+const stage = $<HTMLElement>(".stage");
+const frames = (n: number) => new Promise<void>((done) => {
+  const f = () => (--n <= 0 ? done() : requestAnimationFrame(f));
+  requestAnimationFrame(f);
+});
+/** Move and resize the window in one step while nothing is drawn, so no frame shows it half-way. */
+async function jumpTo(r: Rect) {
+  body.dataset.jump = "";
+  await frames(1);
+  await win.setSize(new LogicalSize(Math.round(r.w), Math.round(r.h)));
+  await win.setPosition(new LogicalPosition(Math.round(r.x), Math.round(r.y)));
+  await frames(2);
 }
-async function placeWindow(pill?: Rect) {
+/** The pill's own outline (the bar) inside the pill window, measured while it is the pill. */
+let barIn = { x: 10, y: 12, w: 424, h: 46, r: 23 };
+function measureBar() {
+  const b = form.getBoundingClientRect();
+  if (b.width > 100) barIn = { x: b.left, y: b.top, w: b.width, h: b.height, r: parseFloat(getComputedStyle(form).borderTopLeftRadius) || 23 };
+}
+const inside = (a: Rect, b: Rect) => a.x >= b.x - 1 && a.y >= b.y - 1 && a.x + a.w <= b.x + b.w + 1 && a.y + a.h <= b.y + b.h + 1;
+const clip = (bar: Rect, win: Rect, r: number) =>
+  `inset(${bar.y - win.y}px ${win.x + win.w - bar.x - bar.w}px ${win.y + win.h - bar.y - bar.h}px ${bar.x - win.x}px round ${r}px)`;
+const EASE = "cubic-bezier(.2, .85, .25, 1)";
+/** Reveal the window: from the pill's outline when the pill sits inside it, else a quick zoom-in. */
+function reveal(from: Rect | null, at: Rect) {
+  delete body.dataset.jump;
+  const r = parseFloat(getComputedStyle(stage).borderTopLeftRadius) || 14;
+  if (from && inside(from, at))
+    stage.animate([{ clipPath: clip(from, at, barIn.r) }, { clipPath: `inset(0px 0px 0px 0px round ${r}px)` }],
+                  { duration: 340, easing: EASE });
+  else stage.animate([{ opacity: 0, transform: "scale(.96)" }, { opacity: 1, transform: "none" }], { duration: 200, easing: EASE });
+}
+/** Where the pill will snap (same six spots as the Rust side), for a pill centred at (cx, cy). */
+async function snapSpot(cx: number, cy: number): Promise<Rect> {
+  const m = await currentMonitor(), k = m?.scaleFactor ?? 1;
+  const mw = (m?.size.width ?? 1440 * k) / k, mh = (m?.size.height ?? 900 * k) / k;
+  const mx = (m?.position.x ?? 0) / k, my = (m?.position.y ?? 0) / k;
+  const xs = [mx + 24, mx + (mw - PILL.w) / 2, mx + mw - PILL.w - 24];
+  const ys = [my + 40, my + mh - PILL.h - 90];
+  let best: Rect = { x: xs[1], y: ys[1], w: PILL.w, h: PILL.h }, d = Infinity;
+  for (const x of xs) for (const y of ys) {
+    const dd = (x + PILL.w / 2 - cx) ** 2 + (y + PILL.h / 2 - cy) ** 2;
+    if (dd < d) { d = dd; best = { x, y, w: PILL.w, h: PILL.h }; }
+  }
+  return best;
+}
+
+async function targetRect(pill?: Rect): Promise<Rect> {
   const p = savedPlace();
   const size = p ?? (wide() ? { w: 820, h: 580 } : { w: 400, h: 560 });
-  await win.setMinSize(null); // set again after the glide, or it would block shrinking
   let x: number, y: number;
   if (p?.x !== undefined && p?.y !== undefined) ({ x, y } = p as Required<Place>);
   else if (!wide() && pill) { x = Math.max(0, pill.x + pill.w / 2 - size.w / 2); y = Math.max(30, pill.y + pill.h - size.h); }
@@ -71,13 +106,18 @@ async function placeWindow(pill?: Rect) {
     const mx = (m?.position.x ?? 0) / k, my = (m?.position.y ?? 0) / k;
     x = mx + (mw - size.w) / 2; y = my + (mh - size.h) / 2;
   }
-  await animateTo({ x, y, w: size.w, h: size.h });
-  await win.setMinSize(wide() ? new LogicalSize(560, 420) : new LogicalSize(320, 320));
+  return { x, y, w: size.w, h: size.h };
 }
 async function toggleWide() {
   await savePlace();
+  await win.setMinSize(null);
+  body.dataset.jump = "";
+  await frames(1);
   if (wide()) { delete body.dataset.wide; showPage("chat"); } else body.dataset.wide = "";
-  await placeWindow();
+  const to = await targetRect();
+  await jumpTo(to);
+  await win.setMinSize(wide() ? new LogicalSize(560, 420) : new LogicalSize(320, 320));
+  reveal(null, to);
   reportBox();
 }
 
@@ -91,34 +131,54 @@ const mode = () => (expanded() ? "persistent" : "cv");
 async function expand() {
   delete body.dataset.nudge;  // the nudge is now in front of them, in the chat
   await invoke("set_persistent", { on: true }); // hides the notes overlay, stops snapping
+  measureBar();
   const pill = await currentRect();
+  const bar = { x: pill.x + barIn.x, y: pill.y + barIn.y, w: barIn.w, h: barIn.h };
+  const to = await targetRect(pill);
+  body.dataset.jump = "";
+  await frames(1);
   body.dataset.expanded = "";
   input.placeholder = "Message Sightgeist";
-  await win.setAlwaysOnTop(false);
-  await win.setResizable(true);
-  await placeWindow(pill);
   // The tutorial isn't finished: always come back to it, however narrow the window.
   const touring = localStorage.getItem("tour") !== "done" && body.dataset.page === "tour";
   showPage(touring ? "tour" : wide() ? body.dataset.page || "chat" : "chat");
-  reportBox();
+  await win.setMinSize(null);
+  await win.setAlwaysOnTop(false);
+  await win.setResizable(true);
+  await jumpTo(to);
   log.scrollTop = log.scrollHeight;
+  reveal(bar, to);
+  await win.setMinSize(wide() ? new LogicalSize(560, 420) : new LogicalSize(320, 320));
+  reportBox();
   input.focus();
 }
 
 async function collapse() {
   await savePlace();
   const r = await currentRect();
-  await win.setMinSize(null);
-  body.dataset.leaving = ""; // content fades while the window shrinks back into the pill
-  await animateTo({ x: r.x + r.w / 2 - PILL.w / 2, y: r.y + r.h - PILL.h, w: PILL.w, h: PILL.h }, 200);
+  // The pill goes to the snap spot nearest the window's bottom middle, where it used to appear.
+  const spot = await snapSpot(r.x + r.w / 2, r.y + r.h - PILL.h / 2);
+  const bar = { x: spot.x + barIn.x, y: spot.y + barIn.y, w: barIn.w, h: barIn.h };
+  const radius = parseFloat(getComputedStyle(stage).borderTopLeftRadius) || 14;
+  const morph = inside(bar, r);
+  body.dataset.leaving = ""; // content fades while the outline shrinks into the pill
+  await stage.animate(morph
+    ? [{ clipPath: `inset(0px 0px 0px 0px round ${radius}px)` }, { clipPath: clip(bar, r, barIn.r) }]
+    : [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "scale(.96)" }],
+    { duration: morph ? 280 : 160, easing: morph ? "cubic-bezier(.4, 0, .2, 1)" : EASE, fill: "forwards" }).finished;
+  body.dataset.jump = "";
+  await frames(1);
+  stage.getAnimations().forEach((a) => a.cancel());
   delete body.dataset.leaving;
   delete body.dataset.expanded;
   input.placeholder = "Control computer";
+  await win.setMinSize(null);
   await win.setResizable(false);
   await win.setAlwaysOnTop(true);
-  await win.setMinSize(null);
-  await win.setSize(new LogicalSize(PILL.w, PILL.h)); // exact pill size, whatever the glide left
-  await invoke("set_persistent", { on: false }); // notes come back, the pill glides to its spot
+  await jumpTo(spot);
+  delete body.dataset.jump;
+  if (!morph) form.animate([{ opacity: 0, transform: "scale(.9)" }, { opacity: 1, transform: "none" }], { duration: 220, easing: EASE });
+  await invoke("set_persistent", { on: false }); // notes come back; the pill is already at its spot
   reportBox();
   input.focus();
 }

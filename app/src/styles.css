@@ -474,3 +474,7 @@ body[data-holding] .mic::before { content: ""; position: absolute; inset: -3px; 
 .btn.small { height: 26px; padding: 0 10px; font-size: 12px; }
 #shortcut-msg { margin: 6px 2px 0; font-size: 12px; color: #ff8a7a; min-height: 0; }
 #shortcut-msg:empty { display: none; }
+
+/* The window is being resized in one step: draw nothing until it has its new size */
+body[data-jump] .stage { opacity: 0 !important; transition: none !important; }
+body[data-jump] * { animation-play-state: paused; }
