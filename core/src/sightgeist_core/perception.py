@@ -131,6 +131,18 @@ def start_front_tracking() -> None:
     threading.Thread(target=_poll_front, daemon=True, name="front-app").start()
 
 
+def _find_web(window, budget: int = 400):
+    """The page inside a browser window (its AXWebArea), found breadth-first, or None."""
+    queue, n = [window], 0
+    while queue and n < budget:
+        el = queue.pop(0)
+        n += 1
+        if (_attr(el, "AXRole") or "") == "AXWebArea":
+            return el
+        queue.extend(_attr(el, "AXChildren") or [])
+    return None
+
+
 def frontmost_app():
     """The app the user is using, skipping Sightgeist itself."""
     pid = _last_used["pid"]
@@ -213,12 +225,14 @@ class Screen:
             x, y, w, h = f
             return w >= 4 and h >= 4 and x + w > 0 and y + h > 0 and x < screen_w and y < screen_h
 
-        def walk(el, depth: int) -> None:
+        def walk(el, depth: int, skip=None) -> None:
             nonlocal seen
             if depth > MAX_DEPTH or seen > MAX_NODES or len(found) >= min(MAX_ELEMENTS, walk_limit[0]):
                 return
             seen += 1
             role = _attr(el, "AXRole") or ""
+            if skip is not None and role == "AXWebArea" and CFEqual(el, skip):
+                return  # already read first
             if role in CLICKABLE or role in EDITABLE or role in TEXTUAL:
                 f = _frame(el)
                 if f and visible(f):
@@ -232,12 +246,17 @@ class Screen:
                     else:
                         found.append(Element(len(found) + 1, role, label, value, *f, ref=el))
             for child in _attr(el, "AXChildren") or []:
-                walk(child, depth + 1)
+                walk(child, depth + 1, skip)
 
         # the menu bar is useful too ("File", "Edit", ...), but only its top level
         menubar = _attr(root, "AXMenuBar")
         if window is not None:
-            walk(window, 0)
+            # A browser: the page comes first. Its own sidebar and toolbars (40 tabs in Zen or Arc)
+            # would otherwise fill the element cap before a single field of the form you're on.
+            web = _find_web(window)
+            if web is not None:
+                walk(web, 0)
+            walk(window, 0, web)
         # Other windows of the same app too (a browser's little popup window, a dialog, a palette):
         # what the user points at is often in one of those, not the focused one.
         # Only small ones, and only a few elements each: full-size windows behind the front one just
