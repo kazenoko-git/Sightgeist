@@ -231,12 +231,13 @@ class SightgeistAgent:
         if not last.get("_screen"):
             last["content"] = (last["content"] or "") + "\n\nScreen now:\n" + screen
             last["_screen"] = True
-        # Like the app: the last 3 screens stay, so it can see what its last moves changed (with
-        # only the newest it repeated clicks it couldn't see the effect of); older ones go.
-        shown = [m for m in self.msgs if m.get("_screen")]
-        for m in shown[:-3]:
-            m["content"] = m["content"].split("\n\nScreen now:\n")[0]
-            m["_screen"] = False
+        # Like the app: every screen stays, so it sees what its moves changed (with only the newest it
+        # repeated clicks), and the history only grows at the end, so the cache serves ~90% of it.
+        # Past ~45K tokens drop all but the newest (one cache miss, no overflow).
+        if sum(len(m.get("content") or "") for m in self.msgs) > 160_000:
+            for m in self.msgs[:-1]:
+                if m.get("_screen") and "\n\nScreen now:\n" in (m.get("content") or ""):
+                    m["content"] = m["content"].split("\n\nScreen now:\n")[0] + "\n\n(older screen removed)"
         clean = [{k: v for k, v in m.items() if k != "_screen"} for m in self.msgs]
         body = {"model": self.model, "messages": [{"role": "system", "content": self._sys}] + clean,
                 "tools": self.tools, "tool_choice": "auto", "max_tokens": 2000}

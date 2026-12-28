@@ -966,13 +966,13 @@ class Agent:
         seen_at: dict[int, str] = {}  # turn index -> the screen that was shown with that message
 
         def with_screen(system: dict, past: list, turn: list) -> list:
-            """The fixed system prompt, the history, and the screens of the last 3 steps on the
-            messages they came with (never stored), so it sees what its last moves changed; with
-            only the newest it repeated clicks it couldn't see the effect of. Each call starts with
-            most of the previous call's exact prefix, so the cache still serves it."""
+            """The fixed system prompt, the history, and every screen of this task on the message it
+            came with (never stored). It sees what its moves changed (with only the newest screen it
+            repeated clicks), and the prompt only grows at the end, so the cache serves ~90% of it
+            (cached tokens cost ~1/50th). Past ~160K characters, older screens go."""
             seen_at[len(turn) - 1] = system["_live"]
-            for i in sorted(seen_at)[:-3]:
-                del seen_at[i]
+            while len(seen_at) > 1 and sum(len(v) for v in seen_at.values()) > 160_000:
+                del seen_at[min(seen_at)]
             out = []
             for i, m in enumerate(turn):
                 if i in seen_at:
