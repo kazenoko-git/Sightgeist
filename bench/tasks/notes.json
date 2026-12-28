@@ -1,0 +1,14 @@
+[
+ {"id": "notes-01", "app": "notes", "tier": 1, "steps": 3,
+  "prompt": "Make a new note titled Groceries.",
+  "setup": {"notes": [{"title": "Ideas", "body": "pill snapping"}]},
+  "check": "const n = s.notes.notes.find(n => n.title.trim().toLowerCase() === 'groceries'); return {pass: !!n, note: n ? 'made' : 'no Groceries note'};"},
+ {"id": "notes-02", "app": "notes", "tier": 2, "steps": 4,
+  "prompt": "In my Trip note, add a line saying 'book train tickets', then pin that note.",
+  "setup": {"notes": [{"title": "Work", "body": "standup at 10"}, {"title": "Trip", "body": "Goa in Feb\npack sunscreen"}, {"title": "Books", "body": ""}]},
+  "check": "const n = s.notes.notes.find(n => n.title === 'Trip'); if (!n) return {pass: false, note: 'Trip note gone'}; const line = /book train tickets/i.test(n.body), kept = /Goa in Feb/.test(n.body); return {pass: line && kept && n.pinned, partial: (line + kept + n.pinned) / 3, note: `line ${line}, kept ${kept}, pinned ${n.pinned}`};"},
+ {"id": "notes-03", "app": "notes", "tier": 3, "steps": 9,
+  "prompt": "Delete every note that's empty, and rename 'Untitled' notes that have text to their first line.",
+  "setup": {"notes": [{"title": "Plan", "body": "ship v0.4"}, {"title": "", "body": ""}, {"title": "", "body": "Call Ravi\nabout the venue"}, {"title": "Empty one", "body": ""}, {"title": "", "body": ""}]},
+  "check": "const ns = s.notes.notes; const empty = ns.filter(n => !n.body.trim()).length; const ravi = ns.find(n => /Call Ravi/.test(n.body)); const plan = ns.find(n => n.title === 'Plan'); const ok = empty === 0 && ravi && ravi.title.trim() === 'Call Ravi' && plan; return {pass: !!ok, partial: ((empty === 0) + !!(ravi && ravi.title.trim() === 'Call Ravi') + !!plan) / 3, note: `empty left ${empty}, ravi title '${ravi?.title}', plan kept ${!!plan}`};"}
+]

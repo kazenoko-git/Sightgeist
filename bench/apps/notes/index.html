@@ -1,0 +1,51 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Jotter — Notes</title>
+<style>
+body{margin:0;font:14px -apple-system,system-ui,sans-serif;display:flex;height:100vh;background:#faf8f3;color:#222}
+aside{width:280px;border-right:1px solid #e4dfd3;display:flex;flex-direction:column;background:#f3efe5}
+aside header{display:flex;gap:8px;padding:12px}
+aside input{flex:1;padding:7px 9px;border:1px solid #d8d1bf;border-radius:7px;background:#fff}
+button{font:inherit;border:1px solid #d8d1bf;background:#fff;border-radius:7px;padding:6px 11px;cursor:pointer}
+#list{flex:1;overflow:auto}
+.item{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #e4dfd3;border-radius:0;padding:10px 14px;background:transparent}
+.item[aria-selected=true]{background:#ffe9a8}
+.item small{display:block;color:#857c66;margin-top:2px}
+main{flex:1;display:flex;flex-direction:column;padding:18px 26px;gap:10px}
+main input{font-size:22px;font-weight:600;border:0;background:transparent;outline:none}
+textarea{flex:1;border:0;background:transparent;font:15px/1.6 inherit;resize:none;outline:none}
+.bar{display:flex;gap:8px}
+</style></head><body>
+<aside><header><input id="q" placeholder="Search notes" aria-label="Search notes"><button id="new" data-bench="new">New note</button></header>
+<div id="list" role="list"></div></aside>
+<main><div class="bar"><button id="pin" aria-label="Pin note">📌 Pin</button><button id="del" aria-label="Delete note">🗑 Delete</button></div>
+<input id="title" aria-label="Note title"><textarea id="body" aria-label="Note body"></textarea></main>
+<script src="../_kit.js"></script>
+<script>
+let notes = [], cur = null, q = "";
+const $ = s => document.querySelector(s);
+function render() {
+  const list = $("#list"); list.innerHTML = "";
+  const shown = notes.filter(n => !q || (n.title + " " + n.body).toLowerCase().includes(q.toLowerCase()))
+                     .sort((a, b) => (b.pinned - a.pinned) || (b.t - a.t));
+  for (const n of shown) {
+    const b = document.createElement("button"); b.className = "item"; b.setAttribute("role", "listitem");
+    b.setAttribute("aria-selected", n.id === cur); b.innerHTML = (n.pinned ? "📌 " : "") + (n.title || "Untitled") + `<small>${n.body.slice(0, 40)}</small>`;
+    b.onclick = () => { cur = n.id; render(); }; list.append(b);
+  }
+  const c = notes.find(n => n.id === cur);
+  $("#title").value = c ? c.title : ""; $("#body").value = c ? c.body : "";
+  $("#title").disabled = $("#body").disabled = !c;
+}
+$("#new").onclick = () => { const n = {id: Date.now(), title: "", body: "", pinned: false, t: Date.now()}; notes.push(n); cur = n.id; render(); $("#title").focus(); };
+$("#title").oninput = e => { const c = notes.find(n => n.id === cur); if (c) { c.title = e.target.value; c.t = Date.now(); render(); $("#title").focus(); } };
+$("#body").oninput = e => { const c = notes.find(n => n.id === cur); if (c) { c.body = e.target.value; c.t = Date.now(); } };
+$("#body").onblur = render;
+$("#pin").onclick = () => { const c = notes.find(n => n.id === cur); if (c) { c.pinned = !c.pinned; render(); } };
+$("#del").onclick = () => { notes = notes.filter(n => n.id !== cur); cur = null; render(); };
+$("#q").oninput = e => { q = e.target.value; render(); };
+benchKit.register("notes", {
+  state: () => ({notes: notes.map(({title, body, pinned}) => ({title, body, pinned})), open: notes.find(n => n.id === cur)?.title ?? null}),
+  load: s => { notes = s.notes.map((n, i) => ({...n, id: i + 1, t: i})); render(); },
+  setup: cfg => { notes = (cfg.notes || []).map((n, i) => ({pinned: false, body: "", ...n, id: i + 1, t: i})); cur = null; render(); },
+});
+render();
+</script></body></html>
