@@ -696,6 +696,14 @@ const send = connectCore((e) => {
       renderAccount();
       if (tourOn()) { renderTour(); if (account.signed_in && tourAt === "account") tourNext(); }
       break;
+    case "history": {  // at launch: the account's recent conversation, if this window's chat is still empty
+      if (log.querySelector(".msg")) break;
+      for (const m of (e as any).messages as { role: "user" | "assistant"; text: string; kind: string; title: string; device: string }[]) {
+        if (m.kind === "nudge") bubble("assistant", m.title ? `**${m.title}**\n\n${m.text}` : m.text);
+        else bubble(m.role, m.text, m.role === "user" && m.device && !["mac", "windows", "app"].includes(m.device) ? "phone" : undefined);
+      }
+      break;
+    }
     case "cloud_message":  // said on the phone or the web: the same conversation shows here
       bubble((e as any).role, (e as any).text, (e as any).role === "user" ? "phone" : undefined);
       break;

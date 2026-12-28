@@ -4,6 +4,7 @@ export type CoreEvent =
   | { type: "status"; state: "thinking" | "idle" }
   | { type: "transcript"; text: string; language: string }
   | { type: "reply"; text: string; after_tools: boolean; spoken: boolean; shown: boolean; background?: boolean }
+  | { type: "history"; messages: unknown[] }
   | { type: "background"; state: "running" | "done"; title: string; files?: string[] }
   | { type: "draw"; mark: import("./marks").Mark }
   | { type: "update"; patch: import("./marks").MarkPatch }
