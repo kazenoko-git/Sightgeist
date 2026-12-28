@@ -1,0 +1,852 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Inbox - Inkwell Mail</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:#f6f8fc;color:#1f1f1f;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+svg{width:20px;height:20px;fill:currentColor;flex:none}
+input,textarea,select{font:inherit;color:inherit}
+.top{position:fixed;top:0;left:0;right:0;height:64px;display:flex;align-items:center;gap:8px;padding:0 16px 0 12px}
+.ib{width:40px;height:40px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#444746}
+.ib:hover{background:#1f1f1f14}
+.ib svg{width:20px;height:20px}
+.logo{display:flex;align-items:center;gap:8px;width:200px;font-size:22px;color:#444746;letter-spacing:-.3px;padding-left:4px}
+.logo .drop{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,#5b5bd6,#2a2a8f);display:flex;align-items:center;justify-content:center}
+.logo .drop svg{fill:#fff;width:20px;height:20px}
+.logo b{font-weight:600;color:#1f1f1f}
+.search{flex:0 1 720px;height:48px;border-radius:24px;background:#e9eef6;display:flex;align-items:center;padding:0 6px;gap:4px}
+.search:focus-within{background:#fff;box-shadow:0 1px 3px #0003}
+.search input{flex:1;border:0;outline:0;background:transparent;font-size:16px}
+.top .right{margin-left:auto;display:flex;align-items:center;gap:4px}
+.avatar{width:32px;height:32px;border-radius:50%;background:#7b4bc4;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;margin-left:8px}
+nav{position:fixed;top:64px;left:0;bottom:0;width:256px;overflow-y:auto;padding:4px 16px 24px 8px}
+.compose-btn{display:flex;align-items:center;gap:12px;height:56px;padding:0 24px 0 18px;border-radius:16px;background:#c2e7ff;font-weight:600;margin:4px 0 16px 0}
+.compose-btn:hover{box-shadow:0 1px 3px #0003}
+.compose-btn svg{width:24px;height:24px}
+.f{display:flex;align-items:center;gap:16px;width:100%;height:32px;padding:0 12px 0 20px;border-radius:0 16px 16px 0;text-align:left}
+.f:hover{background:#e3e3e3}
+.f[aria-current=page]{background:#d3e3fd;font-weight:700}
+.f .n{margin-left:auto;font-size:12px;font-weight:700}
+.navh{display:flex;align-items:center;justify-content:space-between;padding:14px 4px 4px 20px;font-size:16px;font-weight:500}
+.dot{width:12px;height:12px;border-radius:3px;flex:none;margin:0 4px}
+main{position:fixed;top:64px;left:256px;right:16px;bottom:16px;background:#fff;border-radius:16px;display:flex;flex-direction:column;overflow:hidden}
+.tb{display:flex;align-items:center;gap:2px;height:48px;padding:0 8px 0 12px;flex:none;border-bottom:1px solid #f0f0f0}
+.tb .grow{flex:1}
+.tb .count{color:#5e5e5e;font-size:12px;padding:0 12px}
+.tb .selinfo{color:#0b57d0;font-size:13px;margin-left:8px}
+.cbx{width:18px;height:18px;margin:0 11px;accent-color:#0b57d0;cursor:pointer}
+.tabs{display:flex;border-bottom:1px solid #f0f0f0;flex:none}
+.tabs .tab{display:flex;align-items:center;gap:14px;height:56px;width:250px;padding:0 16px;color:#444746;font-weight:500;border-bottom:3px solid transparent}
+.tabs .tab[aria-selected=true]{color:#0b57d0;border-color:#0b57d0}
+#list{flex:1;overflow-y:auto}
+.row{display:flex;align-items:center;height:40px;border-bottom:1px solid #f0f0f0;padding:0 8px 0 4px;background:#f2f6fc;position:relative}
+.row.unread{background:#fff}
+.row:hover{box-shadow:inset 1px 0 0 #dadce0,inset -1px 0 0 #dadce0,0 1px 2px #3c40434d;z-index:1}
+.row.sel{background:#c2dbff}
+.star{width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#a0a0a0}
+.star:hover{background:#0000000f}
+.star[aria-pressed=true]{color:#f4b400}
+.open{flex:1;display:flex;align-items:center;gap:12px;height:100%;min-width:0;text-align:left;padding-left:6px}
+.open .who{width:200px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.open .who small{color:#5e5e5e;font-size:12px}
+.open .subj{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#5e5e5e}
+.open .subj b{color:#1f1f1f;font-weight:400}
+.unread .open .who,.unread .open .subj b,.unread .open .date{font-weight:700}
+.open .date{width:72px;text-align:right;font-size:12px;flex:none;color:#5e5e5e}
+.unread .open .date{color:#1f1f1f}
+.chip{display:inline-flex;align-items:center;height:18px;padding:0 6px;border-radius:4px;font-size:12px;margin-right:6px;color:#1f1f1f;background:#dddddd;vertical-align:1px}
+.att{color:#5e5e5e}
+.hoveracts{position:absolute;right:8px;top:4px;display:none;background:inherit;gap:2px}
+.row:hover .hoveracts{display:flex}
+.row:hover .date{visibility:hidden}
+.empty{padding:60px;text-align:center;color:#5e5e5e}
+/* thread */
+#thread{flex:1;overflow-y:auto;padding:0 0 40px}
+.th-subj{display:flex;align-items:center;gap:10px;padding:20px 24px 8px 72px;font-size:22px}
+.th-subj .chip button{margin-left:4px;font-size:12px;line-height:1}
+.msg{display:flex;gap:12px;padding:12px 24px 8px 16px;border-bottom:1px solid #f0f0f0}
+.msg .av{width:40px;height:40px;border-radius:50%;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:600;flex:none}
+.msg .body{flex:1;min-width:0}
+.msg .hd{display:flex;align-items:baseline;gap:6px}
+.msg .hd b{font-weight:700}
+.msg .hd .em{color:#5e5e5e;font-size:12px}
+.msg .hd .dt{margin-left:auto;color:#5e5e5e;font-size:12px}
+.msg .to{color:#5e5e5e;font-size:12px}
+.msg .text{margin-top:12px}
+.msg .text p{margin:0;min-height:1.45em}
+.msg.collapsed{cursor:pointer}
+.msg.collapsed .snip{color:#5e5e5e;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.atts{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap}
+.attc{width:200px;border:1px solid #dadce0;border-radius:8px;padding:10px 12px;display:flex;gap:10px;align-items:center}
+.attc .ext{width:30px;height:36px;border-radius:4px;background:#ea4335;color:#fff;font-size:8.5px;font-weight:700;display:flex;align-items:flex-end;justify-content:center;padding-bottom:4px;flex:none}
+.attc .ext.xlsx{background:#188038}.attc .ext.jpg{background:#9334e6}.attc .ext.key,.attc .ext.docx{background:#1a73e8}
+.attc .nm{font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.attc .sz{font-size:11px;color:#5e5e5e}
+.replybar{display:flex;gap:12px;padding:16px 24px 0 72px}
+.pillbtn{display:flex;align-items:center;gap:8px;height:40px;padding:0 20px 0 16px;border:1px solid #747775;border-radius:20px;font-weight:500;color:#444746}
+.pillbtn:hover{background:#f2f2f2}
+/* popovers */
+.pop{position:fixed;background:#fff;border-radius:8px;box-shadow:0 4px 16px #0004;padding:8px 0;z-index:70;min-width:240px}
+.pop h5{margin:4px 16px 6px;font-size:13px;font-weight:500;color:#444746}
+.pop input.filter{margin:0 16px 6px;width:calc(100% - 32px);border:0;border-bottom:1px solid #ccc;padding:4px 0;outline:0}
+.pop label{display:flex;align-items:center;gap:10px;padding:5px 16px;cursor:pointer}
+.pop label:hover,.pop .mi:hover{background:#f2f2f2}
+.pop label input{width:16px;height:16px;margin:0;accent-color:#0b57d0}
+.pop .mi{display:block;width:100%;text-align:left;padding:7px 16px}
+.pop hr{border:0;border-top:1px solid #e5e5e5;margin:6px 0}
+/* compose */
+#compose{position:fixed;right:24px;bottom:0;width:580px;height:560px;background:#fff;border-radius:12px 12px 0 0;box-shadow:0 8px 28px #0005;display:none;flex-direction:column;z-index:60}
+#compose.on{display:flex}
+#compose.min{height:44px}
+#compose.min .cbody{display:none}
+.chead{display:flex;align-items:center;height:44px;padding:0 8px 0 16px;background:#f2f6fc;border-radius:12px 12px 0 0;font-weight:500;flex:none}
+.chead .grow{flex:1}
+.chead .ib{width:32px;height:32px}
+.cbody{flex:1;display:flex;flex-direction:column;padding:0 16px;min-height:0}
+.fld{display:flex;align-items:center;border-bottom:1px solid #f0f0f0;min-height:40px;position:relative}
+.fld span.l{color:#5e5e5e;width:44px}
+.fld input{flex:1;border:0;outline:0;height:38px;background:transparent}
+.fld .ccb{color:#444746;padding:4px 6px;border-radius:4px}
+.fld .ccb:hover{text-decoration:underline}
+.sugg{position:absolute;left:40px;top:38px;width:400px;background:#fff;box-shadow:0 4px 16px #0004;border-radius:8px;padding:6px 0;z-index:5}
+.sugg button{display:flex;flex-direction:column;align-items:flex-start;width:100%;padding:6px 14px;text-align:left}
+.sugg button:hover,.sugg button.hl{background:#f2f2f2}
+.sugg small{color:#5e5e5e}
+#cBody{flex:1;border:0;outline:0;resize:none;padding:12px 0;line-height:1.5;min-height:0}
+.catts{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0}
+.catt{display:flex;align-items:center;gap:6px;background:#f2f2f2;border-radius:6px;padding:4px 4px 4px 10px;font-size:13px;font-weight:500;color:#0b57d0}
+.catt button{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#444}
+.catt svg{width:14px;height:14px}
+.cfoot{display:flex;align-items:center;gap:6px;height:60px;flex:none}
+.send{height:36px;padding:0 24px;border-radius:18px;background:#0b57d0;color:#fff;font-weight:600}
+.send:hover{background:#0a4ab0;box-shadow:0 1px 3px #0004}
+.cfoot .grow{flex:1}
+/* modal */
+#modal{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;z-index:90}
+#modal.on{display:flex}
+.dlg{background:#fff;border-radius:16px;box-shadow:0 8px 40px #0005;padding:20px 24px;width:420px}
+.dlg h2{margin:0 0 14px;font-size:20px;font-weight:500}
+.dlg .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+.tbtn{height:36px;padding:0 16px;border-radius:18px;color:#0b57d0;font-weight:600}
+.tbtn:hover{background:#0b57d014}
+.tbtn.fill{background:#0b57d0;color:#fff}
+.dlg input.txt{width:100%;border:1px solid #747775;border-radius:4px;height:40px;padding:0 12px;outline:0}
+.dlg input.txt:focus{border:2px solid #0b57d0;padding:0 11px}
+.picker{width:720px;padding:0;overflow:hidden}
+.picker header{display:flex;align-items:center;padding:16px 16px 12px 24px;font-size:20px;border-bottom:1px solid #e5e5e5}
+.picker header .grow{flex:1}
+.picker .pbody{display:flex;height:520px}
+.picker aside{width:180px;border-right:1px solid #e5e5e5;padding:12px 0}
+.picker aside div{padding:8px 20px;color:#444746}
+.picker aside div.on{background:#e8f0fe;color:#0b57d0;font-weight:600;border-radius:0 16px 16px 0;margin-right:12px}
+.picker .files{flex:1;overflow-y:auto}
+.frow{display:flex;align-items:center;gap:12px;padding:8px 20px;border-bottom:1px solid #f2f2f2;cursor:pointer}
+.frow:hover{background:#f6f6f6}
+.frow.sel{background:#e8f0fe}
+.frow input{width:16px;height:16px;margin:0;accent-color:#0b57d0}
+.frow .ext{width:26px;height:32px;border-radius:3px;background:#ea4335;color:#fff;font-size:7.5px;font-weight:700;display:flex;align-items:flex-end;justify-content:center;padding-bottom:3px;flex:none}
+.frow .ext.xlsx{background:#188038}.frow .ext.jpg{background:#9334e6}.frow .ext.key,.frow .ext.docx{background:#1a73e8}
+.frow .nm{flex:1;font-weight:500}
+.frow .meta{width:110px;color:#5e5e5e;font-size:12px}
+.picker footer{display:flex;align-items:center;gap:8px;padding:12px 16px;border-top:1px solid #e5e5e5}
+.picker footer .grow{flex:1;color:#5e5e5e;font-size:13px;padding-left:8px}
+/* settings */
+#settings{flex:1;overflow-y:auto;padding:0 0 40px}
+.stabs{display:flex;gap:4px;padding:0 24px;border-bottom:1px solid #e5e5e5}
+.stabs button{height:44px;padding:0 16px;color:#444746;font-weight:500;border-bottom:3px solid transparent}
+.stabs button[aria-selected=true]{color:#0b57d0;border-color:#0b57d0}
+.srow{display:flex;gap:24px;padding:20px 24px;border-bottom:1px solid #eee}
+.srow > .k{width:220px;flex:none;font-weight:600}
+.srow > .k small{display:block;font-weight:400;color:#5e5e5e;margin-top:4px}
+.srow .v{flex:1;max-width:640px}
+.srow label{display:flex;align-items:center;gap:8px;margin:4px 0}
+.srow textarea{width:100%;height:96px;border:1px solid #c7c7c7;border-radius:6px;padding:8px 10px;resize:vertical;outline:0}
+.srow input.txt{border:1px solid #c7c7c7;border-radius:6px;height:34px;padding:0 10px;outline:0;width:240px}
+.srow input.txt.wide{width:100%}
+.srow textarea:focus,.srow input.txt:focus{border-color:#0b57d0;box-shadow:0 0 0 1px #0b57d0}
+.vgrid{display:grid;grid-template-columns:100px 1fr;gap:10px 12px;align-items:center;margin-top:10px}
+.vgrid .lab{color:#444746}
+.savebar{display:flex;gap:12px;padding:24px}
+.savebar .pri{height:36px;padding:0 20px;border-radius:18px;background:#0b57d0;color:#fff;font-weight:600}
+.savebar .sec{height:36px;padding:0 20px;border-radius:18px;border:1px solid #747775;color:#0b57d0;font-weight:600}
+.ltable{width:100%;border-collapse:collapse;max-width:700px}
+.ltable td{padding:10px 8px;border-bottom:1px solid #eee}
+#toast{position:fixed;left:24px;bottom:24px;background:#1f1f1f;color:#f2f2f2;padding:14px 20px;border-radius:6px;display:none;z-index:100;gap:24px;align-items:center}
+#toast.on{display:flex}
+#toast button{color:#a8c7fa;font-weight:600}
+.banner{margin:12px 24px 0;padding:10px 16px;background:#fef7e0;border-radius:8px;color:#5c4400;display:flex;align-items:center;gap:12px}
+.banner .grow{flex:1}
+</style></head><body>
+<header class="top">
+  <button class="ib" id="menuBtn" aria-label="Main menu"></button>
+  <div class="logo"><span class="drop" aria-hidden="true"></span><span><b>Inkwell</b> Mail</span></div>
+  <form class="search" id="searchForm" role="search"><button type="submit" class="ib" id="searchGo" aria-label="Search mail"></button><input id="q" placeholder="Search mail" aria-label="Search mail" autocomplete="off"><button type="button" class="ib" id="qClear" aria-label="Clear search" style="display:none"></button></form>
+  <div class="right"><button class="ib" id="helpBtn" aria-label="Support"></button><button class="ib" id="gearBtn" aria-label="Settings" data-act="settings"></button><div class="avatar" role="button" tabindex="0" aria-label="Account: Sam Rivera (sam.rivera@inkwell.mail)">S</div></div>
+</header>
+<nav id="nav" aria-label="Folders"></nav>
+<main id="main"></main>
+<section id="compose" role="dialog" aria-label="Compose"></section>
+<div id="modal"></div>
+<div id="toast" role="status"></div>
+<script src="../_kit.js"></script>
+<script>
+const P = {
+  menu:"M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z",
+  search:"M15.5 14h-.79l-.28-.27A6.47 6.47 0 0016 9.5 6.5 6.5 0 109.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z",
+  close:"M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
+  gear:"M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.49.49 0 00-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6A3.6 3.6 0 1112 8.4a3.6 3.6 0 010 7.2z",
+  help:"M11 18h2v-2h-2v2zm1-16a10 10 0 100 20 10 10 0 000-20zm0 18a8 8 0 110-16 8 8 0 010 16zm0-14a4 4 0 00-4 4h2a2 2 0 114 0c0 2-3 1.75-3 5h2c0-2.25 3-2.5 3-5a4 4 0 00-4-4z",
+  pen:"M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 000-1.41l-2.34-2.34a1 1 0 00-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
+  inbox:"M19 3H4.99C3.88 3 3.01 3.89 3.01 5L3 19c0 1.1.88 2 1.99 2H19c1.1 0 2-.9 2-2V5c0-1.11-.9-2-2-2zm0 12h-4c0 1.66-1.35 3-3 3s-3-1.34-3-3H4.99V5H19v10z",
+  star:"M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z",
+  starO:"M22 9.24l-7.19-.62L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21 12 17.27 18.18 21l-1.63-7.03L22 9.24zM12 15.4l-3.76 2.27 1-4.28-3.32-2.88 4.38-.38L12 6.1l1.71 4.04 4.38.38-3.32 2.88 1 4.28L12 15.4z",
+  send:"M2.01 21L23 12 2.01 3 2 10l15 2-15 2z",
+  draft:"M6 2a2 2 0 00-1.99 2L4 20c0 1.1.89 2 1.99 2H18a2 2 0 002-2V8l-6-6H6zm7 7V3.5L18.5 9H13z",
+  archive:"M20.54 5.23l-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5L6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z",
+  spam:"M15.73 3H8.27L3 8.27v7.46L8.27 21h7.46L21 15.73V8.27L15.73 3zM12 17.3a1.3 1.3 0 110-2.6 1.3 1.3 0 010 2.6zm1-4.3h-2V7h2v6z",
+  trash:"M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
+  label:"M17.63 5.84C17.27 5.33 16.67 5 16 5L5 5.01C3.9 5.01 3 5.9 3 7v10c0 1.1.9 1.99 2 1.99L16 19c.67 0 1.27-.33 1.63-.84L22 12l-4.37-6.16z",
+  unread:"M20 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z",
+  read:"M21.99 8c0-.72-.37-1.35-.94-1.7L12 1 2.95 6.3C2.38 6.65 2 7.28 2 8v10c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2l-.01-10zM12 13L3.74 7.84 12 3l8.26 4.84L12 13z",
+  reply:"M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z",
+  replyAll:"M7 8V5l-7 7 7 7v-3l-4-4 4-4zm6 1V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z",
+  fwd:"M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z",
+  back:"M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z",
+  attach:"M16.5 6v11.5a4 4 0 01-8 0V5a2.5 2.5 0 015 0v10.5a1 1 0 01-2 0V6H10v9.5a2.5 2.5 0 005 0V5a4 4 0 00-8 0v12.5a5.5 5.5 0 0011 0V6h-1.5z",
+  min:"M6 19h12v2H6z",
+  move:"M20 6h-8l-2-2H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2zm-6 12v-3h-4v-4h4V8l5 5-5 5z",
+  refresh:"M17.65 6.35A7.96 7.96 0 0012 4a8 8 0 108 8h-2a6 6 0 11-1.78-4.22L13 11h7V4l-2.35 2.35z",
+  vert:"M12 8a2 2 0 100-4 2 2 0 000 4zm0 2a2 2 0 100 4 2 2 0 000-4zm0 6a2 2 0 100 4 2 2 0 000-4z",
+  plus:"M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
+  drop:"M12 2c-5.33 4.55-8 8.48-8 11.8 0 4.98 3.8 8.2 8 8.2s8-3.22 8-8.2c0-3.32-2.67-7.25-8-11.8z",
+  restore:"M13 3a9 9 0 00-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.95 8.95 0 0013 21a9 9 0 000-18z",
+};
+const ic = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+document.getElementById("menuBtn").innerHTML = ic("menu");
+document.querySelector(".logo .drop").innerHTML = ic("drop");
+document.getElementById("searchGo").innerHTML = ic("search");
+document.getElementById("qClear").innerHTML = ic("close");
+document.getElementById("helpBtn").innerHTML = ic("help");
+document.getElementById("gearBtn").innerHTML = ic("gear");
+
+// ---------- seed data (deterministic) ----------
+const ME = {name:"Sam Rivera", email:"sam.rivera@inkwell.mail"};
+const C = {
+  priya:{name:"Priya Sharma",email:"priya@northwind.io",color:"#d93025"},
+  ravi:{name:"Ravi Menon",email:"ravi@menonfamily.in",color:"#188038"},
+  hr:{name:"Northwind People Team",email:"people@northwind.io",color:"#1a73e8"},
+  daniel:{name:"Daniel Okafor",email:"daniel.okafor@northwind.io",color:"#e37400"},
+  anika:{name:"Anika Rao",email:"anika.rao@northwind.io",color:"#9334e6"},
+  tom:{name:"Tom Becker",email:"tom.becker@beckerlets.com",color:"#5f6368"},
+  meera:{name:"Meera Iyer",email:"meera@gardenhall.in",color:"#c5221f"},
+  elena:{name:"Elena Rivera",email:"elena.rivera@inkwell.mail",color:"#b80672"},
+  byte:{name:"The Morning Byte",email:"hello@morningbyte.news",color:"#6d4c41"},
+  bank:{name:"Harbor Bank",email:"news@harborbank.com",color:"#0b5394"},
+  bankal:{name:"Harbor Bank Alerts",email:"alerts@harborbank.com",color:"#0b5394"},
+  shop:{name:"Shopwise",email:"orders@shopwise.com",color:"#f29900"},
+  sky:{name:"SkyJet",email:"bookings@skyjet.travel",color:"#007b83"},
+  code:{name:"CodeHub",email:"noreply@codehub.dev",color:"#24292f"},
+  promo:{name:"Prize Desk",email:"winner@luckycruise.biz",color:"#888"},
+  me:{...ME,color:"#7b4bc4"},
+};
+const CONTACTS = ["priya","ravi","hr","daniel","anika","tom","meera","elena"];
+const FILES = [
+  {name:"Payslip_Nov_2026.pdf",size:"84 KB",mod:"Dec 26, 2026",folder:"Documents"},
+  {name:"Payslip_Oct_2026.pdf",size:"83 KB",mod:"Nov 26, 2026",folder:"Documents"},
+  {name:"Payslip_Sep_2026.pdf",size:"83 KB",mod:"Oct 27, 2026",folder:"Documents"},
+  {name:"Form16_FY2025-26.pdf",size:"212 KB",mod:"Jun 14, 2026",folder:"Documents"},
+  {name:"Lease_Agreement_2026.pdf",size:"1.2 MB",mod:"Jan 3, 2026",folder:"Documents"},
+  {name:"Design-review-Q4.key",size:"18.4 MB",mod:"Dec 27, 2026",folder:"Work"},
+  {name:"Q1-planning-draft.docx",size:"56 KB",mod:"Dec 27, 2026",folder:"Work"},
+  {name:"venue-shortlist.xlsx",size:"22 KB",mod:"Dec 27, 2026",folder:"Downloads"},
+  {name:"IMG_2041.jpg",size:"3.1 MB",mod:"Dec 24, 2026",folder:"Photos"},
+  {name:"IMG_2042.jpg",size:"2.9 MB",mod:"Dec 24, 2026",folder:"Photos"},
+];
+const ATT_SIZE = {"venue-shortlist.xlsx":"22 KB","SJ482-eticket.pdf":"148 KB","Statement_Dec_2026.pdf":"96 KB","design-review-notes.docx":"41 KB"};
+const m = (who, date, body, extra = {}) => ({from:who, date, body, to:extra.to || ["me"], cc:extra.cc || [], attachments:extra.att || []});
+function seedThreads() {
+  const T = [
+    {id:"t1",subject:"Q1 planning — agenda + pre-read",labels:["Work"],unread:true,msgs:[m("daniel","2026-12-28T08:12",
+      "Hi Sam,\n\nQ1 planning is on Wednesday at 10:00 in the big room.\nAgenda:\n1. Wins and misses from Q4 (15 min)\n2. Roadmap bets for Q1 (45 min)\n3. Hiring plan (20 min)\n\nPlease read the planning draft before then and bring your top 3 bets.\n\nThanks,\nDaniel",{cc:["anika"]})]},
+    {id:"t2",subject:"Slides for Thursday's review",labels:["Work"],unread:true,msgs:[m("priya","2026-12-28T07:40",
+      "Hey Sam,\n\nCould you send me the slides for Thursday's design review\nwhen you get a chance? I want to add the metrics page before\nwe share it with Daniel.\n\nThanks!\nPriya")]},
+    {id:"t3",subject:"Venue shortlist 🏛️",labels:[],unread:true,msgs:[m("ravi","2026-12-27T21:05",
+      "Hey!\n\nHere's the shortlist from this week's calls. Prices are for\n150 guests, all-inclusive (food + decor):\n\n• The Garden Hall — ₹3,20,000\n• Banyan Terrace — ₹3,65,000\n• Lakeview Pavilion — ₹2,85,000\n• Old Mill Courtyard — ₹2,95,000\n\nCan you put these somewhere we can both see, and tell me\nwhich one you'd pick on price alone?\n\nRavi",{att:["venue-shortlist.xlsx"]})]},
+    {id:"t4",subject:"☕ The Morning Byte: chips, chatbots and a very tired rover",labels:[],unread:true,msgs:[m("byte","2026-12-27T06:00",
+      "Good morning! Here's what happened in tech while you slept.\n\n1. A new laptop chip claims two-day battery life.\n2. The Mars rover took its 10,000th selfie.\n3. Why every app suddenly has a chatbot.\n\nRead time: 4 minutes. Unsubscribe any time.")]},
+    {id:"t5",subject:"Your payslip for November 2026 is ready",labels:[],unread:false,msgs:[m("hr","2026-12-26T10:00",
+      "Hi Sam,\n\nYour payslip for 1–30 November 2026 is now available.\nA PDF copy has been saved to your Files as Payslip_Nov_2026.pdf.\n\nNet pay: ₹1,42,380\nPaid on: 26 November 2026\n\nQuestions? Reply to this email or visit the people portal.\n\nNorthwind People Team")]},
+    {id:"t6",subject:"Lease renewal — documents needed",labels:[],unread:true,msgs:[m("tom","2026-12-26T18:30",
+      "Hi Sam,\n\nAhead of the lease renewal in February, could you send me\nyour most recent payslip as proof of income? Just forward it\nover when you can, with the PDF attached please.\n\nThanks,\nTom Becker\nBecker Lettings")]},
+    {id:"t7",subject:"Your order has shipped: Noise-cancelling headphones",labels:[],unread:false,msgs:[m("shop","2026-12-25T14:20",
+      "Good news! Your order #SW-88412 is on its way.\n\nNoise-cancelling headphones (Midnight blue) × 1\nArriving: Wednesday, 30 December\n\nTrack your package in the Shopwise app.")]},
+    {id:"t8",subject:"dates for the wedding",labels:[],unread:false,msgs:[
+      m("ravi","2026-12-18T19:02","Mom wants it in March. Would the 14th or the 21st work for you?\nThe 14th clashes with Anu's exams, so I'm leaning 21st."),
+      m("me","2026-12-19T09:15","The 21st works much better for me. Let's lock it in!",{to:["ravi"]}),
+      m("ravi","2026-12-24T22:41","Locked in the 21st 🎉\n\nAlso, heads up: the venue needs a 30% deposit by Jan 15,\nso let's decide this week.")]},
+    {id:"t9",subject:"Your December statement is ready",labels:[],unread:false,msgs:[m("bankal","2026-12-24T07:00",
+      "Your Harbor Bank statement for the account ending 4417 is ready.\n\nSign in to online banking to view it. We will never ask for\nyour password by email.",{att:["Statement_Dec_2026.pdf"]})]},
+    {id:"t10",subject:"☕ The Morning Byte: the year in gadgets",labels:[],unread:true,msgs:[m("byte","2026-12-20T06:00",
+      "Good morning! It's our year-in-review issue.\n\nThe best (and worst) gadgets of 2026, ranked by our readers.\n\nRead time: 7 minutes. Unsubscribe any time.")]},
+    {id:"t11",subject:"Cricket this Sunday?",labels:[],unread:false,msgs:[m("ravi","2026-12-23T17:45",
+      "Nets at 7am at the club, you in?\nBring your own pads, mine are falling apart.")]},
+    {id:"t12",subject:"holiday coverage",labels:["Work"],unread:false,msgs:[
+      m("daniel","2026-12-21T11:00","Who's around between Christmas and New Year? I need one person on call each day.",{to:["me","priya","anika"]}),
+      m("me","2026-12-22T09:30","I can take the 29th and 30th.",{to:["daniel"],cc:["priya","anika"]}),
+      m("daniel","2026-12-22T10:05","Perfect, thanks Sam. Priya has the 31st.",{to:["me"],cc:["priya","anika"]})]},
+    {id:"t13",subject:"Your trip to Kochi: booking confirmed (SJ 482)",labels:["Travel"],unread:false,msgs:[m("sky","2026-12-21T13:10",
+      "Booking reference: QX7P2L\n\nSJ 482 Bengaluru (BLR) → Kochi (COK)\nSat, 13 March 2027 · 06:40 → 07:55\n\nYour e-ticket is attached. Web check-in opens 48 hours\nbefore departure.",{att:["SJ482-eticket.pdf"]})]},
+    {id:"t14",subject:"Garden Hall visit on Saturday?",labels:[],unread:false,msgs:[m("ravi","2026-12-21T09:20",
+      "Meera from the Garden Hall can show us the venue at 11am\non Saturday. Want to come?\n\nWe could swing by Lakeview Pavilion after, it's 10 minutes away.")]},
+    {id:"t15",subject:"Garden Hall — availability for March",labels:[],unread:false,msgs:[m("meera","2026-12-20T16:00",
+      "Dear Sam,\n\nThank you for your interest in the Garden Hall. The venue is\navailable on Saturday 21 March 2027 for up to 180 guests.\n\nI've held the date for you until 10 January.\n\nWarm regards,\nMeera Iyer\nEvents, The Garden Hall")]},
+    {id:"t16",subject:"Offsite venue options",labels:["Work"],unread:false,msgs:[m("priya","2026-12-20T12:30",
+      "I shortlisted three venues for the team offsite in February:\n\n1. Hilltop Retreat (2 nights)\n2. The Boathouse (1 night)\n3. Cedar Lodge (2 nights)\n\nHappy to book whichever Daniel prefers.")]},
+    {id:"t17",subject:"Harbor Insights: 5 ways to save on holiday spending",labels:[],unread:true,msgs:[m("bank","2026-12-19T08:00",
+      "Make your money go further this season.\n\n1. Set a gift budget before you shop.\n2. Turn on spending alerts in the Harbor app.\n3. Pay off your card in full to avoid interest.\n\nYou're receiving this because you subscribed to Harbor Insights.")]},
+    {id:"t18",subject:"[northwind/atlas] Pull request #482 merged",labels:["Work"],unread:false,msgs:[m("code","2026-12-18T15:47",
+      "Merged #482 into main.\n\nfix: retry uploads when the network drops\n\n3 files changed, 41 insertions(+), 9 deletions(-)")]},
+    {id:"t19",subject:"Your payslip for October 2026 is ready",labels:[],unread:false,msgs:[m("hr","2026-11-26T10:00",
+      "Hi Sam,\n\nYour payslip for 1–31 October 2026 is now available.\nA PDF copy has been saved to your Files as Payslip_Oct_2026.pdf.\n\nNet pay: ₹1,42,380\n\nNorthwind People Team")]},
+    {id:"t20",subject:"☕ The Morning Byte: why your phone is always hot",labels:[],unread:false,msgs:[m("byte","2026-12-13T06:00",
+      "Good morning! Today: thermals, throttling and the myth of\nclosing your apps.\n\nRead time: 5 minutes. Unsubscribe any time.")]},
+    {id:"t21",subject:"Christmas lunch 🎄",labels:["Family"],unread:false,msgs:[m("elena","2026-12-15T20:10",
+      "Lunch at ours on the 25th at 1pm. Ravi is bringing dessert.\nCan you bring the good speaker? Love, Mom")]},
+    {id:"t22",subject:"Delivered: Ceramic pour-over set",labels:["Receipts"],unread:false,msgs:[m("shop","2026-12-12T11:02",
+      "Your package was delivered at 11:02 and left at the front door.\n\nCeramic pour-over set × 1 — ₹2,499\n\nHow was it? Leave a review in the Shopwise app.")]},
+    {id:"t23",subject:"Design review notes",labels:["Work"],unread:false,msgs:[m("anika","2026-12-11T17:30",
+      "Notes from today's review are attached.\nBiggest open question: do we ship dark mode in Q1 or Q2?",{att:["design-review-notes.docx"],cc:["priya"]})]},
+    {id:"t24",subject:"Lunch on Friday?",labels:[],unread:false,msgs:[
+      m("priya","2026-12-10T12:05","New ramen place opened near the office. Friday at 1?"),
+      m("me","2026-12-10T12:40","Yes! See you there.",{to:["priya"]})]},
+    {id:"t25",subject:"New sign-in to Harbor Bank online banking",labels:[],unread:false,msgs:[m("bankal","2026-12-09T21:13",
+      "We noticed a new sign-in from Chrome on macOS.\nIf this was you, you don't need to do anything.")]},
+    {id:"t26",subject:"1:1 moved to 4pm",labels:["Work"],unread:false,location:"archive",msgs:[m("daniel","2026-12-08T09:00","Moving our 1:1 to 4pm today, something came up. Sorry!")]},
+    {id:"t27",subject:"Congratulations!!! You've won a FREE cruise",labels:[],unread:true,location:"spam",msgs:[m("promo","2026-12-07T03:14","Click here to claim your prize before midnight!!!")]},
+  ];
+  return T.map(t => ({id:t.id, subject:t.subject, location:t.location || "inbox", starred:false, unread:t.unread, labels:[...t.labels],
+    messages:t.msgs.map(x => ({from:C[x.from].name, fromEmail:C[x.from].email, mine:x.from === "me", to:x.to.map(k => C[k].email), cc:x.cc.map(k => C[k].email),
+      date:x.date, body:x.body, attachments:[...x.attachments]}))}));
+}
+const LABEL_COLORS = {Work:"#a4c2f4",Family:"#b6d7a8",Receipts:"#ffe599",Travel:"#d5a6bd"};
+
+// ---------- model ----------
+let S;
+function fresh() {
+  return {view:"inbox", query:"", open:null, selected:[], threads:seedThreads(), labels:["Work","Family","Receipts","Travel"],
+    sent:[], drafts:[{id:"d1", to:["ravi@menonfamily.in"], cc:[], bcc:[], subject:"Guest list", body:"Ravi — rough guest list so far:\n\nOur side: 64\nMenon side: ", attachments:[], date:"2026-12-26T23:10"}],
+    compose:null, settings:{signature:"", vacation:{on:false, start:"December 28, 2026", end:"", endOn:false, subject:"", message:"", contactsOnly:false}},
+    settingsTab:"general", nextId:1};
+}
+S = fresh();
+let form = null; // settings form (unsaved)
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const NOW = new Date("2026-12-28T12:00");
+const MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+function shortDate(iso) { const d = new Date(iso); if (d.toDateString() === NOW.toDateString()) return d.toLocaleTimeString("en-US", {hour:"numeric", minute:"2-digit"});
+  return d.getFullYear() === NOW.getFullYear() ? `${MON[d.getMonth()]} ${d.getDate()}` : `${d.getMonth() + 1}/${d.getDate()}/${String(d.getFullYear()).slice(2)}`; }
+function longDate(iso) { const d = new Date(iso); return `${MON[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}, ${d.toLocaleTimeString("en-US", {hour:"numeric", minute:"2-digit"})}`; }
+const T = id => S.threads.find(t => t.id === id);
+const last = t => t.messages[t.messages.length - 1];
+const lastIn = t => [...t.messages].reverse().find(x => !x.mine) || last(t);
+const nameOf = email => { const c = Object.values(C).find(c => c.email === email); return c ? c.name : email; };
+const colorOf = email => { const c = Object.values(C).find(c => c.email === email); return c ? c.color : "#5f6368"; };
+const hasAtt = t => t.messages.some(x => x.attachments.length);
+function senders(t) {
+  const names = [...new Set(t.messages.map(x => x.mine ? "me" : x.from.split(" ")[0] === "The" || x.from.split(" ").length > 2 || /Bank|Shopwise|SkyJet|CodeHub|Prize/.test(x.from) ? x.from : x.from.split(" ")[0]))];
+  if (t.messages.length === 1) return t.messages[0].mine ? "me" : t.messages[0].from;
+  return names.join(", ");
+}
+function inView(t, view) {
+  const live = t.location !== "trash" && t.location !== "spam";
+  if (view === "inbox") return t.location === "inbox";
+  if (view === "starred") return t.starred && live;
+  if (view === "sent") return t.messages.some(x => x.mine) && live;
+  if (view === "archive") return t.location === "archive";
+  if (view === "spam") return t.location === "spam";
+  if (view === "trash") return t.location === "trash";
+  if (view.startsWith("label:")) return t.labels.includes(view.slice(6)) && live;
+  if (view === "search") return matches(t, S.query);
+  return false;
+}
+function matches(t, q) {
+  const toks = q.toLowerCase().match(/(\w+:"[^"]*"|\w+:\S+|"[^"]*"|\S+)/g) || [];
+  let live = t.location !== "trash" && t.location !== "spam";
+  const people = t.messages.flatMap(x => [x.from, x.fromEmail]).join(" ").toLowerCase();
+  const toPeople = t.messages.flatMap(x => [...x.to, ...x.cc, ...x.to.map(nameOf), ...x.cc.map(nameOf)]).join(" ").toLowerCase();
+  const text = (t.subject + " " + t.messages.map(x => x.body + " " + x.attachments.join(" ")).join(" ")).toLowerCase();
+  for (let tok of toks) {
+    const [op, ...rest] = tok.includes(":") ? tok.split(":") : [null, tok];
+    let v = (op ? rest.join(":") : tok).replace(/"/g, "");
+    if (op === "from") { if (!t.messages.some(x => (x.from + " " + x.fromEmail).toLowerCase().includes(v) || (v === "me" && x.mine))) return false; }
+    else if (op === "to") { if (!toPeople.includes(v)) return false; }
+    else if (op === "subject") { if (!t.subject.toLowerCase().includes(v)) return false; }
+    else if (op === "label") { if (!t.labels.some(l => l.toLowerCase() === v)) return false; }
+    else if (op === "is") { if (v === "unread" && !t.unread) return false; if (v === "read" && t.unread) return false; if (v === "starred" && !t.starred) return false; }
+    else if (op === "has") { if (v === "attachment" && !hasAtt(t)) return false; }
+    else if (op === "in") { if (v === "anywhere") live = true; else if (t.location !== v && !(v === "sent" && t.messages.some(x => x.mine))) return false; else live = true; }
+    else if (!(people.includes(v) || text.includes(v))) return false;
+  }
+  return live;
+}
+const sortT = arr => arr.sort((a, b) => last(b).date.localeCompare(last(a).date));
+
+// ---------- rendering ----------
+const FOLDERS = [["inbox","inbox","Inbox"],["starred","starO","Starred"],["sent","send","Sent"],["drafts","draft","Drafts"],["archive","archive","Archive"],["spam","spam","Spam"],["trash","trash","Trash"]];
+function renderNav() {
+  const unread = S.threads.filter(t => t.location === "inbox" && t.unread).length;
+  const cur = S.view === "thread" ? S.from || "inbox" : S.view;
+  $("#nav").innerHTML = `<button class="compose-btn" data-act="compose">${ic("pen")}Compose</button>` +
+    FOLDERS.map(([k, i, l]) => `<button class="f" data-act="folder" data-v="${k}" ${cur === k ? 'aria-current="page"' : ""}>${ic(i)}<span>${l}</span>${k === "inbox" && unread ? `<span class="n">${unread}</span>` : k === "drafts" && S.drafts.length ? `<span class="n" style="font-weight:400">${S.drafts.length}</span>` : ""}</button>`).join("") +
+    `<div class="navh"><span>Labels</span><button class="ib" data-act="newLabel" aria-label="Create new label">${ic("plus")}</button></div>` +
+    S.labels.map(l => `<button class="f" data-act="folder" data-v="label:${esc(l)}" ${cur === "label:" + l ? 'aria-current="page"' : ""}><span class="dot" style="background:${LABEL_COLORS[l] || "#cfcfcf"}" aria-hidden="true"></span><span>${esc(l)}</span></button>`).join("");
+}
+const chip = l => `<span class="chip" style="background:${LABEL_COLORS[l] || "#e0e0e0"}">${esc(l)}</span>`;
+function listIds() {
+  if (S.view === "drafts") return [];
+  return sortT(S.threads.filter(t => inView(t, S.view))).map(t => t.id);
+}
+function renderList() {
+  const main = $("#main");
+  if (S.view === "drafts") return renderDrafts();
+  const ids = listIds(), sel = S.selected.filter(id => ids.includes(id));
+  S.selected = sel;
+  const all = ids.length && sel.length === ids.length, some = sel.length > 0;
+  const inTrash = S.view === "trash", inSpam = S.view === "spam";
+  const bulk = some ? `
+    ${inTrash || inSpam ? `<button class="ib" data-act="bulk" data-op="inbox" aria-label="${inSpam ? "Not spam" : "Move to Inbox"}">${ic("restore")}</button>` :
+      `<button class="ib" data-act="bulk" data-op="archive" aria-label="Archive">${ic("archive")}</button><button class="ib" data-act="bulk" data-op="spam" aria-label="Report spam">${ic("spam")}</button>`}
+    ${inTrash ? `<button class="ib" data-act="bulk" data-op="forever" aria-label="Delete forever">${ic("trash")}</button>` : `<button class="ib" data-act="bulk" data-op="trash" aria-label="Delete">${ic("trash")}</button>`}
+    <button class="ib" data-act="bulk" data-op="${sel.every(id => !T(id).unread) ? "unread" : "read"}" aria-label="${sel.every(id => !T(id).unread) ? "Mark as unread" : "Mark as read"}">${ic(sel.every(id => !T(id).unread) ? "unread" : "read")}</button>
+    <button class="ib" data-act="bulk" data-op="star" aria-label="${sel.every(id => T(id).starred) ? "Remove star" : "Add star"}">${ic("starO")}</button>
+    <button class="ib" data-act="labelMenu" aria-label="Labels">${ic("label")}</button>
+    <button class="ib" data-act="moveMenu" aria-label="Move to">${ic("move")}</button>
+    <span class="selinfo">${sel.length} selected</span>` : `<button class="ib" data-act="refresh" aria-label="Refresh">${ic("refresh")}</button><button class="ib" data-act="markAllRead" aria-label="Mark all as read">${ic("read")}</button>`;
+  const title = S.view === "search" ? `Search results for “${esc(S.query)}”` : "";
+  main.innerHTML = `<div class="tb"><input type="checkbox" class="cbx" id="selAll" data-act="selAll" aria-label="Select all" ${all ? "checked" : ""}>${bulk}
+    <span class="grow">${title ? `<span style="margin-left:12px;color:#444746">${title}</span>` : ""}</span><span class="count">${ids.length ? `1–${ids.length} of ${ids.length}` : ""}</span></div>
+    ${S.view === "inbox" ? `<div class="tabs" role="tablist"><button class="tab" role="tab" aria-selected="true">${ic("inbox")}Primary</button></div>` : ""}
+    ${S.settings.vacation.on && S.view === "inbox" ? `<div class="banner"><span class="grow">Vacation responder is on: “${esc(S.settings.vacation.subject || "(no subject)")}”</span><button class="tbtn" data-act="settings">Vacation settings</button><button class="tbtn" data-act="vacOff">End now</button></div>` : ""}
+    <div id="list">${ids.length ? ids.map(row).join("") : `<div class="empty">${S.view === "search" ? "No messages matched your search." : S.view === "trash" ? "No conversations in Trash." : "Nothing here. Enjoy the quiet."}</div>`}</div>`;
+  const sa = $("#selAll"); if (sa) sa.indeterminate = some && !all;
+}
+function row(id) {
+  const t = T(id), lm = last(t), sel = S.selected.includes(id), n = t.messages.length;
+  const snippet = lm.body.replace(/\s+/g, " ").slice(0, 120);
+  const labs = t.labels.filter(l => S.view !== "label:" + l);
+  const who = senders(t);
+  return `<div class="row ${t.unread ? "unread" : ""} ${sel ? "sel" : ""}">
+    <input type="checkbox" class="cbx" data-act="sel" data-id="${id}" data-bench="select" ${sel ? "checked" : ""} aria-label="Select conversation: ${esc(who)} — ${esc(t.subject)}">
+    <button class="star" data-act="star" data-id="${id}" data-bench="star" aria-pressed="${t.starred}" aria-label="${t.starred ? "Starred" : "Not starred"}: ${esc(t.subject)}">${ic(t.starred ? "star" : "starO")}</button>
+    <button class="open" data-act="open" data-id="${id}" aria-label="${t.unread ? "Unread · " : ""}${esc(who)}${n > 1 ? ` (${n})` : ""} · ${esc(t.subject)} · ${shortDate(lm.date)}${labs.length ? " · " + labs.map(esc).join(", ") : ""}${hasAtt(t) ? " · has attachment" : ""}">
+      <span class="who">${esc(who)}${n > 1 ? ` <small>${n}</small>` : ""}</span>
+      <span class="subj">${labs.map(chip).join("")}<b>${esc(t.subject)}</b> — ${esc(snippet)}</span>
+      ${hasAtt(t) ? `<span class="att" aria-hidden="true">${ic("attach")}</span>` : ""}
+      <span class="date">${shortDate(lm.date)}</span></button>
+    <span class="hoveracts"><button class="ib" data-act="one" data-op="archive" data-id="${id}" aria-label="Archive ${esc(t.subject)}">${ic("archive")}</button><button class="ib" data-act="one" data-op="trash" data-id="${id}" aria-label="Delete ${esc(t.subject)}">${ic("trash")}</button><button class="ib" data-act="one" data-op="${t.unread ? "read" : "unread"}" data-id="${id}" aria-label="Mark ${esc(t.subject)} as ${t.unread ? "read" : "unread"}">${ic(t.unread ? "read" : "unread")}</button></span>
+  </div>`;
+}
+function renderDrafts() {
+  $("#main").innerHTML = `<div class="tb"><span class="grow" style="padding-left:12px;color:#444746">Drafts</span><span class="count">${S.drafts.length ? `1–${S.drafts.length} of ${S.drafts.length}` : ""}</span></div><div id="list">` +
+    (S.drafts.length ? S.drafts.map(d => `<div class="row unread"><span style="width:76px"></span><button class="open" data-act="openDraft" data-id="${d.id}" aria-label="Draft to ${esc(d.to.map(nameOf).join(", ") || "(no recipients)")} · ${esc(d.subject || "(no subject)")}">
+      <span class="who" style="color:#d93025">Draft</span><span class="subj"><b>${esc(d.subject || "(no subject)")}</b> — ${esc(d.body.replace(/\s+/g, " ").slice(0, 100))}</span><span class="date">${shortDate(d.date)}</span></button>
+      <span class="hoveracts"><button class="ib" data-act="discardDraft" data-id="${d.id}" aria-label="Discard draft ${esc(d.subject)}">${ic("trash")}</button></span></div>`).join("") : `<div class="empty">You don't have any saved drafts.</div>`) + "</div>";
+}
+let expanded = new Set();
+function paras(body) {
+  // one element per short line, so every line can be read on its own
+  return body.split("\n").map(line => {
+    if (!line.trim()) return "<p></p>";
+    const parts = []; let cur = "";
+    for (const w of line.split(" ")) { if ((cur + " " + w).trim().length > 66 && cur) { parts.push(cur); cur = w; } else cur = (cur + " " + w).trim(); }
+    if (cur) parts.push(cur);
+    return `<p>${parts.map(x => `<span>${esc(x)} </span>`).join("")}</p>`;
+  }).join("");
+}
+function renderThread() {
+  const t = T(S.open); if (!t) { S.view = S.from || "inbox"; return render(); }
+  const n = t.messages.length;
+  const inTrash = t.location === "trash", inSpam = t.location === "spam";
+  $("#main").innerHTML = `<div class="tb"><button class="ib" data-act="back" aria-label="Back to ${esc(viewName(S.from || "inbox"))}">${ic("back")}</button>
+    ${inTrash || inSpam || t.location === "archive" || t.location === "sent" ? `<button class="ib" data-act="tOp" data-op="inbox" aria-label="Move to Inbox">${ic("inbox")}</button>` : `<button class="ib" data-act="tOp" data-op="archive" aria-label="Archive">${ic("archive")}</button>`}
+    ${inSpam ? "" : `<button class="ib" data-act="tOp" data-op="spam" aria-label="Report spam">${ic("spam")}</button>`}
+    ${inTrash ? `<button class="ib" data-act="tOp" data-op="forever" aria-label="Delete forever">${ic("trash")}</button>` : `<button class="ib" data-act="tOp" data-op="trash" aria-label="Delete">${ic("trash")}</button>`}
+    <button class="ib" data-act="tOp" data-op="unread" aria-label="Mark as unread">${ic("unread")}</button>
+    <button class="ib" data-act="moveMenu" aria-label="Move to">${ic("move")}</button>
+    <button class="ib" data-act="labelMenu" aria-label="Labels">${ic("label")}</button>
+    <span class="grow"></span><span class="count">${n} message${n > 1 ? "s" : ""}</span></div>
+  <div id="thread"><div class="th-subj"><span>${esc(t.subject)}</span>${t.labels.map(l => `<span class="chip" style="background:${LABEL_COLORS[l] || "#e0e0e0"}">${esc(l)}<button data-act="rmLabel" data-l="${esc(l)}" aria-label="Remove label ${esc(l)}">×</button></span>`).join("")}
+    <span style="flex:1"></span><button class="star" data-act="star" data-id="${t.id}" data-bench="star" aria-pressed="${t.starred}" aria-label="${t.starred ? "Starred" : "Not starred"}">${ic(t.starred ? "star" : "starO")}</button></div>
+  ${t.messages.map((x, i) => {
+    const open = i === n - 1 || expanded.has(t.id + ":" + i);
+    const av = `<span class="av" style="background:${x.mine ? C.me.color : colorOf(x.fromEmail)}" aria-hidden="true">${(x.mine ? "S" : x.from[0])}</span>`;
+    if (!open) return `<div class="msg collapsed" data-act="expand" data-i="${i}" role="button" tabindex="0" aria-label="Show message from ${esc(x.mine ? "me" : x.from)}, ${shortDate(x.date)}">${av}<div class="body"><div class="hd"><b>${esc(x.mine ? ME.name : x.from)}</b><span class="dt">${longDate(x.date)}</span></div><div class="snip">${esc(x.body.replace(/\s+/g, " ").slice(0, 110))}</div></div></div>`;
+    return `<div class="msg">${av}<div class="body"><div class="hd"><b>${esc(x.mine ? ME.name : x.from)}</b><span class="em">&lt;${esc(x.mine ? ME.email : x.fromEmail)}&gt;</span><span class="dt">${longDate(x.date)}</span>
+      <button class="ib" data-act="replyTo" data-i="${i}" aria-label="Reply to this message">${ic("reply")}</button></div>
+      <div class="to">to ${esc(x.to.map(e => e === ME.email ? "me" : nameOf(e)).join(", "))}${x.cc.length ? `, cc ${esc(x.cc.map(e => e === ME.email ? "me" : nameOf(e)).join(", "))}` : ""}</div>
+      <div class="text">${paras(x.body)}</div>
+      ${x.attachments.length ? `<div class="atts">${x.attachments.map(a => `<div class="attc" role="group" aria-label="Attachment: ${esc(a)}"><span class="ext ${a.split(".").pop()}" aria-hidden="true">${a.split(".").pop().toUpperCase()}</span><div style="min-width:0"><div class="nm">${esc(a)}</div><div class="sz">${ATT_SIZE[a] || "64 KB"}</div></div></div>`).join("")}</div>` : ""}
+    </div></div>`; }).join("")}
+  <div class="replybar"><button class="pillbtn" data-act="reply" data-mode="reply">${ic("reply")}Reply</button>${replyAllRecips(t).cc.length ? `<button class="pillbtn" data-act="reply" data-mode="replyAll">${ic("replyAll")}Reply all</button>` : ""}<button class="pillbtn" data-act="reply" data-mode="forward">${ic("fwd")}Forward</button></div></div>`;
+}
+function viewName(v) { if (v.startsWith("label:")) return v.slice(6); if (v === "search") return "search results"; const f = FOLDERS.find(f => f[0] === v); return f ? f[2] : v; }
+function renderSettings() {
+  if (!form) form = JSON.parse(JSON.stringify(S.settings));
+  const v = form.vacation;
+  $("#main").innerHTML = `<div class="tb"><span style="font-size:22px;padding-left:12px">Settings</span></div>
+  <div class="stabs" role="tablist"><button role="tab" data-act="stab" data-t="general" aria-selected="${S.settingsTab === "general"}">General</button><button role="tab" data-act="stab" data-t="labels" aria-selected="${S.settingsTab === "labels"}">Labels</button></div>
+  <div id="settings">${S.settingsTab === "labels" ? `<div class="srow"><div class="k">Labels<small>Labels help you organise your mail.</small></div><div class="v"><table class="ltable">
+    ${S.labels.map(l => `<tr><td><span class="dot" style="display:inline-block;background:${LABEL_COLORS[l] || "#cfcfcf"}" aria-hidden="true"></span> ${esc(l)}</td><td>${S.threads.filter(t => t.labels.includes(l)).length} conversations</td><td style="text-align:right"><button class="tbtn" data-act="delLabel" data-l="${esc(l)}" aria-label="Remove label ${esc(l)}">remove</button></td></tr>`).join("")}
+    </table><button class="tbtn" style="margin-top:12px" data-act="newLabel">Create new label</button></div></div>` : `
+    <div class="srow"><div class="k">Signature<small>Appended at the end of all outgoing messages.</small></div><div class="v">
+      <label><input type="radio" name="sigOn" id="sigNone" ${form.signature ? "" : "checked"} aria-label="No signature"> No signature</label>
+      <label><input type="radio" name="sigOn" id="sigSome" ${form.signature ? "checked" : ""} aria-label="Use a signature"> Use this signature:</label>
+      <textarea id="sig" aria-label="Signature text" placeholder="e.g. your name and role">${esc(form.signature)}</textarea></div></div>
+    <div class="srow"><div class="k">Vacation responder<small>Sends an automated reply to incoming messages.</small></div><div class="v">
+      <label><input type="radio" name="vac" id="vacOff" ${v.on ? "" : "checked"} aria-label="Vacation responder off"> Vacation responder off</label>
+      <label><input type="radio" name="vac" id="vacOn" ${v.on ? "checked" : ""} aria-label="Vacation responder on"> Vacation responder on</label>
+      <div class="vgrid"><span class="lab">First day:</span><span><input class="txt" id="vacStart" aria-label="First day" value="${esc(v.start)}"></span>
+        <span class="lab"><label style="margin:0"><input type="checkbox" id="vacEndOn" ${v.endOn ? "checked" : ""} aria-label="Last day (enable)"> Last day:</label></span><span><input class="txt" id="vacEnd" aria-label="Last day" placeholder="(optional)" value="${esc(v.end)}"></span>
+        <span class="lab">Subject:</span><span><input class="txt wide" id="vacSubject" aria-label="Vacation subject" value="${esc(v.subject)}"></span>
+        <span class="lab" style="align-self:start;padding-top:6px">Message:</span><span><textarea id="vacMessage" aria-label="Vacation message">${esc(v.message)}</textarea></span>
+        <span></span><label style="margin:0"><input type="checkbox" id="vacContacts" ${v.contactsOnly ? "checked" : ""} aria-label="Only send a response to people in my Contacts"> Only send a response to people in my Contacts</label></div>
+    </div></div>
+    <div class="savebar"><button class="pri" data-act="saveSettings">Save Changes</button><button class="sec" data-act="cancelSettings">Cancel</button></div>`}</div>`;
+}
+function render() {
+  renderNav();
+  if (S.view === "thread") renderThread(); else if (S.view === "settings") renderSettings(); else renderList();
+  document.title = S.view === "thread" && T(S.open) ? `${T(S.open).subject} - Inkwell Mail` : `${viewName(S.view === "thread" ? "inbox" : S.view).replace(/^./, c => c.toUpperCase())} - Inkwell Mail`;
+  $("#qClear").style.display = $("#q").value ? "inline-flex" : "none";
+}
+function setView(v) { closePop(); S.view = v; S.selected = []; if (v !== "settings") form = null; render(); }
+
+// ---------- actions ----------
+let toastT = null, undoFn = null;
+function toast(msg, undo) { const t = $("#toast"); undoFn = undo || null; t.innerHTML = `<span>${esc(msg)}</span>${undo ? '<button data-act="undo">Undo</button>' : ""}`; t.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("on"), 5000); }
+function apply(ids, op) {
+  const before = ids.map(id => ({id, ...JSON.parse(JSON.stringify({location:T(id).location, unread:T(id).unread, starred:T(id).starred}))}));
+  const undo = () => { for (const b of before) Object.assign(T(b.id), {location:b.location, unread:b.unread, starred:b.starred}); render(); };
+  if (op === "forever") { S.threads = S.threads.filter(t => !ids.includes(t.id)); toast(`${ids.length} conversation${ids.length > 1 ? "s" : ""} deleted forever.`); return; }
+  for (const id of ids) { const t = T(id);
+    if (["archive","trash","spam","inbox"].includes(op)) t.location = op;
+    if (op === "read") t.unread = false;
+    if (op === "unread") t.unread = true;
+    if (op === "star") t.starred = !ids.every(i => T(i).starred) || !t.starred ? true : false;
+  }
+  if (op === "star") { const allStar = before.every(b => b.starred); for (const id of ids) T(id).starred = !allStar; }
+  const msg = {archive:"archived",trash:"moved to Trash",spam:"marked as spam",inbox:"moved to Inbox",read:"marked as read",unread:"marked as unread",star:"updated"}[op];
+  toast(`${ids.length > 1 ? ids.length + " conversations" : "Conversation"} ${msg}.`, ["archive","trash","spam","inbox"].includes(op) ? undo : null);
+}
+let pop = null;
+function closePop() { if (pop) { pop.remove(); pop = null; } }
+function targets() { return S.view === "thread" ? [S.open] : S.selected.slice(); }
+function labelMenu(btn) {
+  closePop(); const ids = targets(); if (!ids.length) return;
+  const r = btn.getBoundingClientRect();
+  pop = document.createElement("div"); pop.className = "pop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Label as");
+  const state = l => { const n = ids.filter(id => T(id).labels.includes(l)).length; return n === ids.length ? "all" : n ? "some" : "none"; };
+  pop.innerHTML = `<h5>Label as:</h5><input class="filter" id="labFilter" aria-label="Search labels" placeholder="Search or create label">
+    <div id="labList">${S.labels.map(l => `<label data-l="${esc(l)}"><input type="checkbox" data-l="${esc(l)}" ${state(l) === "all" ? "checked" : ""} aria-label="${esc(l)}"> ${esc(l)}</label>`).join("")}</div>
+    <hr><button class="mi" data-act="labCreate">Create new</button><button class="mi" data-act="manageLabels">Manage labels</button><hr><button class="mi" data-act="labApply" style="color:#0b57d0;font-weight:600">Apply</button>`;
+  document.body.append(pop);
+  pop.style.left = Math.min(r.left, innerWidth - 260) + "px"; pop.style.top = r.bottom + 4 + "px";
+  pop.querySelectorAll("#labList input").forEach(i => { if (state(i.dataset.l) === "some") i.indeterminate = true; i.dataset.orig = state(i.dataset.l); });
+  $("#labFilter").addEventListener("input", e => { const q = e.target.value.toLowerCase(); pop.querySelectorAll("#labList label").forEach(l => l.style.display = l.dataset.l.toLowerCase().includes(q) ? "" : "none");
+    pop.querySelector("[data-act=labCreate]").textContent = q ? `"${e.target.value}" (create new)` : "Create new"; });
+  $("#labFilter").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); pop.querySelector("[data-act=labApply]").click(); } });
+  $("#labFilter").focus();
+}
+function applyLabels() {
+  const ids = targets();
+  pop.querySelectorAll("#labList input").forEach(i => {
+    const l = i.dataset.l;
+    if (i.indeterminate) return;
+    for (const id of ids) { const t = T(id);
+      if (i.checked && !t.labels.includes(l)) t.labels.push(l);
+      if (!i.checked && i.dataset.orig !== "none") t.labels = t.labels.filter(x => x !== l); }
+  });
+  closePop(); toast(`Labels updated for ${ids.length} conversation${ids.length > 1 ? "s" : ""}.`); render();
+}
+function moveMenu(btn) {
+  closePop(); const ids = targets(); if (!ids.length) return;
+  const r = btn.getBoundingClientRect();
+  pop = document.createElement("div"); pop.className = "pop"; pop.setAttribute("role", "menu"); pop.setAttribute("aria-label", "Move to");
+  pop.innerHTML = `<h5>Move to:</h5>` + [["inbox","Inbox"],["archive","Archive"],["spam","Spam"],["trash","Trash"]].map(([k, l]) => `<button class="mi" role="menuitem" data-act="moveTo" data-op="${k}">${l}</button>`).join("") +
+    `<hr>` + S.labels.map(l => `<button class="mi" role="menuitem" data-act="moveToLabel" data-l="${esc(l)}">${esc(l)}</button>`).join("");
+  document.body.append(pop);
+  pop.style.left = Math.min(r.left, innerWidth - 260) + "px"; pop.style.top = r.bottom + 4 + "px";
+}
+let labelDialogFor = null;
+function newLabelDialog(prefill = "", applyTo = null) {
+  closePop(); labelDialogFor = applyTo;
+  $("#modal").innerHTML = `<div class="dlg" role="dialog" aria-label="New label"><h2>New label</h2><div style="font-size:13px;color:#444746;margin-bottom:6px">Please enter a new label name:</div>
+    <input class="txt" id="newLabelName" aria-label="New label name" value="${esc(prefill)}"><div class="acts"><button class="tbtn" data-act="closeModal">Cancel</button><button class="tbtn fill" data-act="createLabel">Create</button></div></div>`;
+  $("#modal").classList.add("on"); $("#newLabelName").focus();
+}
+function createLabel() {
+  const name = $("#newLabelName").value.trim(); if (!name) return;
+  const existing = S.labels.find(l => l.toLowerCase() === name.toLowerCase());
+  const l = existing || name; if (!existing) S.labels.push(name);
+  if (labelDialogFor) for (const id of labelDialogFor) if (T(id) && !T(id).labels.includes(l)) T(id).labels.push(l);
+  closeModal(); toast(labelDialogFor ? `Conversation${labelDialogFor.length > 1 ? "s" : ""} added to “${l}”.` : `Label “${l}” created.`); labelDialogFor = null; render();
+}
+function closeModal() { $("#modal").classList.remove("on"); $("#modal").innerHTML = ""; picker = null; }
+
+// ---------- compose ----------
+function sigBlock() { return S.settings.signature ? "\n\n-- \n" + S.settings.signature : ""; }
+function replyAllRecips(t) {
+  const x = lastIn(t);
+  const to = x.mine ? x.to : [x.fromEmail];
+  const others = [...x.to, ...x.cc].filter(e => e !== ME.email && !to.includes(e));
+  return {to, cc:[...new Set(others)]};
+}
+function openCompose(c) {
+  S.compose = {mode:"new", threadId:null, to:"", cc:"", bcc:"", showCc:false, showBcc:false, subject:"", body:sigBlock(), attachments:[], quote:"", draftId:null, min:false, ...c};
+  renderCompose();
+  const f = S.compose.mode === "reply" || S.compose.mode === "replyAll" ? "#cBody" : "#cTo";
+  const el = $(f); if (el) { el.focus(); if (f === "#cBody") { el.setSelectionRange(0, 0); el.scrollTop = 0; } }
+}
+function startReply(mode, idx) {
+  const t = T(S.open); const x = idx != null ? t.messages[idx] : lastIn(t);
+  const base = t.subject.replace(/^(re|fwd?):\s*/i, "");
+  if (mode === "forward") {
+    const fx = idx != null ? t.messages[idx] : last(t);
+    const quote = `---------- Forwarded message ---------\nFrom: ${fx.mine ? ME.name : fx.from} <${fx.mine ? ME.email : fx.fromEmail}>\nDate: ${longDate(fx.date)}\nSubject: ${t.subject}\nTo: ${fx.to.map(e => e === ME.email ? ME.name + " <" + ME.email + ">" : nameOf(e) + " <" + e + ">").join(", ")}\n\n${fx.body}`;
+    return openCompose({mode, threadId:t.id, subject:"Fwd: " + base, body:sigBlock() + "\n\n" + quote, quote, attachments:[...fx.attachments]});
+  }
+  const r = mode === "replyAll" ? replyAllRecips(t) : {to:x.mine ? x.to : [x.fromEmail], cc:[]};
+  openCompose({mode, threadId:t.id, to:r.to.join(", ") + (r.to.length ? ", " : ""), cc:r.cc.join(", ") + (r.cc.length ? ", " : ""), showCc:r.cc.length > 0, subject:"Re: " + base});
+}
+function renderCompose() {
+  const c = S.compose, el = $("#compose");
+  if (!c) { el.classList.remove("on"); el.innerHTML = ""; return; }
+  const title = c.mode === "new" ? (c.subject || "New Message") : c.mode === "forward" ? c.subject : c.subject;
+  el.classList.add("on"); el.classList.toggle("min", !!c.min);
+  el.setAttribute("aria-label", c.mode === "new" ? "New Message" : title);
+  el.innerHTML = `<div class="chead"><span class="grow">${esc(title)}</span><button class="ib" data-act="cMin" aria-label="${c.min ? "Expand" : "Minimise"}">${ic("min")}</button><button class="ib" data-act="cClose" aria-label="Save & close">${ic("close")}</button></div>
+  <div class="cbody">
+    <div class="fld"><span class="l">To</span><input id="cTo" data-f="to" aria-label="To recipients" value="${esc(c.to)}" autocomplete="off">${c.showCc ? "" : `<button class="ccb" data-act="showCc" aria-label="Add Cc recipients">Cc</button>`}${c.showBcc ? "" : `<button class="ccb" data-act="showBcc" aria-label="Add Bcc recipients">Bcc</button>`}</div>
+    ${c.showCc ? `<div class="fld"><span class="l">Cc</span><input id="cCc" data-f="cc" aria-label="Cc recipients" value="${esc(c.cc)}" autocomplete="off"></div>` : ""}
+    ${c.showBcc ? `<div class="fld"><span class="l">Bcc</span><input id="cBcc" data-f="bcc" aria-label="Bcc recipients" value="${esc(c.bcc)}" autocomplete="off"></div>` : ""}
+    <div class="fld"><input id="cSubject" aria-label="Subject" placeholder="Subject" value="${esc(c.subject)}"></div>
+    <textarea id="cBody" aria-label="Message Body">${esc(c.body)}</textarea>
+    <div class="catts">${c.attachments.map(a => `<span class="catt">${esc(a)}<button data-act="rmAtt" data-a="${esc(a)}" aria-label="Remove attachment ${esc(a)}">${ic("close")}</button></span>`).join("")}</div>
+    <div class="cfoot"><button class="send" data-act="send">Send</button><button class="ib" data-act="attach" aria-label="Attach files">${ic("attach")}</button><span class="grow"></span><button class="ib" data-act="discard" aria-label="Discard draft">${ic("trash")}</button></div>
+  </div>`;
+}
+function parseAddrs(s) {
+  const out = [];
+  for (let tok of String(s || "").split(/[,;]+/)) {
+    tok = tok.trim(); if (!tok) continue;
+    const em = tok.match(/[^\s<>"]+@[^\s<>"]+\.[^\s<>"]+/);
+    if (em) { out.push(em[0].toLowerCase()); continue; }
+    const hits = CONTACTS.map(k => C[k]).filter(c => c.name.toLowerCase().includes(tok.toLowerCase()) || c.email.startsWith(tok.toLowerCase()));
+    out.push(hits.length === 1 ? hits[0].email : tok);
+  }
+  return [...new Set(out)];
+}
+function sendCompose() {
+  const c = S.compose; syncCompose();
+  const to = parseAddrs(c.to), cc = parseAddrs(c.cc), bcc = parseAddrs(c.bcc);
+  if (!to.length && !cc.length && !bcc.length) return toast("Please specify at least one recipient.");
+  const bad = [...to, ...cc, ...bcc].find(a => !/@/.test(a));
+  if (bad) return toast(`The address “${bad}” in the “To” field was not recognised.`);
+  let note = c.body;
+  if (c.quote) { if (note.includes(c.quote)) note = note.replace(c.quote, ""); else { const ql = new Set(c.quote.split("\n").map(s => s.trim()).filter(Boolean)); note = note.split("\n").filter(l => !ql.has(l.trim())).join("\n"); } }
+  if (S.settings.signature) note = note.replace("-- \n" + S.settings.signature, "");
+  const date = `2026-12-28T12:${String(S.nextId).padStart(2, "0")}`;
+  const rec = {id:"s" + S.nextId++, kind:c.mode, threadId:c.threadId, to, cc, bcc, subject:c.subject, body:c.body, note:note.trim(), attachments:[...c.attachments], date};
+  S.sent.push(rec);
+  const msg = {from:ME.name, fromEmail:ME.email, mine:true, to, cc, date, body:c.body, attachments:[...c.attachments]};
+  if (c.threadId && T(c.threadId)) T(c.threadId).messages.push(msg);
+  else S.threads.push({id:"n" + rec.id, subject:c.subject || "(no subject)", location:"sent", starred:false, unread:false, labels:[], messages:[msg]});
+  if (c.draftId) S.drafts = S.drafts.filter(d => d.id !== c.draftId);
+  S.compose = null; renderCompose(); toast("Message sent."); render();
+}
+function syncCompose() {
+  const c = S.compose; if (!c) return;
+  for (const [id, k] of [["#cTo","to"],["#cCc","cc"],["#cBcc","bcc"],["#cSubject","subject"],["#cBody","body"]]) if ($(id)) c[k] = $(id).value;
+}
+function closeCompose(save) {
+  const c = S.compose; if (!c) return; syncCompose();
+  const empty = !c.to.trim() && !c.cc.trim() && !c.subject.trim() && (c.body.trim() === sigBlock().trim() || !c.body.trim()) && !c.attachments.length;
+  if (save && !empty) {
+    const d = {id:c.draftId || "d" + S.nextId++, to:parseAddrs(c.to), cc:parseAddrs(c.cc), bcc:parseAddrs(c.bcc), subject:c.subject, body:c.body, attachments:[...c.attachments], date:"2026-12-28T12:00", mode:c.mode, threadId:c.threadId, quote:c.quote};
+    S.drafts = S.drafts.filter(x => x.id !== d.id); S.drafts.unshift(d); toast("Draft saved.");
+  } else if (!save && c.draftId) S.drafts = S.drafts.filter(x => x.id !== c.draftId);
+  if (!save) toast("Draft discarded.");
+  S.compose = null; renderCompose(); render();
+}
+let sugg = null;
+function showSugg(input) {
+  const el = input.parentElement; el.querySelector(".sugg")?.remove();
+  const tok = input.value.split(/[,;]/).pop().trim().toLowerCase();
+  if (!tok || tok.includes("@") && /\.\w+$/.test(tok)) return;
+  const hits = CONTACTS.map(k => C[k]).filter(c => c.name.toLowerCase().split(" ").some(w => w.startsWith(tok)) || c.name.toLowerCase().startsWith(tok) || c.email.startsWith(tok)).slice(0, 5);
+  if (!hits.length) return;
+  const d = document.createElement("div"); d.className = "sugg"; d.setAttribute("role", "listbox");
+  d.innerHTML = hits.map(c => `<button type="button" role="option" data-act="pickSugg" data-email="${c.email}" data-for="${input.id}" aria-label="${esc(c.name)} <${c.email}>"><span>${esc(c.name)}</span><small>${c.email}</small></button>`).join("");
+  el.append(d);
+}
+function pickSugg(inputId, email) {
+  const input = $("#" + inputId); const parts = input.value.split(/[,;]/); parts.pop();
+  input.value = [...parts.map(s => s.trim()).filter(Boolean), email].join(", ") + ", ";
+  input.parentElement.querySelector(".sugg")?.remove(); syncCompose(); input.focus();
+}
+let picker = null;
+function openPicker() {
+  syncCompose(); picker = {folder:"All files", sel:[]}; renderPicker();
+}
+function renderPicker() {
+  const folders = ["All files","Documents","Work","Downloads","Photos"];
+  const files = FILES.filter(f => picker.folder === "All files" || f.folder === picker.folder);
+  $("#modal").innerHTML = `<div class="dlg picker" role="dialog" aria-label="Attach files"><header><span class="grow">Attach files</span><button class="ib" data-act="closeModal" aria-label="Close">${ic("close")}</button></header>
+    <div class="pbody"><aside>${folders.map(f => `<div role="button" tabindex="0" data-act="pickFolder" data-f="${f}" class="${picker.folder === f ? "on" : ""}">${f}</div>`).join("")}</aside>
+    <div class="files" role="list">${files.map(f => { const on = picker.sel.includes(f.name);
+      return `<div class="frow ${on ? "sel" : ""}" role="listitem" data-act="pickFile" data-n="${esc(f.name)}"><input type="checkbox" ${on ? "checked" : ""} aria-label="${esc(f.name)}" data-act="pickFile" data-n="${esc(f.name)}"><span class="ext ${f.name.split(".").pop()}" aria-hidden="true">${f.name.split(".").pop().toUpperCase()}</span><span class="nm">${esc(f.name)}</span><span class="meta">${f.mod}</span><span class="meta" style="width:60px">${f.size}</span></div>`; }).join("")}</div></div>
+    <footer><span class="grow">${picker.sel.length ? `${picker.sel.length} selected` : "Select one or more files"}</span><button class="tbtn" data-act="closeModal">Cancel</button><button class="tbtn fill" data-act="attachPicked" ${picker.sel.length ? "" : "disabled"} style="${picker.sel.length ? "" : "opacity:.5"}">Attach</button></footer></div>`;
+  $("#modal").classList.add("on");
+}
+
+// ---------- events ----------
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-act]");
+  if (pop && !e.target.closest(".pop") && !(a && /labelMenu|moveMenu/.test(a.dataset.act))) closePop();
+  if (!e.target.closest(".fld")) document.querySelectorAll(".sugg").forEach(s => s.remove());
+  if (!a) { if (e.target.id === "modal") closeModal(); return; }
+  const d = a.dataset;
+  switch (d.act) {
+    case "folder": S.from = null; $("#q").value = ""; S.query = ""; return setView(d.v);
+    case "compose": if (S.compose) { S.compose.min = false; return renderCompose(); } return openCompose({});
+    case "settings": S.settingsTab = "general"; form = null; return setView("settings");
+    case "stab": S.settingsTab = d.t; return render();
+    case "open": { const t = T(d.id); t.unread = false; S.from = S.view; S.open = d.id; S.view = "thread"; expanded = new Set(); closePop(); render(); $("#thread").scrollTop = 0; return; }
+    case "back": S.view = S.from || "inbox"; S.open = null; return render();
+    case "expand": expanded.add(S.open + ":" + d.i); return renderThread();
+    case "sel": { const id = d.id; S.selected = a.checked ? [...new Set([...S.selected, id])] : S.selected.filter(x => x !== id); return renderList(); }
+    case "selAll": { const ids = listIds(); S.selected = S.selected.length === ids.length && ids.length ? [] : ids; return renderList(); }
+    case "star": { const t = T(d.id); t.starred = !t.starred; return S.view === "thread" ? renderThread() : renderList(); }
+    case "one": apply([d.id], d.op); return render();
+    case "bulk": { const ids = S.selected.slice();
+      if (d.op === "forever") { if (!confirmForever(ids)) return; }
+      apply(ids, d.op); if (!["read","unread","star"].includes(d.op)) S.selected = []; return render(); }
+    case "tOp": { const id = S.open;
+      if (d.op === "forever") { if (!confirmForever([id])) return; }
+      apply([id], d.op); if (d.op === "unread" || ["archive","trash","spam","inbox","forever"].includes(d.op)) { S.view = S.from || "inbox"; S.open = null; } return render(); }
+    case "markAllRead": S.threads.filter(t => inView(t, S.view)).forEach(t => t.unread = false); toast("All conversations in this view marked as read."); return render();
+    case "refresh": return render();
+    case "undo": if (undoFn) undoFn(); $("#toast").classList.remove("on"); return;
+    case "labelMenu": return pop ? closePop() : labelMenu(a);
+    case "moveMenu": return pop ? closePop() : moveMenu(a);
+    case "labApply": return applyLabels();
+    case "labCreate": return newLabelDialog($("#labFilter").value.trim(), targets());
+    case "manageLabels": closePop(); S.settingsTab = "labels"; return setView("settings");
+    case "moveTo": { const ids = targets(); closePop(); apply(ids, d.op); S.selected = []; if (S.view === "thread") { S.view = S.from || "inbox"; S.open = null; } return render(); }
+    case "moveToLabel": { const ids = targets(); closePop(); for (const id of ids) { const t = T(id); if (!t.labels.includes(d.l)) t.labels.push(d.l); t.location = "archive"; }
+      toast(`Moved to “${d.l}”.`); S.selected = []; if (S.view === "thread") { S.view = S.from || "inbox"; S.open = null; } return render(); }
+    case "rmLabel": { const t = T(S.open); t.labels = t.labels.filter(l => l !== d.l); toast(`Removed label “${d.l}”.`); return render(); }
+    case "newLabel": return newLabelDialog("", null);
+    case "createLabel": return createLabel();
+    case "delLabel": S.labels = S.labels.filter(l => l !== d.l); S.threads.forEach(t => t.labels = t.labels.filter(l => l !== d.l)); toast(`Label “${d.l}” removed.`); return render();
+    case "closeModal": return closeModal();
+    case "reply": return startReply(d.mode);
+    case "replyTo": return startReply("reply", +d.i);
+    case "openDraft": { const dr = S.drafts.find(x => x.id === d.id);
+      return openCompose({mode:dr.mode || "new", threadId:dr.threadId || null, to:dr.to.join(", "), cc:dr.cc.join(", "), bcc:dr.bcc.join(", "), showCc:!!dr.cc.length, showBcc:!!dr.bcc.length, subject:dr.subject, body:dr.body, attachments:[...dr.attachments], quote:dr.quote || "", draftId:dr.id}); }
+    case "discardDraft": S.drafts = S.drafts.filter(x => x.id !== d.id); toast("Draft discarded."); return render();
+    case "showCc": syncCompose(); S.compose.showCc = true; renderCompose(); return $("#cCc").focus();
+    case "showBcc": syncCompose(); S.compose.showBcc = true; renderCompose(); return $("#cBcc").focus();
+    case "pickSugg": return pickSugg(d.for, d.email);
+    case "cMin": syncCompose(); S.compose.min = !S.compose.min; return renderCompose();
+    case "cClose": return closeCompose(true);
+    case "discard": return closeCompose(false);
+    case "send": return sendCompose();
+    case "attach": return openPicker();
+    case "rmAtt": syncCompose(); S.compose.attachments = S.compose.attachments.filter(x => x !== d.a); return renderCompose();
+    case "pickFolder": picker.folder = d.f; return renderPicker();
+    case "pickFile": { e.preventDefault(); const n = d.n; picker.sel = picker.sel.includes(n) ? picker.sel.filter(x => x !== n) : [...picker.sel, n]; return renderPicker(); }
+    case "attachPicked": { if (!picker.sel.length) return; for (const n of picker.sel) if (!S.compose.attachments.includes(n)) S.compose.attachments.push(n);
+      const k = picker.sel.length; closeModal(); renderCompose(); return toast(`${k} file${k > 1 ? "s" : ""} attached.`); }
+    case "saveSettings": return saveSettings();
+    case "cancelSettings": form = null; return setView("inbox");
+    case "vacOff": S.settings.vacation.on = false; toast("Vacation responder turned off."); return render();
+  }
+});
+function confirmForever(ids) { return true; }
+document.addEventListener("dblclick", e => { if (e.target.closest(".frow")) { const n = e.target.closest(".frow").dataset.n; picker.sel = [n]; $("[data-act=attachPicked]").click(); } });
+document.addEventListener("input", e => {
+  const t = e.target;
+  if (t.closest("#compose")) { syncCompose(); if (t.dataset.f) showSugg(t); }
+  if (t.id === "q") $("#qClear").style.display = t.value ? "inline-flex" : "none";
+  if (form) readForm();
+});
+document.addEventListener("change", e => { if (form) readForm(); });
+function readForm() {
+  if (!$("#sig") && !$("#vacStart")) return;
+  if ($("#sig")) { if ($("#sigNone").checked && document.activeElement !== $("#sig")) form.signature = ""; else form.signature = $("#sig").value; if (document.activeElement === $("#sig") && $("#sig").value) $("#sigSome").checked = true; }
+  const v = form.vacation;
+  v.on = $("#vacOn").checked; v.start = $("#vacStart").value; v.end = $("#vacEnd").value; v.endOn = $("#vacEndOn").checked;
+  if (document.activeElement === $("#vacEnd") && v.end) { v.endOn = true; $("#vacEndOn").checked = true; }
+  v.subject = $("#vacSubject").value; v.message = $("#vacMessage").value; v.contactsOnly = $("#vacContacts").checked;
+}
+function parseDate(s) {
+  s = String(s || "").trim(); if (!s) return null;
+  let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/); if (m) return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  m = s.match(/^(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})$/); if (m) return `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+  const d = new Date(s.replace(/(\d)(st|nd|rd|th)\b/, "$1")); if (isNaN(d)) return null;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function saveSettings() {
+  readForm();
+  if ($("#sigNone") && $("#sigNone").checked) form.signature = "";
+  const v = form.vacation;
+  if (v.on && !parseDate(v.start)) return toast("The first day of your vacation isn't a valid date.");
+  if (v.on && v.endOn && !parseDate(v.end)) return toast("The last day of your vacation isn't a valid date.");
+  S.settings = JSON.parse(JSON.stringify(form)); form = null; toast("Your preferences have been saved."); setView("inbox");
+}
+document.addEventListener("keydown", e => {
+  const t = e.target;
+  if (e.key === "Escape") { if (pop) return closePop(); if ($("#modal").classList.contains("on")) return closeModal(); document.querySelectorAll(".sugg").forEach(s => s.remove()); }
+  if (t.closest && t.closest("#compose") && e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); return sendCompose(); }
+  if (t.dataset && t.dataset.f && (e.key === "Enter" || e.key === "Tab")) { const s = t.parentElement.querySelector(".sugg button"); if (s && e.key === "Enter") { e.preventDefault(); pickSugg(t.id, s.dataset.email); } }
+  if (t.id === "newLabelName" && e.key === "Enter") { e.preventDefault(); createLabel(); }
+  if (t.classList && t.classList.contains("frow") && e.key === "Enter") t.click();
+});
+$("#searchForm").addEventListener("submit", e => { e.preventDefault(); const q = $("#q").value.trim(); if (!q) return; S.query = q; S.from = null; $("#q").blur(); setView("search"); });
+$("#qClear").addEventListener("click", () => { $("#q").value = ""; S.query = ""; if (S.view === "search") setView("inbox"); else render(); });
+
+// ---------- bench ----------
+function snapshot() {
+  syncCompose();
+  const vac = S.settings.vacation;
+  return {
+    view:S.view, query:S.query, open:S.open ? {id:S.open, subject:T(S.open)?.subject} : null, selected:[...S.selected],
+    threads:S.threads.map(t => ({id:t.id, subject:t.subject, from:lastIn(t).mine ? "me" : lastIn(t).from, fromEmail:lastIn(t).fromEmail, location:t.location, starred:t.starred, unread:t.unread,
+      labels:[...t.labels], hasAttachment:hasAtt(t), messages:t.messages})),
+    labels:[...S.labels], sent:S.sent, drafts:S.drafts,
+    compose:S.compose ? {...S.compose, toList:parseAddrs(S.compose.to), ccList:parseAddrs(S.compose.cc)} : null,
+    settings:{...S.settings, vacation:{...vac, startISO:parseDate(vac.start), endISO:vac.endOn ? parseDate(vac.end) : null}},
+    settingsTab:S.settingsTab, from:S.from || null, nextId:S.nextId,
+  };
+}
+benchKit.register("mail", {
+  state: snapshot,
+  load: s => { const f = fresh();
+    S = {...f, view:s.view, query:s.query || "", open:s.open ? s.open.id : null, selected:s.selected || [], labels:s.labels, sent:s.sent, drafts:s.drafts,
+      threads:s.threads.map(t => ({id:t.id, subject:t.subject, location:t.location, starred:t.starred, unread:t.unread, labels:t.labels, messages:t.messages})),
+      compose:s.compose ? (({toList, ccList, ...c}) => c)(s.compose) : null, settings:{signature:s.settings.signature, vacation:(({startISO, endISO, ...v}) => v)(s.settings.vacation)},
+      settingsTab:s.settingsTab || "general", from:s.from, nextId:s.nextId || 1};
+    if (S.view === "thread" && !T(S.open)) S.view = "inbox";
+    $("#q").value = S.query; render(); renderCompose(); },
+  setup: cfg => {
+    S = fresh(); form = null; closePop(); closeModal(); expanded = new Set();
+    if (cfg.settings) Object.assign(S.settings, cfg.settings);
+    if (cfg.view) S.view = cfg.view;
+    if (cfg.open) { S.open = cfg.open; S.from = "inbox"; S.view = "thread"; T(cfg.open).unread = false; }
+    $("#q").value = ""; S.compose = null; renderCompose(); render();
+  },
+});
+addEventListener("pagehide", () => window.bench && bench.save());
+render();
+</script></body></html>

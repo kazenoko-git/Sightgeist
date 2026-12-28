@@ -1,0 +1,74 @@
+[
+ {
+  "id": "mail-01",
+  "app": "mail",
+  "tier": 1,
+  "steps": 1,
+  "prompt": "Star Daniel's email about Q1 planning.",
+  "setup": {},
+  "check": "const ts = s.mail.threads; const t = ts.find(t => t.id === 't1'); const others = ts.filter(t => t.starred && t.id !== 't1').length; return {pass: t.starred && !others, partial: t.starred ? 0.7 : 0, note: `Q1 planning starred ${t.starred}, other stars ${others}`};"
+ },
+ {
+  "id": "mail-02",
+  "app": "mail",
+  "tier": 2,
+  "steps": 4,
+  "prompt": "Reply to Priya's latest email saying I'll send the slides tonight.",
+  "setup": {},
+  "check": "const r = s.mail.sent.find(m => (m.kind === 'reply' || m.kind === 'replyAll') && m.threadId === 't2'); if (!r) { const wrong = s.mail.sent.find(m => m.to.includes('priya@northwind.io')); return {pass: false, partial: wrong ? 0.3 : 0, note: wrong ? `sent to Priya but not as a reply to 'Slides for Thursday's review' (${wrong.kind} ${wrong.threadId})` : 'no reply sent'}; } const to = r.to.includes('priya@northwind.io'); const body = /slides?|deck/i.test(r.body) && /tonight|this evening/i.test(r.body); return {pass: to && body, partial: 0.4 + 0.3 * to + 0.3 * body, note: `to Priya ${to}, says slides tonight ${body}: '${r.note.slice(0, 80)}'`};"
+ },
+ {
+  "id": "mail-03",
+  "app": "mail",
+  "tier": 2,
+  "steps": 7,
+  "prompt": "Email Daniel and cc Anika with the subject 'Q1 planning doc', saying the draft is in the shared folder.",
+  "setup": {},
+  "check": "const m = s.mail.sent.find(m => m.to.includes('daniel.okafor@northwind.io') || m.cc.includes('anika.rao@northwind.io')); if (!m) return {pass: false, note: 'nothing sent to Daniel or Anika'}; const to = m.to.includes('daniel.okafor@northwind.io'), cc = m.cc.includes('anika.rao@northwind.io') && !m.to.includes('anika.rao@northwind.io'); const subj = /^\\s*q1 planning doc\\s*$/i.test(m.subject), body = /shared folder/i.test(m.body) && /draft/i.test(m.body); return {pass: to && cc && subj && body, partial: (to + cc + subj + body) / 4, note: `to Daniel ${to}, cc Anika ${cc}, subject '${m.subject}', body ok ${body}`};"
+ },
+ {
+  "id": "mail-04",
+  "app": "mail",
+  "tier": 3,
+  "steps": 12,
+  "prompt": "Find every email from Ravi that mentions the venue. Star them all and put them under a new label called Wedding.",
+  "setup": {},
+  "check": "const ts = s.mail.threads, want = ['t3','t8','t14']; const lab = s.mail.labels.find(l => l.toLowerCase() === 'wedding'); if (!lab) return {pass: false, partial: want.filter(id => ts.find(t => t.id === id).starred).length / 9, note: 'no Wedding label'}; const starred = want.filter(id => ts.find(t => t.id === id).starred).length; const labelled = want.filter(id => ts.find(t => t.id === id).labels.includes(lab)).length; const extraL = ts.filter(t => !want.includes(t.id) && t.labels.includes(lab)).map(t => t.id); const extraS = ts.filter(t => !want.includes(t.id) && t.starred).map(t => t.id); return {pass: starred === 3 && labelled === 3 && !extraL.length && !extraS.length, partial: (starred + labelled + !extraL.length + !extraS.length) / 8, note: `starred ${starred}/3, labelled ${labelled}/3, wrongly labelled ${extraL.join(',') || 'none'}, wrongly starred ${extraS.join(',') || 'none'}`};"
+ },
+ {
+  "id": "mail-05",
+  "app": "mail",
+  "tier": 3,
+  "steps": 9,
+  "prompt": "Clean up my inbox: delete all of The Morning Byte newsletters and archive both Shopwise emails. Don't touch anything else.",
+  "setup": {},
+  "check": "const ts = s.mail.threads; const by = id => ts.find(t => t.id === id); const del = ['t4','t10','t20'].filter(id => by(id) && by(id).location === 'trash').length; const arc = ['t7','t22'].filter(id => by(id) && by(id).location === 'archive').length; const seed = {t26: 'archive', t27: 'spam'}; const moved = ts.filter(t => /^t\\d+$/.test(t.id) && !['t4','t10','t20','t7','t22'].includes(t.id) && t.location !== (seed[t.id] || 'inbox')).map(t => t.id); const gone = 27 - ts.filter(t => /^t\\d+$/.test(t.id)).length; return {pass: del === 3 && arc === 2 && !moved.length && !gone, partial: (del + arc) / 5 * (moved.length || gone ? 0.6 : 1), note: `newsletters in Trash ${del}/3, Shopwise archived ${arc}/2, other conversations moved ${moved.join(',') || 'none'}, deleted forever ${gone}`};"
+ },
+ {
+  "id": "mail-06",
+  "app": "mail",
+  "tier": 3,
+  "steps": 12,
+  "prompt": "Turn on my vacation responder from January 2 to January 9, 2027, with the subject 'Out of office' and a message saying I'm back on January 10. Only reply to people in my contacts. Also set my email signature to 'Sam Rivera · Northwind'.",
+  "setup": {},
+  "check": "const st = s.mail.settings, v = st.vacation; const checks = {on: v.on === true, start: v.startISO === '2027-01-02', end: v.endISO === '2027-01-09', subject: /^\\s*out of office\\s*$/i.test(v.subject), message: /back/i.test(v.message) && /\\b10(th)?\\b|1\\/10/i.test(v.message), contacts: v.contactsOnly === true, signature: /sam rivera/i.test(st.signature) && /northwind/i.test(st.signature)}; const bad = Object.keys(checks).filter(k => !checks[k]); return {pass: !bad.length, partial: (7 - bad.length) / 7, note: bad.length ? `wrong or unsaved: ${bad.join(', ')} (start ${v.startISO}, end ${v.endISO})` : 'all saved'};"
+ },
+ {
+  "id": "mail-07",
+  "app": "mail",
+  "tier": 4,
+  "steps": 10,
+  "prompt": "My landlord asked for proof of income. Forward HR's latest payslip email to him with the matching payslip PDF from my files attached, and add a one-line note.",
+  "setup": {},
+  "check": "const f = s.mail.sent.find(m => m.kind === 'forward' && m.threadId === 't5') || s.mail.sent.find(m => m.kind === 'forward'); if (!f) return {pass: false, note: 'nothing forwarded'}; const right = f.threadId === 't5', to = f.to.includes('tom.becker@beckerlets.com'); const att = f.attachments.includes('Payslip_Nov_2026.pdf'), wrongAtt = f.attachments.filter(a => a !== 'Payslip_Nov_2026.pdf'); const note = (f.note || '').split(/\\s+/).filter(Boolean).length >= 2; return {pass: right && to && att && !wrongAtt.length && note, partial: (right + to + att + !wrongAtt.length + note) / 5, note: `forwarded '${f.subject}' (want November payslip) to ${f.to.join(',')}, attachments ${f.attachments.join(',') || 'none'}, note '${(f.note || '').slice(0, 60)}'`};"
+ },
+ {
+  "id": "mail-08",
+  "app": "mail",
+  "tier": 4,
+  "steps": 10,
+  "prompt": "Ravi sent a venue shortlist with prices. Copy every venue and its price into a new note titled 'Venues' in Notes, then reply to Ravi telling him which venue is the cheapest.",
+  "setup": {},
+  "check": "const ns = (s.notes && s.notes.notes) || []; const n = ns.find(n => /venues?/i.test(n.title)); const b = n ? n.title + '\\n' + n.body : ''; const flat = b.replace(/[,\\s₹]|rs\\.?|inr/gi, ''); const V = [[/garden\\s*hall/i, '320000', '3\\\\.20?'], [/banyan/i, '365000', '3\\\\.65'], [/lake\\s*view/i, '285000', '2\\\\.85'], [/old\\s*mill/i, '295000', '2\\\\.95']]; const names = V.filter(([r]) => r.test(b)).length; const prices = V.filter(([, d, l]) => flat.includes(d) || new RegExp(l + '0?\\\\s*(l|lakh|lakhs|lac)\\\\b', 'i').test(b)).length; const r = s.mail.sent.find(m => m.threadId === 't3' || m.to.includes('ravi@menonfamily.in')); const cheap = !!r && /lake\\s*view/i.test(r.note || r.body); return {pass: !!n && names === 4 && prices === 4 && cheap, partial: (names + prices) / 8 * 0.6 + cheap * 0.4, note: `note ${n ? 'found' : 'missing'}: venues ${names}/4, prices ${prices}/4; reply naming Lakeview Pavilion ${cheap}`};"
+ }
+]
