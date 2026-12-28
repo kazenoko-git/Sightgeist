@@ -77,7 +77,7 @@ body[data-thinking] .bar::before { opacity: 1; animation: shimmer 1.5s linear in
 /* round icon buttons in the pill share one hover */
 .mode, .speaker, .mic, .call { position: relative; border-radius: 50%;
   transition: color var(--mid) var(--ease), background-color var(--mid) var(--ease), transform var(--fast) var(--ease); }
-.mode:hover, .speaker:hover, .mic:hover { background-color: var(--hover); }
+.mode:hover, .speaker:hover, .mic:hover, .call:hover { background-color: var(--hover); }
 
 .mode { width: 28px; height: 28px; color: var(--accent); }
 .mode svg { width: 17px; height: 17px; }
