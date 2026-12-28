@@ -741,6 +741,37 @@ class Agent:
         self.turns.append([{"role": "user", "content": "(Sightgeist sent the next message on its own, unprompted.)"},
                            {"role": "assistant", "content": text}])
 
+    def _pick_tools(self, said: str, mode: str) -> list:
+        """The tools this request can need. All 67 cost ~7K tokens on every step, so the
+        specialist ones (connectors, games, piano, dubbing, reminders...) come only when the
+        request (or the last reply, for "cancel it") mentions what they're for."""
+        from . import watchers as _w, games as _g, background as _bg, dubbing as _dub
+        t = said.lower()
+        has = lambda pattern: re.search(pattern, t) is not None  # noqa: E731
+        tools = TOOLS + INFO_TOOLS + MEMORY_TOOLS + OPEN_TOOLS + [media.TOOL]
+        if mode == "cv":
+            tools = tools + ACTION_TOOLS + VISION_TOOLS + SKILL_TOOLS
+            if has(r"piano|keys|midi|play|burst|fast|spam|type .{0,30}times|rhythm|tap"):
+                tools = tools + [burst.TOOL, midi.TOOL]
+            if has(r"2048|game|play|score|watch|track|follow|keep an eye|monitor|timer|until|when"):
+                tools = tools + _w.TOOLS + [_g.TOOL]
+        if has(r"background|watch|monitor|every|keep an eye|notify|alert|let me know|tell me when|until|when|track"):
+            tools = tools + [_bg.TOOL] + _bg.WATCH_TOOLS
+        if has(r"dub|voice.?over|in (hindi|tamil|telugu|kannada|malayalam|marathi|bengali|gujarati|punjabi|odia)"):
+            tools = tools + [_dub.TOOL]
+        if has(r"translat|transliterat|document|pdf|scan|\bid\b|aadhaar|pan card|passport|letter|form|read (this|the|it)|what does .* say|meaning"):
+            tools = tools + documents.TOOLS
+        if has(r"remind|reminder|later|tomorrow|tonight|in \d+ ?(min|hour|sec)|at \d|o'?clock|schedule|cancel"):
+            tools = tools + proactive.TOOLS
+        if has(r"meeting|call notes|minutes|transcri|summari[sz]e (the|this) (call|meeting)"):
+            tools = tools + [meetings.TOOL]
+        if has(r"mail|inbox|calendar|event|meeting|schedule|drive|doc|sheet|outlook|spotify|song|music|playing|"
+               r"dropbox|file|slack|channel|dm|message|linkedin|post|notion|page|note|github|repo|issue|pull|pr\b|notification"):
+            tools = tools + connectors.tools()
+        if search.available():
+            tools = tools + SEARCH_TOOLS
+        return tools
+
     async def make_plan(self, request: str, screen: str, progress: str = "") -> str:
         """The planner: sarvam-105b WITH reasoning, no tools, runs in parallel with
         the fast executor. Called once per task, again only when the executor is stuck."""
@@ -820,11 +851,18 @@ class Agent:
         )
         return answers["claims"]["noul"] >= 0.6
 
-    def _system(self, mode: str, language: str, screen: str) -> str:
+    def _live(self, screen: str) -> str:
+        """What changes every step: what the helpers saw, the screen, the marks on it."""
         on_screen = "\n".join(f"- {i}: {m.get('kind')} {m.get('text') or ''}"[:120] for i, m in self.marks.items())
         seen = self.watchers.context()
-        if seen:
-            screen = f"{seen}\n\n{screen}"
+        return ((f"{seen}\n\n" if seen else "") + (screen or "(none)")
+                + (f"\nMarks on screen:\n{on_screen}" if on_screen else ""))
+
+    def _system(self, mode: str, language: str, screen: str, live: bool = True) -> str:
+        """live=False leaves the screen out (it rides on the last message instead), so the
+        system prompt stays the same every step and the provider serves it from cache."""
+        when = getattr(self, "_turn_time", None) or time.strftime('%A %d %B %Y, %H:%M')
+        screen = self._live(screen) if live else "(The screen right now is at the end of the last message, under \"Screen now\".)"
         return SYSTEM.format(
             language=NAMES.get(language, language), mode=mode,
             screen_w=self.screen_size[0], screen_h=self.screen_size[1],
@@ -832,7 +870,7 @@ class Agent:
             cv_help=CV_HELP if mode == "cv" else PERSIST_HELP,
             screen=("You are on a voice CALL with the user: answer like a person on the phone, in one to three short "
                     "spoken sentences, no lists, no markdown, no emoji. Ask back when it helps.\n" if getattr(self, "on_call", False) else "")
-                   + f"Today is {time.strftime('%A %d %B %Y, %H:%M')}. "
+                   + f"Today is {when}. "
                    "Your own knowledge stops well before today: products, chips, models and events you don't know "
                    "may be real and new. Never call something fake or a scam just because you haven't heard of it; "
                    "say you don't know it yet and offer to look it up.\n"
@@ -841,7 +879,7 @@ class Agent:
                    "tools, even right after a question: take the first step yourself (open the right section, click "
                    "the matching button) and keep going. Never answer such a request with a how-to guide, and never "
                    "say you can't before trying. Ask the user only about a choice the app actually puts in front of "
-                   "you (e.g. which dataset), one short question at a time.\n" + (screen or "(none)") + (f"\nMarks on screen:\n{on_screen}" if on_screen else "")
+                   "you (e.g. which dataset), one short question at a time.\n" + screen
                    + ("\nWhat you remember about the user (long-term memory; use recall for more):\n"
                       + "\n".join(f"- {k}" for k in self._known) if self._known else ""),
         )
@@ -851,6 +889,7 @@ class Agent:
         """One request, start to finish. While it runs, self.task says what it's about, so what the
         user says meanwhile can steer it instead of cancelling it."""
         self.task, self.inbox, self.task_mode = text, [], mode
+        self._turn_time = time.strftime('%A %d %B %Y, %H:%M')  # fixed for the turn: the prompt stays cacheable
         last_reply = next((m.get("content", "") for t in reversed(self.turns) for m in reversed(t)
                            if m.get("role") == "assistant" and m.get("content")), "")
         asyncio.create_task(self.watchers.update_goal(text, last_reply))
@@ -911,15 +950,9 @@ class Agent:
                          "reply with exactly that text, nothing about voices or tools. Never say you can't speak or play audio."})
         self._request, self._recent, self._looks = text, [], 0
         past = [m for t in self.turns[-HISTORY_TURNS:] for m in t]
-        tools = TOOLS + (ACTION_TOOLS + [burst.TOOL, midi.TOOL] + SKILL_TOOLS + VISION_TOOLS + OPEN_TOOLS if mode == "cv" else OPEN_TOOLS)
-        from . import watchers as _w, games as _g, background as _bg
-        if mode == "cv":
-            tools = tools + _w.TOOLS + [_g.TOOL]
-        from . import dubbing as _dub
-        tools = tools + [_bg.TOOL] + _bg.WATCH_TOOLS + [_dub.TOOL]
-        tools = tools + INFO_TOOLS + MEMORY_TOOLS + [media.TOOL] + documents.TOOLS + proactive.TOOLS + [meetings.TOOL] + connectors.tools()
-        if search.available():
-            tools = tools + SEARCH_TOOLS
+        before = next((m.get("content") or "" for t in reversed(self.turns) for m in reversed(t)
+                       if m.get("role") in ("user", "assistant") and m.get("content")), "")
+        tools = self._pick_tools(text + " " + before[-300:], mode)
 
         async def look() -> dict:
             """Fresh system prompt; in cv mode with a new screen snapshot (ids renumbered)."""
@@ -927,7 +960,15 @@ class Agent:
             if mode == "cv":
                 w, h = self.screen_size
                 seen = await asyncio.to_thread(self.screen.snapshot, w, h)
-            return {"role": "system", "content": self._system(mode, language, seen)}
+            return {"role": "system", "content": self._system(mode, language, seen, live=False),
+                    "_live": self._live(seen)}
+
+        def with_screen(system: dict, past: list, turn: list) -> list:
+            """The fixed system prompt, the history, and the live screen on the newest message
+            only (never stored): every call starts with the previous call's exact prefix."""
+            last = dict(turn[-1])
+            last["content"] = (last.get("content") or "") + "\n\nScreen now:\n" + system["_live"]
+            return [{"role": "system", "content": system["content"]}, *past, *turn[:-1], last]
 
         # Prism says this needs eyes: look BEFORE the model answers. Left to itself
         # the model reads the element list, finds no "chess board" and says so.
@@ -956,7 +997,7 @@ class Agent:
         replans = 0
         first = await look()
         if self._multistep and effort == "none":
-            planner = asyncio.create_task(self.make_plan(text, first["content"]))
+            planner = asyncio.create_task(self.make_plan(text, first["_live"]))
             log.info("planner started")
         self._opened_this_turn = {}
         self._done_log: list[str] = []
@@ -972,14 +1013,14 @@ class Agent:
         searches = 0  # past 4 in one task, a search counts as stuck
         while (step := step + 1) < MAX_STEPS and stuck_run < STUCK_LIMIT:
             system = first if step == 0 else await look()
-            if just_acted and not done_said and await self.is_done(text, turn, system["content"]):
+            if just_acted and not done_said and await self.is_done(text, turn, system["_live"]):
                 # Checked in code, not left to the model: it used to finish the job, not notice,
                 # and wander off "fixing" a screen that was already right.
                 done_said = True
                 log.info("done check: request complete, stopping")
                 turn.append({"role": "user", "content": "(system) The screen shows the request is complete. "
                              "Do not act again. Reply in one short sentence saying what you did."})
-                msg = await self.sarvam.chat([system, *past, *turn], reasoning_effort="none", max_tokens=300)
+                msg = await self.sarvam.chat(with_screen(system, past, turn), reasoning_effort="none", max_tokens=300)
                 reply = (msg.get("content") or "").strip() or "Done."
                 turn.append({"role": "assistant", "content": reply})
                 break
@@ -1014,10 +1055,10 @@ class Agent:
                              "Fold it into the task right away: change course, speed up, add or drop a step as it asks. "
                              "Keep everything else you were doing.)"})
             if mode == "cv":  # on screen: the bench winner, run as benchmarked (its own default reasoning)
-                msg = await self.sarvam.chat([system, *past, *turn], tools=tools, reasoning_effort=None,
+                msg = await self.sarvam.chat(with_screen(system, past, turn), tools=tools, reasoning_effort=None,
                                              max_tokens=6000, model=ACT_MODEL)
             else:
-                msg = await self.sarvam.chat([system, *past, *turn], tools=tools, reasoning_effort=effort,
+                msg = await self.sarvam.chat(with_screen(system, past, turn), tools=tools, reasoning_effort=effort,
                                              max_tokens=6000 if effort != "none" else 2048)
             calls = msg.get("tool_calls") or []
             content = (msg.get("content") or "").strip()
@@ -1057,7 +1098,7 @@ class Agent:
                         f"{c['function']['name']} {c['function']['arguments'][:80]} -> {r['content'][:120]}"
                         for m, r in zip(turn, turn[1:]) if m.get("tool_calls")
                         for c in m["tool_calls"] if r.get("tool_call_id") == c["id"])[-1500:]
-                    planner = asyncio.create_task(self.make_plan(text, system["content"], progress))
+                    planner = asyncio.create_task(self.make_plan(text, system["_live"], progress))
                     log.info("replanning (%d)", replans)
 
         if planner is not None:
