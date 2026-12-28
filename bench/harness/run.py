@@ -66,9 +66,10 @@ class Desk:
         return await self.page.evaluate(SNAPSHOT_JS)
 
     async def _el(self, target):
-        bid = re.sub(r"\D", "", str(target or ""))
-        if not bid:
-            return None
+        m = re.fullmatch(r"\s*#?(\d+)\s*", str(target or ""))
+        if not m:
+            return None  # e.g. "#D30": not an element id, so it's an invalid action, not a click on #30
+        bid = m[1]
         el = await self.page.query_selector(f'[data-bid="{bid}"]')
         return el
 
