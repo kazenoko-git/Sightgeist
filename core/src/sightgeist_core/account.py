@@ -187,6 +187,34 @@ async def reminder(action: str, **args) -> str:
     return "cancelled" if r and r.get("ok") else f"no reminder {args.get('id')}"
 
 
+async def history(emit: Emit, said: Callable[[str, str], None], context: bool) -> None:
+    """At launch: the account's recent conversation fills the chat, and (once per run) the model
+    gets the last few exchanges as context, so the Mac carries on from the phone and the web."""
+    if not signed_in():
+        return
+    try:
+        msgs = ((await _call("GET", "/api/messages")) or {}).get("messages", [])[-40:]
+    except Exception as e:
+        log.warning("history failed: %s", e)
+        return
+    if not msgs:
+        return
+    d = _load()
+    d["last"] = max(d.get("last", 0), msgs[-1]["id"])  # the poll then only brings newer ones
+    _save(d)
+    await emit({"type": "history", "messages": [
+        {"role": m["role"], "text": m["text"], "kind": m["kind"], "title": (m.get("meta") or {}).get("title", ""),
+         "device": (m.get("meta") or {}).get("device", "")} for m in msgs]})
+    if context:
+        pending = None
+        for m in msgs[-12:]:
+            if m["role"] == "user":
+                pending = m["text"]
+            else:
+                said(pending or "", m["text"])
+                pending = None
+
+
 async def run(emit: Emit, said: Callable[[str, str], None]) -> None:
     """While the app is connected: show messages that arrived from other devices or the cloud."""
     while True:

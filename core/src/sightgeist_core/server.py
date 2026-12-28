@@ -143,6 +143,8 @@ async def ws(socket: WebSocket) -> None:
                                         lambda: agent.prefs.get("offers", True))
                         offers.busy = running
                         watcher.append(asyncio.create_task(offers.run(emit)))  # "you opened X: want me to…?"
+                    from . import account as _acct  # every window load: show the account's conversation
+                    asyncio.create_task(_acct.history(emit, agent.said_elsewhere, context=not agent.turns))
                     agent.screen_size = tuple(msg.get("screen", agent.screen_size))
                     if sys.platform == "win32":
                         from .actions_win import set_logical_width
