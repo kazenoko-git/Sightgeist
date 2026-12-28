@@ -143,6 +143,7 @@
   <div class="card"><p class="sub" style="margin:0">
     Each model ran each task once, so a gap of a point or two is noise. Sarvam 105B ran with reasoning off, the way Sightgeist used it for speed;
     the other models used their default settings. Scores depend on Sightgeist's prompt and tools, which were first tuned on Sarvam 105B. Freefall sees the page through its own protocol: a screenshot and an element list each turn, with clicks and keys run in the browser rather than by the real mouse; where an app redraws an element, the bench finds the new one by its role and label.
+    What it measures: how well each model plans and acts with Sightgeist's tools on the same 49 tasks. It reads each sandbox app's elements straight from the page, so it leaves out what a real Mac adds on top, such as a browser's own tabs crowding the element list, other windows and second monitors.
     No model finished <span id="nobody"></span>. Results from 28 December 2026.</p></div>
 
   <footer>Sightgeist by Wing It · <a href="https://github.com/kazenoko-git/Sightgeist/tree/main/bench">bench source on GitHub</a></footer>
