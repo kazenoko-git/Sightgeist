@@ -40,7 +40,6 @@ sarvam = Sarvam()
 agent = Agent(sarvam)
 
 
-@app.on_event("startup")
 
 def _echo(heard: str, agent) -> bool:
     """On a call, the mic sometimes catches Sightgeist's own voice from the speakers: most of the
@@ -81,6 +80,7 @@ def _main_screen() -> tuple[float, float] | None:
     except Exception:
         return None
 
+@app.on_event("startup")
 async def _simplify_memory() -> None:
     # keep long-term memory short, in the background (never delays the first answer)
     asyncio.create_task(agent.simplify())
