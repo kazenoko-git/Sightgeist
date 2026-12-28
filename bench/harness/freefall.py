@@ -33,6 +33,8 @@ KEYS = {"return": "Enter", "enter": "Enter", "esc": "Escape", "escape": "Escape"
         "left": "ArrowLeft", "right": "ArrowRight", "cmd": "Meta", "command": "Meta", "ctrl": "Control",
         "control": "Control", "alt": "Alt", "opt": "Alt", "option": "Alt", "shift": "Shift", "home": "Home",
         "end": "End", "pageup": "PageUp", "pagedown": "PageDown"}
+KEYS |= {f"{side}{k}": v for side in ("left", "right") for k, v in
+         {"shift": "Shift", "cmd": "Meta", "command": "Meta", "ctrl": "Control", "alt": "Alt", "option": "Alt"}.items()}
 
 
 def ax_role(role: str) -> str:
@@ -101,6 +103,7 @@ async def run_task(browser, port, brain: Brain, name: str, task: dict, max_secon
     said, final, confirms, rejected = [], "", 0, 0
     model_calls = prompt_t = out_t = images = 0
     seq, table = 0, Table()
+    tables: dict[str, Table] = {}   # every table sent, by id: a command acts on the element its table meant
     last_frame = time.perf_counter()
     try:
         await desk.open(task["app"])
@@ -115,7 +118,12 @@ async def run_task(browser, port, brain: Brain, name: str, task: dict, max_secon
                 seq += 1
                 snap = await page.evaluate(SNAPSHOT_JS, True)  # also re-numbers data-bid to match this table
                 jpeg = await page.screenshot(type="jpeg", quality=70)
-                table = Table({e["n"]: e for e in snap["elements"]}); table.table = f"t{seq}"
+                # data-bid is renumbered on every snapshot; data-ff tags each element for good, like an AX element reference
+                ff = await page.evaluate("""() => { window.__ff = window.__ff || 0; const m = {};
+                    document.querySelectorAll('[data-bid]').forEach(e => { if (!e.dataset.ff) e.dataset.ff = ++window.__ff;
+                    m[e.dataset.bid] = e.dataset.ff; }); return m; }""")
+                table = Table({e["n"]: {**e, "ff": ff.get(str(e["n"]))} for e in snap["elements"]}); table.table = f"t{seq}"
+                tables[table.table] = table
                 await ws.send(HEADER.pack(1, time.perf_counter() - t0, seq) + jpeg)
                 await event("media.frame.meta", seq=seq, width=W, height=H, display=1, scale=1.0, changed_rect=[0, 0, W, H])
                 els = [{k: v for k, v in dict(n=e["n"], role=ax_role(e["role"]), label=e["label"], value=e["value"],
@@ -125,8 +133,24 @@ async def run_task(browser, port, brain: Brain, name: str, task: dict, max_secon
                             elements=els[:150], **({"truncated": True} if len(els) > 150 else {}))
                 last_frame = time.perf_counter()
 
-            async def execute(line: str) -> str:
-                p = parse_line(line, width=W, height=H, elements=table)
+            async def element(tbl: Table, n: int):
+                ref = (tbl.get(n) or {}).get("ff")
+                el = await page.query_selector(f'[data-ff="{ref}"]') if ref else None
+                box = await el.bounding_box() if el else None
+                if not box:
+                    desk.invalid += 1
+                    return None
+                return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+
+            async def execute(line: str, tid: str | None) -> str:
+                try:
+                    return await _execute(line, tables.get(tid or "", table))
+                except Exception as e:  # noqa: BLE001  (e.g. a key name the browser doesn't know)
+                    desk.invalid += 1
+                    return f"error: {type(e).__name__}: {str(e)[:100]}"
+
+            async def _execute(line: str, tbl: Table) -> str:
+                p = parse_line(line, width=W, height=H, elements=tbl)
                 verb, a = getattr(p, "verb", None), getattr(p, "args", {})
                 if verb is None:
                     desk.invalid += 1
@@ -162,10 +186,15 @@ async def run_task(browser, port, brain: Brain, name: str, task: dict, max_secon
                     else:
                         await page.keyboard.up(KEYS.get(a.get("key", "").lower(), a.get("key", "")))
                     return "released"
-                if verb in ("el_press", "el_focus"):
-                    return await desk.run("click", {"target": a["el"]})
-                if verb == "el_type":
-                    return await desk.run("type_text", {"text": a["text"], "target": a["el"]})
+                if verb in ("el_press", "el_focus", "el_type"):
+                    at = await element(tbl, a["el"])
+                    if not at:
+                        return f"error: element #{a['el']} is gone"
+                    await page.mouse.click(*at)
+                    if verb == "el_type":
+                        await page.keyboard.type(a["text"], delay=4)
+                        return "typed"
+                    return "clicked"
                 if verb == "open":
                     return await desk.run("open_app", {"name": a["text"]})
                 if verb == "wait":
@@ -189,14 +218,16 @@ async def run_task(browser, port, brain: Brain, name: str, task: dict, max_secon
                         think = (time.perf_counter() - last_frame) / max(1, len(data["cmds"]))
                         for c in data["cmds"]:
                             te = time.perf_counter()
-                            out = await execute(c["line"])
+                            tid = (c.get("element") or {}).get("table")
+                            out = await execute(c["line"], tid)
                             await page.wait_for_timeout(120)  # let the app re-render, like a real screen
                             ok = not out.startswith("error")
                             res = dict(cmd_id=c["cmd_id"], ok=ok, at=time.perf_counter() - t0)
                             if not ok:  # a name that isn't an app here is what a real client calls open_not_found
-                                res["error"] = "open_not_found" if c["line"].split()[0].lower() == "open" else "bad_command"
+                                v0 = c["line"].split()[0].lower()
+                                res["error"] = "open_not_found" if v0 == "open" else "stale_target" if "is gone" in out else "bad_command"
                             await event("computer.command.results", results=[res])
-                            verb = getattr(parse_line(c["line"], width=W, height=H, elements=table), "verb", "")
+                            verb = getattr(parse_line(c["line"], width=W, height=H, elements=tables.get(tid or "", table)), "verb", "")
                             if verb in ACTS:
                                 rec["actions"].append({"tool": c["line"].split()[0], "args": {"line": c["line"][:200]}, "result": out[:160],
                                                        "think_s": round(think, 2), "exec_s": round(time.perf_counter() - te, 2)})
