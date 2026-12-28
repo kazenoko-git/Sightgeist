@@ -1,0 +1,448 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Preferences</title>
+<style>
+:root{--bg:#f2f1f6;--side:#e8e6ed;--card:#fff;--line:#e5e4ea;--text:#1d1d1f;--muted:#86868b;--accent:#0a84ff;--hl:rgba(10,132,255,.14)}
+body.dark{--bg:#1e1e20;--side:#28272b;--card:#2c2c2f;--line:#3a3a3e;--text:#f2f2f4;--muted:#98989f;--hl:rgba(10,132,255,.28)}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;font:13px -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;color:var(--text);background:var(--bg);overflow:hidden;user-select:none}
+button{font:inherit;color:inherit;cursor:default}
+aside{width:260px;flex:none;background:var(--side);border-right:1px solid var(--line);padding:12px 10px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+.lights{display:flex;gap:8px;padding:2px 6px 14px}.lights i{width:12px;height:12px;border-radius:50%;display:block}
+#q{height:28px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--text);padding:0 10px 0 28px;font:inherit;outline:none;margin-bottom:10px;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14'%3E%3Ccircle cx='6' cy='6' r='4.5' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3Cpath d='M9.5 9.5l3.5 3.5' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:9px 7px}
+#q:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(10,132,255,.25)}
+.me{display:flex;gap:10px;align-items:center;padding:6px 8px 12px}
+.me .av{width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,#8e9cff,#c58eff);display:grid;place-items:center;color:#fff;font-weight:600}
+.me small{display:block;color:var(--muted)}
+.nav{display:flex;align-items:center;gap:9px;height:30px;border:0;background:none;border-radius:7px;padding:0 8px;text-align:left;width:100%}
+.nav[aria-current=page]{background:var(--accent);color:#fff}
+.nav .ic{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;flex:none}
+.gap{height:10px}
+main{flex:1;display:flex;flex-direction:column;min-width:0}
+header{height:52px;flex:none;display:flex;align-items:center;gap:6px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--bg)}
+header .hb{width:28px;height:28px;border:0;background:none;border-radius:6px;font-size:18px;color:var(--muted)}
+header .hb:not(:disabled):hover{background:rgba(127,127,127,.15)}
+header .hb:disabled{opacity:.35}
+header h1{font-size:15px;margin:0 0 0 6px}
+#page{flex:1;overflow:auto;padding:20px 28px 40px}
+.wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+.hero{display:flex;gap:14px;align-items:center;padding:6px 2px}
+.hero .big{width:52px;height:52px;border-radius:13px;display:grid;place-items:center}
+.hero h2{margin:0;font-size:17px}.hero p{margin:3px 0 0;color:var(--muted);line-height:1.4}
+.card{background:var(--card);border-radius:10px;border:1px solid var(--line);overflow:hidden}
+.ghead{font-weight:600;margin:4px 4px -10px;font-size:13px}
+.row{display:flex;align-items:center;gap:12px;min-height:44px;padding:8px 14px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row.hit,.link.hit{background:var(--hl)}
+.rl{flex:1;min-width:0}.rl small{display:block;color:var(--muted);margin-top:2px;line-height:1.35}
+.rc{display:flex;align-items:center;gap:8px}
+[role=switch]{width:38px;height:22px;border-radius:11px;border:0;background:#d1d1d6;position:relative;transition:background .15s;flex:none;padding:0}
+body.dark [role=switch]{background:#48484c}
+[role=switch]::after{content:"";position:absolute;left:2px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
+[role=switch][aria-checked=true],body.dark [role=switch][aria-checked=true]{background:#34c759}[role=switch][aria-checked=true]::after{left:18px}
+.pop{height:26px;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:0 8px 0 10px;display:inline-flex;align-items:center;gap:8px;box-shadow:0 1px 1px rgba(0,0,0,.05);white-space:nowrap}
+.pop::after{content:"⌃⌄";font-size:8px;letter-spacing:-1px;color:var(--muted);writing-mode:vertical-lr}
+.btn{height:26px;border:1px solid var(--line);background:var(--card);border-radius:6px;padding:0 12px;box-shadow:0 1px 1px rgba(0,0,0,.05)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.dang{color:#ff3b30}
+input[type=range]{width:240px;accent-color:var(--accent)}
+.val{min-width:44px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums}
+.link{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;text-align:left;min-height:44px;padding:8px 14px;border-top:1px solid var(--line)}
+.link:first-child{border-top:0}
+.link .chev{color:var(--muted)}
+.link .ic{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;flex:none;font-size:15px;color:#fff;font-weight:600}
+.tiles{display:flex;gap:18px;padding:14px}
+.tile{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:6px}
+.tile .pv{width:96px;height:62px;border-radius:8px;border:3px solid transparent;overflow:hidden}
+.tile[aria-checked=true] .pv{border-color:var(--accent)}
+.tile[aria-checked=true] span{font-weight:600}
+.sw{width:22px;height:22px;border-radius:50%;border:0;padding:0;position:relative}
+.sw[aria-checked=true]::after{content:"";position:absolute;inset:7px;border-radius:50%;background:#fff}
+.rad{display:flex;align-items:center;gap:8px;border:0;background:none;padding:4px 0}
+.rad .dot{width:16px;height:16px;border-radius:50%;border:1px solid #b9b9bf;background:var(--card);display:grid;place-items:center}
+.rad[aria-checked=true] .dot{background:var(--accent);border-color:var(--accent)}
+.rad[aria-checked=true] .dot::after{content:"";width:6px;height:6px;border-radius:50%;background:#fff}
+.days{display:flex;gap:6px}
+.day{width:34px;height:28px;border-radius:7px;border:1px solid var(--line);background:var(--card)}
+.day[aria-checked=true]{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.time{display:inline-flex;gap:4px;align-items:center}
+.cs{position:relative;width:320px;height:22px;touch-action:none}
+.cs .tr{position:absolute;left:0;right:0;top:8px;height:6px;border-radius:3px;background:#d8d8dd}
+body.dark .cs .tr{background:#4a4a4f}
+.cs .fill{position:absolute;left:0;top:8px;height:6px;border-radius:3px;background:linear-gradient(90deg,#8a8a90,#ffd24a)}
+.cs .th{position:absolute;top:1px;width:20px;height:20px;margin-left:-10px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.35);pointer-events:none}
+.sun{font-size:15px;color:var(--muted)}
+.net{display:flex;align-items:center;gap:10px}
+.lock{color:var(--muted);font-size:11px}
+#menu{position:fixed;z-index:60;display:none;min-width:180px;max-height:420px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 30px rgba(0,0,0,.22);padding:5px}
+#menu button{display:flex;gap:6px;width:100%;border:0;background:none;text-align:left;padding:4px 10px 4px 6px;border-radius:5px}
+#menu button:hover{background:var(--accent);color:#fff}
+#menu button .ck{width:14px}
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.2);display:none;align-items:flex-start;justify-content:center;padding-top:160px;z-index:70}
+.alert{width:300px;background:var(--card);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.35);padding:20px;text-align:center}
+.alert h4{margin:6px 0}.alert p{margin:0 0 16px;font-size:12px;color:var(--muted)}
+.alert .bs{display:flex;flex-direction:column;gap:7px}.alert .bs button{height:28px;border-radius:6px;border:0;background:rgba(127,127,127,.18)}
+.alert .bs button.dang{background:#ff3b30;color:#fff}
+.meter{height:22px;width:60px;border:2px solid var(--muted);border-radius:5px;padding:2px;position:relative}
+.meter i{display:block;height:100%;background:#34c759;border-radius:2px}
+.status{color:var(--muted)}
+.ok{color:#34c759}
+.txt{height:26px;border:1px solid var(--line);border-radius:6px;padding:0 8px;font:inherit;background:var(--card);color:var(--text);width:220px}
+.chart{display:flex;align-items:flex-end;gap:4px;height:70px;padding:10px 14px}
+.chart i{flex:1;background:#34c759;border-radius:2px 2px 0 0;opacity:.85}
+</style></head><body>
+<aside>
+  <div class="lights" aria-hidden="true"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></div>
+  <input id="q" placeholder="Search" aria-label="Search settings" spellcheck="false">
+  <div class="me" aria-hidden="true"><div class="av">AM</div><div><b>Alex Morgan</b><small>Account</small></div></div>
+  <nav id="nav"></nav>
+</aside>
+<main>
+  <header><button class="hb" id="back" aria-label="Back">‹</button><button class="hb" id="fwd" aria-label="Forward">›</button><h1 id="h1"></h1></header>
+  <div id="page"></div>
+</main>
+<div id="menu" role="listbox"></div>
+<div class="scrim" id="dlg"><div class="alert" role="alertdialog"><div style="font-size:34px" id="dI"></div><h4 id="dT"></h4><p id="dP"></p><div class="bs" id="dB"></div></div></div>
+<script src="../_kit.js"></script>
+<script>
+const $ = (s) => document.querySelector(s);
+const esc = (t) => String(t).replace(/[&<>"]/g, (m) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"})[m]);
+const APPS = ["Calendar", "FaceTime", "Figma", "Mail", "Messages", "Music", "Notion", "Reminders", "Slack", "Spotify", "WhatsApp", "Xcode", "Zoom"];
+const APPCOL = {Calendar: "#ff3b30", FaceTime: "#34c759", Figma: "#a259ff", Mail: "#0a84ff", Messages: "#34c759", Music: "#fa2d48", Notion: "#1d1d1f", Reminders: "#ff9500", Slack: "#4a154b", Spotify: "#1db954", WhatsApp: "#25d366", Xcode: "#147efb", Zoom: "#2d8cff"};
+function defaults() {
+  const apps = {}; for (const a of APPS) apps[a] = {allow: true, style: a === "Calendar" || a === "Reminders" ? "alerts" : "banners", lock: true, center: true, badge: true, sound: !["Music", "Spotify", "Xcode"].includes(a), preview: "default"};
+  apps.Music.allow = false;
+  const days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+  const mode = (on, from, to, d = days) => ({on: false, schedule: {on, from, to, days: [...d]}});
+  return {
+    wifi: {on: true, connected: "Home-5G", ask: "notify", networks: [
+      {name: "Home-5G", known: true, secure: true, autoJoin: true, lowData: false, ip: "192.168.1.24"},
+      {name: "Hackerspace", known: true, secure: true, autoJoin: true, lowData: false, ip: "10.0.4.81"},
+      {name: "Airport_Free_WiFi", known: true, secure: false, autoJoin: true, lowData: false, ip: "172.20.1.7"},
+      {name: "CafeBrew_Guest", known: false, secure: false, autoJoin: true, lowData: false, ip: "10.10.0.15"},
+      {name: "JioFiber-2F", known: false, secure: true, autoJoin: true, lowData: false, ip: "192.168.29.40"}]},
+    bluetooth: {on: true, devices: [
+      {name: "AirPods Pro", type: "headphones", paired: true, connected: true, battery: 74},
+      {name: "MX Master 3S", type: "mouse", paired: true, connected: true, battery: 58},
+      {name: "Magic Keyboard", type: "keyboard", paired: true, connected: false, battery: null},
+      {name: "JBL Flip 6", type: "speaker", paired: false, connected: false, battery: null}]},
+    display: {brightness: 64, autoBrightness: true, trueTone: true, resolution: "default", refresh: "ProMotion",
+      nightShift: {schedule: "sunset", from: "22:00", to: "07:00", warmth: 50, manual: false}},
+    sound: {output: "MacBook Pro Speakers", volume: 62, muted: false, balance: 0, alert: "Boop", alertVolume: 75, startup: true, uiSounds: true, feedback: false},
+    focus: {share: true, modes: {"Do Not Disturb": mode(false, "22:00", "07:00"), Personal: mode(false, "18:00", "22:00"), Sleep: mode(false, "22:00", "07:00"), Work: mode(false, "10:00", "18:00")}},
+    appearance: {mode: "light", accent: "multicolour", highlight: "Accent colour", iconSize: "Medium", tinting: true, scrollBars: "auto"},
+    notifications: {previews: "When Unlocked", sleeping: false, mirroring: false, apps},
+    battery: {level: 82, lowPower: "Never", optimised: true, percent: true, health: "Normal", capacity: 91, wake: "Only on Power Adapter"},
+    keyboard: {repeat: 6, delay: 3, brightness: 55, autoBrightness: true, backlightOff: "After 1 minute", globe: "Show Emoji & Symbols", navigation: false, sources: ["ABC", "Hindi – Devanagari"]},
+    datetime: {auto: true, source: "time.apple.com", tzAuto: true, tz: "India Standard Time – Kolkata", h24: false, lock24: false, menuDate: "When Space Allows"},
+  };
+}
+let S, page, hist, fut, query = "", H = {}, hid = 0;
+const SECTIONS = [
+  ["wifi", "Wi-Fi", "#0a84ff", "network internet wireless join known networks auto-join hotspot ip address forget"],
+  ["bluetooth", "Bluetooth", "#0a84ff", "devices airpods mouse keyboard pair connect disconnect forget speaker"],
+  ["gap"],
+  ["notifications", "Notifications", "#ff3b30", "alerts banners badges previews lock screen notification centre apps slack mail sounds"],
+  ["sound", "Sound", "#ff2d55", "volume output mute balance alert sound startup speakers input"],
+  ["focus", "Focus", "#5e5ce6", "do not disturb dnd work sleep personal schedule silence"],
+  ["gap"],
+  ["appearance", "Appearance", "#1d1d1f", "dark mode light auto accent colour color highlight scroll bars sidebar icon size theme"],
+  ["display", "Displays", "#0a84ff", "brightness night shift true tone resolution refresh rate promotion warmth colour temperature automatically adjust"],
+  ["battery", "Battery", "#34c759", "low power mode health capacity charging percentage energy"],
+  ["gap"],
+  ["keyboard", "Keyboard", "#8e8e93", "key repeat delay backlight brightness globe input sources"],
+  ["datetime", "Date & Time", "#8e8e93", "clock time zone 24-hour date format automatically ntp"],
+];
+const GLYPH = {
+  wifi: `<path d="M3 9a10 10 0 0 1 16 0M6 12a6 6 0 0 1 10 0M9 15a2 2 0 0 1 4 0" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>`,
+  bluetooth: `<path d="M7 7l8 8-4 3V4l4 3-8 8" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>`,
+  notifications: `<path d="M11 4a5 5 0 0 1 5 5v4l1.5 2h-13L6 13V9a5 5 0 0 1 5-5zM9 17a2 2 0 0 0 4 0" fill="#fff"/>`,
+  sound: `<path d="M4 9h3l4-3v10l-4-3H4zM14 8a4 4 0 0 1 0 6M16 6a7 7 0 0 1 0 10" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>`,
+  focus: `<path d="M14 4a7 7 0 1 0 4 11A6 6 0 0 1 14 4z" fill="#fff"/>`,
+  appearance: `<circle cx="11" cy="11" r="6.5" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M11 4.5a6.5 6.5 0 0 1 0 13z" fill="#fff"/>`,
+  display: `<rect x="3" y="5" width="16" height="10" rx="1.5" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M8 18h6" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>`,
+  battery: `<rect x="3" y="7" width="14" height="8" rx="2" fill="none" stroke="#fff" stroke-width="1.6"/><rect x="5" y="9" width="9" height="4" rx="1" fill="#fff"/><path d="M19 10v2" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>`,
+  keyboard: `<rect x="3" y="6" width="16" height="10" rx="2" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M6 9h1M9 9h1M12 9h1M15 9h1M7 13h8" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/>`,
+  datetime: `<circle cx="11" cy="11" r="7" fill="none" stroke="#fff" stroke-width="1.6"/><path d="M11 7v4l3 2" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>`,
+};
+const icon = (k, col, sz = 22) => `<span class="ic" style="background:${col};width:${sz}px;height:${sz}px"><svg width="${sz - 4}" height="${sz - 4}" viewBox="0 0 22 22">${GLYPH[k]}</svg></span>`;
+
+// ---------- control helpers (each control gets a handler id) ----------
+const on = (fn) => { const k = "h" + hid++; H[k] = fn; return k; };
+const row = (label, ctl, sub) => `<div class="row"><div class="rl"><span class="rowl">${label}</span>${sub ? `<small>${sub}</small>` : ""}</div><div class="rc">${ctl}</div></div>`;
+const sw = (label, v, set) => `<button role="switch" aria-checked="${!!v}" aria-label="${esc(label)}" data-h="${on(() => set(!v))}"></button>`;
+const tog = (label, v, set, sub) => row(label, sw(label, v, set), sub);
+const pop = (label, v, opts, set, show) => { const txt = (opts.find((o) => (Array.isArray(o) ? o[0] : o) === v) || [v, v]); const t = Array.isArray(txt) ? txt[1] : txt;
+  return `<button class="pop" aria-haspopup="listbox" aria-label="${esc(label)}: ${esc(t)}" data-h="${on((el) => openMenu(el, opts, v, set))}">${esc(show || t)}</button>`; };
+const rng = (label, v, min, max, step, set, fmt = (x) => x + "%", extra = "") => `<input type="range" aria-label="${esc(label)}" min="${min}" max="${max}" step="${step}" value="${v}" data-in="${on((el) => { set(+el.value); el.nextElementSibling.textContent = fmt(+el.value); })}" ${extra}><span class="val">${fmt(v)}</span>`;
+const radios = (label, v, opts, set) => `<div role="radiogroup" aria-label="${esc(label)}" style="display:flex;flex-direction:column;gap:2px">${opts.map((o) => `<button class="rad" role="radio" aria-checked="${o[0] === v}" aria-label="${esc(o[1])}" data-h="${on(() => set(o[0]))}"><span class="dot"></span>${esc(o[1])}</button>`).join("")}</div>`;
+const link = (label, sub, go, ic = "") => `<button class="link" aria-label="${esc(label + (sub ? ", " + sub : ""))}" data-h="${on(go)}">${ic}<span class="rl"><span class="rowl">${esc(label)}</span>${sub ? `<small>${esc(sub)}</small>` : ""}</span><span class="chev">›</span></button>`;
+const card = (...rows) => `<div class="card">${rows.join("")}</div>`;
+const hero = (k, title, text) => { const s = SECTIONS.find((x) => x[0] === k); return `<div class="hero"><span class="big" style="background:${s[2]}"><svg width="34" height="34" viewBox="0 0 22 22">${GLYPH[k]}</svg></span><div><h2>${title}</h2><p>${text}</p></div></div>`; };
+const HOURS = Array.from({length: 12}, (_, i) => [String(i + 1), String(i + 1)]);
+const MINS = Array.from({length: 12}, (_, i) => { const m = String(i * 5).padStart(2, "0"); return [m, m]; });
+function split(t) { let [h, m] = t.split(":").map(Number); const pm = h >= 12; let h12 = h % 12 || 12; return {h: String(h12), m: String(m).padStart(2, "0"), ap: pm ? "PM" : "AM"}; }
+function join(h, m, ap) { let hh = +h % 12; if (ap === "PM") hh += 12; return String(hh).padStart(2, "0") + ":" + m; }
+function timePick(label, t, set) {
+  const p = split(t);
+  return `<span class="time" role="group" aria-label="${esc(label)} time ${p.h}:${p.m} ${p.ap}">` +
+    pop(label + " hour", p.h, HOURS, (v) => set(join(v, p.m, p.ap))) + "<b>:</b>" +
+    pop(label + " minute", p.m, MINS, (v) => set(join(p.h, v, p.ap))) +
+    pop(label + " AM/PM", p.ap, ["AM", "PM"], (v) => set(join(p.h, p.m, v))) + "</span>";
+}
+const fmt12 = (t) => { const p = split(t); return `${p.h}:${p.m} ${p.ap}`; };
+
+// ---------- pages ----------
+const PAGES = {
+  wifi() {
+    const w = S.wifi, cur = w.networks.find((n) => n.name === w.connected);
+    const others = w.networks.filter((n) => n.name !== w.connected);
+    const netRow = (n) => row(`<span class="net">${wifiBars()}${esc(n.name)}${n.secure ? ' <span class="lock">🔒</span>' : ""}</span>`,
+      `<button class="btn" aria-label="Connect to ${esc(n.name)}" data-h="${on(() => connect(n))}">Connect</button>` + (n.known ? `<button class="btn" aria-label="Details for ${esc(n.name)}" data-h="${on(() => nav("wifi/" + n.name))}">Details…</button>` : ""));
+    return hero("wifi", "Wi-Fi", "Set up Wi-Fi to wirelessly connect your Mac to the internet. Turn on Wi-Fi, then choose a network to join.") +
+      card(tog("Wi-Fi", w.on, (v) => { w.on = v; if (!v) w.connected = null; else w.connected = w.connected || "Home-5G"; }),
+        w.on && cur ? row(`<span class="net">${wifiBars()}<b>${esc(cur.name)}</b> 🔒</span>`, `<span class="ok">● Connected</span><button class="btn" aria-label="Details for ${esc(cur.name)}" data-h="${on(() => nav("wifi/" + cur.name))}">Details…</button>`) : "") +
+      (w.on ? `<div class="ghead">Known networks</div>` + card(...others.filter((n) => n.known).map(netRow)) +
+        `<div class="ghead">Other networks</div>` + card(...others.filter((n) => !n.known).map(netRow)) : "") +
+      card(row("Ask to join hotspots", pop("Ask to join hotspots", w.ask, [["never", "Never"], ["notify", "Notify"], ["ask", "Ask to Join"]], (v) => (w.ask = v))));
+  },
+  wifiDetail(name) {
+    const n = S.wifi.networks.find((x) => x.name === name); if (!n) return PAGES.wifi();
+    return `<div class="hero"><span class="big" style="background:#0a84ff"><svg width="34" height="34" viewBox="0 0 22 22">${GLYPH.wifi}</svg></span><div><h2>${esc(n.name)}</h2><p>${S.wifi.connected === n.name ? "Connected" : "Not connected"} · ${n.secure ? "WPA3 Personal" : "Open network"}</p></div></div>` +
+      card(tog("Automatically join this network", n.autoJoin, (v) => (n.autoJoin = v)), tog("Low data mode", n.lowData, (v) => (n.lowData = v), "Low data mode helps reduce your Mac’s data usage over this network."),
+        row("IP address", `<span class="status">${n.ip}</span>`), row("Router", `<span class="status">${n.ip.replace(/\.\d+$/, ".1")}</span>`)) +
+      card(row("", `<button class="btn dang" aria-label="Forget This Network" data-h="${on(() => confirmBox("📶", `Forget Wi-Fi network “${n.name}”?`, "Your Mac and other devices using iCloud Keychain will no longer join this network.", "Forget", () => { n.known = false; if (S.wifi.connected === n.name) S.wifi.connected = null; back(); }))}">Forget This Network…</button>`));
+  },
+  bluetooth() {
+    const b = S.bluetooth;
+    const dev = (d) => row(`<span class="net"><span style="font-size:18px">${({headphones: "🎧", mouse: "🖱", keyboard: "⌨️", speaker: "🔊"})[d.type]}</span><span>${esc(d.name)}<small style="display:block;color:var(--muted)">${d.connected ? "Connected" + (d.battery ? " · " + d.battery + "%" : "") : "Not Connected"}</small></span></span>`,
+      `<button class="btn" aria-label="${d.connected ? "Disconnect" : "Connect"} ${esc(d.name)}" data-h="${on(() => { d.connected = !d.connected; if (d.connected) d.paired = true; })}">${d.connected ? "Disconnect" : "Connect"}</button>` +
+      (d.paired ? `<button class="btn" aria-label="Info for ${esc(d.name)}" data-h="${on(() => nav("bluetooth/" + d.name))}">ⓘ</button>` : ""));
+    return hero("bluetooth", "Bluetooth", "Connect to accessories you can use for activities such as streaming music, typing and gaming.") +
+      card(tog("Bluetooth", b.on, (v) => { b.on = v; if (!v) b.devices.forEach((d) => (d.connected = false)); })) +
+      (b.on ? `<div class="ghead">My devices</div>` + card(...b.devices.filter((d) => d.paired).map(dev)) + `<div class="ghead">Nearby devices</div>` + card(...b.devices.filter((d) => !d.paired).map(dev)) : "");
+  },
+  btDetail(name) {
+    const d = S.bluetooth.devices.find((x) => x.name === name); if (!d) return PAGES.bluetooth();
+    return `<div class="hero"><span class="big" style="background:#0a84ff;font-size:30px">${({headphones: "🎧", mouse: "🖱", keyboard: "⌨️", speaker: "🔊"})[d.type]}</span><div><h2>${esc(d.name)}</h2><p>${d.connected ? "Connected" : "Not connected"}</p></div></div>` +
+      card(row("Name", `<input class="txt" aria-label="Device name" value="${esc(d.name)}" data-chg="${on((el) => { const v = el.value.trim(); if (v && !S.bluetooth.devices.some((x) => x !== d && x.name === v)) { d.name = v; page = "bluetooth/" + v; } })}">`),
+        d.battery ? row("Battery", `<span class="status">${d.battery}%</span>`) : "") +
+      card(row("", `<button class="btn" aria-label="${d.connected ? "Disconnect" : "Connect"}" data-h="${on(() => (d.connected = !d.connected))}">${d.connected ? "Disconnect" : "Connect"}</button><button class="btn dang" aria-label="Forget This Device" data-h="${on(() => confirmBox("🔵", `Forget “${d.name}”?`, "You will need to pair this device again to use it.", "Forget Device", () => { d.paired = false; d.connected = false; back(); }))}">Forget This Device…</button>`));
+  },
+  display() {
+    const d = S.display;
+    return `<div class="card" style="padding:18px;display:flex;justify-content:center;gap:12px;align-items:flex-end"><div style="width:180px;height:112px;border-radius:8px;background:linear-gradient(135deg,#4b6cb7,#182848);border:5px solid #1d1d1f;filter:brightness(${0.45 + d.brightness / 180})"></div><div style="text-align:center;color:var(--muted)">Built-in Liquid Retina XDR Display<br><small>16-inch (3456 × 2234)</small></div></div>` +
+      `<div class="ghead">Resolution</div>` + `<div class="card"><div class="tiles" role="radiogroup" aria-label="Resolution">` +
+      [["larger", "Larger Text", 14], ["default", "Default", 11], ["space", "More Space", 8]].map(([k, t, fs]) => `<button class="tile" role="radio" aria-checked="${d.resolution === k}" aria-label="${t}" data-h="${on(() => (d.resolution = k))}"><div class="pv" style="background:#e9eef7;display:grid;place-items:center;font-size:${fs}px;color:#333">Aa</div><span>${t}</span></button>`).join("") + `</div></div>` +
+      card(row("Brightness", `<span class="sun">☀︎</span><div class="cs" id="bright" data-bench="brightness-slider" role="slider" aria-label="Brightness" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${d.brightness}"><div class="tr"></div><div class="fill" style="width:${d.brightness}%"></div><div class="th" style="left:${d.brightness}%"></div></div><span class="val" id="brightVal">${d.brightness}%</span>`),
+        tog("Automatically adjust brightness", d.autoBrightness, (v) => (d.autoBrightness = v)),
+        tog("True Tone", d.trueTone, (v) => (d.trueTone = v), "Automatically adapt display to make colours appear consistent in different ambient lighting conditions."),
+        row("Refresh rate", pop("Refresh rate", d.refresh, ["ProMotion", "120 Hertz", "60 Hertz", "50 Hertz", "48 Hertz"], (v) => (d.refresh = v)))) +
+      card(link("Night Shift…", ({off: "Off", sunset: "Sunset to Sunrise", custom: "Custom: " + fmt12(d.nightShift.from) + " to " + fmt12(d.nightShift.to)})[d.nightShift.schedule], () => nav("display/nightshift")));
+  },
+  nightShift() {
+    const n = S.display.nightShift;
+    return `<div class="hero"><span class="big" style="background:#ff9f0a;font-size:28px">☀︎</span><div><h2>Night Shift</h2><p>Night Shift automatically shifts the colours of your display to the warmer end of the colour spectrum after dark.</p></div></div>` +
+      card(row("Schedule", pop("Schedule", n.schedule, [["off", "Off"], ["sunset", "Sunset to Sunrise"], ["custom", "Custom"]], (v) => (n.schedule = v))),
+        n.schedule === "custom" ? row("From", timePick("From", n.from, (v) => (n.from = v))) + row("To", timePick("To", n.to, (v) => (n.to = v))) : "",
+        tog("Turn on until tomorrow", n.manual, (v) => (n.manual = v)),
+        row("Colour temperature", `<small class="status">Less Warm</small>` + rng("Colour temperature", n.warmth, 0, 100, 1, (v) => (n.warmth = v), (x) => x + "%") + `<small class="status">More Warm</small>`));
+  },
+  sound() {
+    const s = S.sound;
+    return hero("sound", "Sound", "Change sound output, input and alert settings.") +
+      `<div class="ghead">Sound Effects</div>` +
+      card(row("Alert sound", pop("Alert sound", s.alert, ["Boop", "Breeze", "Bubble", "Funk", "Glass", "Hero", "Jump", "Ping", "Pebble", "Sonar", "Sosumi"], (v) => (s.alert = v))),
+        row("Alert volume", rng("Alert volume", s.alertVolume, 0, 100, 1, (v) => (s.alertVolume = v))),
+        tog("Play sound on startup", s.startup, (v) => (s.startup = v)), tog("Play user interface sound effects", s.uiSounds, (v) => (s.uiSounds = v)),
+        tog("Play feedback when volume is changed", s.feedback, (v) => (s.feedback = v))) +
+      `<div class="ghead">Output &amp; Input</div>` +
+      card(row("Output device", radios("Output device", s.output, [["MacBook Pro Speakers", "MacBook Pro Speakers"], ["AirPods Pro", "AirPods Pro"], ["Studio Display", "Studio Display"]], (v) => (s.output = v))),
+        row("Output volume", `<span class="sun">🔈</span>` + rng("Output volume", s.volume, 0, 100, 1, (v) => (s.volume = v)) + sw("Mute", s.muted, (v) => (s.muted = v)) + `<small class="status">Mute</small>`),
+        row("Balance", `<small class="status">L</small>` + rng("Balance", s.balance, -50, 50, 1, (v) => (s.balance = v), (x) => x === 0 ? "Centre" : x < 0 ? "L " + -x : "R " + x) + `<small class="status">R</small>`));
+  },
+  focus() {
+    const f = S.focus;
+    const st = (m) => m.on ? "On" : m.schedule.on ? `Scheduled · ${fmt12(m.schedule.from)}–${fmt12(m.schedule.to)}` : "Off";
+    const col = {"Do Not Disturb": "#5e5ce6", Personal: "#bf5af2", Sleep: "#30b0c7", Work: "#0a84ff"}, gl = {"Do Not Disturb": "☾", Personal: "👤", Sleep: "🛏", Work: "💼"};
+    return hero("focus", "Focus", "Focus lets you silence notifications and calls while you’re concentrating, and share when you’re busy.") +
+      card(...Object.entries(f.modes).map(([k, m]) => link(k, st(m), () => nav("focus/" + k), `<span class="ic" style="background:${col[k]}">${gl[k]}</span>`))) +
+      card(tog("Share across devices", f.share, (v) => (f.share = v), "Focus is shared across your devices, and turning one on for this device will turn it on for all of them."));
+  },
+  focusMode(k) {
+    const m = S.focus.modes[k]; if (!m) return PAGES.focus(); const sc = m.schedule;
+    const D = [["mon", "M", "Monday"], ["tue", "T", "Tuesday"], ["wed", "W", "Wednesday"], ["thu", "T", "Thursday"], ["fri", "F", "Friday"], ["sat", "S", "Saturday"], ["sun", "S", "Sunday"]];
+    return `<div class="hero"><span class="big" style="background:#5e5ce6;font-size:26px;color:#fff">☾</span><div><h2>${esc(k)}</h2><p>Silence notifications and calls while ${esc(k)} is on.</p></div></div>` +
+      card(tog(k, m.on, (v) => (m.on = v), "Turn this Focus on now.")) +
+      `<div class="ghead">Allowed notifications</div>` + card(row("Allowed people", `<span class="status">${k === "Work" ? "2 people" : "None"}</span>`), row("Allowed apps", `<span class="status">${k === "Work" ? "Slack, Calendar" : "None"}</span>`)) +
+      `<div class="ghead">Set a schedule</div>` +
+      card(tog("Turn on automatically at a set time", sc.on, (v) => (sc.on = v), "This Focus will turn on and off on the days and times you choose."),
+        row("From", timePick("From", sc.from, (v) => (sc.from = v))), row("To", timePick("To", sc.to, (v) => (sc.to = v))),
+        row("Repeat", `<div class="days" role="group" aria-label="Repeat days">${D.map(([d, s, full]) => `<button class="day" role="checkbox" aria-checked="${sc.days.includes(d)}" aria-label="${full}" data-h="${on(() => { sc.days = sc.days.includes(d) ? sc.days.filter((x) => x !== d) : D.map((x) => x[0]).filter((x) => x === d || sc.days.includes(x)); })}">${s}</button>`).join("")}</div>`));
+  },
+  appearance() {
+    const a = S.appearance;
+    const prev = {light: "linear-gradient(#f6f6f6 50%,#dcdce0 50%)", dark: "linear-gradient(#2c2c2e 50%,#1c1c1e 50%)", auto: "linear-gradient(90deg,#f0f0f2 50%,#2c2c2e 50%)"};
+    const ACC = [["multicolour", "Multicolour", "conic-gradient(#ff3b30,#ff9500,#ffcc00,#34c759,#0a84ff,#af52de,#ff3b30)"], ["blue", "Blue", "#0a84ff"], ["purple", "Purple", "#af52de"], ["pink", "Pink", "#ff2d55"], ["red", "Red", "#ff3b30"], ["orange", "Orange", "#ff9500"], ["yellow", "Yellow", "#ffcc00"], ["green", "Green", "#34c759"], ["graphite", "Graphite", "#8e8e93"]];
+    return hero("appearance", "Appearance", "Choose how your Mac looks: light, dark, or automatic.") +
+      `<div class="card"><div class="row"><div class="rl">Appearance</div></div><div class="tiles" role="radiogroup" aria-label="Appearance">` +
+      [["light", "Light"], ["dark", "Dark"], ["auto", "Auto"]].map(([k, t]) => `<button class="tile" role="radio" aria-checked="${a.mode === k}" aria-label="${t}" data-h="${on(() => (a.mode = k))}"><div class="pv" style="background:${prev[k]}"></div><span>${t}</span></button>`).join("") + `</div></div>` +
+      card(row("Accent colour", `<div role="radiogroup" aria-label="Accent colour" style="display:flex;gap:8px">${ACC.map(([k, t, c]) => `<button class="sw" role="radio" aria-checked="${a.accent === k}" aria-label="${t}" title="${t}" style="background:${c}" data-h="${on(() => (a.accent = k))}"></button>`).join("")}</div>`),
+        row("Highlight colour", pop("Highlight colour", a.highlight, ["Accent colour", "Blue", "Purple", "Pink", "Red", "Orange", "Yellow", "Green", "Graphite"], (v) => (a.highlight = v))),
+        row("Sidebar icon size", pop("Sidebar icon size", a.iconSize, ["Small", "Medium", "Large"], (v) => (a.iconSize = v))),
+        tog("Allow wallpaper tinting in windows", a.tinting, (v) => (a.tinting = v))) +
+      card(row("Show scroll bars", radios("Show scroll bars", a.scrollBars, [["auto", "Automatically based on mouse or trackpad"], ["scrolling", "When scrolling"], ["always", "Always"]], (v) => (a.scrollBars = v))));
+  },
+  notifications() {
+    const n = S.notifications;
+    const sum = (a) => !a.allow ? "Off" : [({none: "None", banners: "Banners", alerts: "Alerts"})[a.style], a.sound && "Sounds", a.badge && "Badges"].filter(Boolean).join(", ");
+    return hero("notifications", "Notifications", "Choose how notifications appear for each app.") +
+      `<div class="ghead">Notification Centre</div>` +
+      card(row("Show previews", pop("Show previews", n.previews, ["Always", "When Unlocked", "Never"], (v) => (n.previews = v))),
+        tog("Allow notifications when the display is sleeping", n.sleeping, (v) => (n.sleeping = v)),
+        tog("Allow notifications when mirroring or sharing the display", n.mirroring, (v) => (n.mirroring = v))) +
+      `<div class="ghead">Application Notifications</div>` +
+      card(...APPS.map((k) => link(k, sum(n.apps[k]), () => nav("notifications/" + k), `<span class="ic" style="background:${APPCOL[k]}">${k[0]}</span>`)));
+  },
+  notifApp(k) {
+    const a = S.notifications.apps[k]; if (!a) return PAGES.notifications();
+    const prev = (s) => `<div class="pv" style="background:#e9eef7;position:relative">${s === "none" ? "" : `<i style="position:absolute;right:6px;top:6px;width:50px;height:${s === "alerts" ? 30 : 16}px;background:#fff;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.2)"></i>`}</div>`;
+    return `<div class="hero"><span class="big" style="background:${APPCOL[k]};color:#fff;font-size:24px;font-weight:700">${k[0]}</span><div><h2>${esc(k)}</h2><p>Notifications from ${esc(k)}.</p></div></div>` +
+      card(tog("Allow notifications", a.allow, (v) => (a.allow = v))) +
+      (a.allow ? `<div class="card"><div class="row"><div class="rl">${esc(k)} alert style</div></div><div class="tiles" role="radiogroup" aria-label="Alert style">` +
+        [["none", "None"], ["banners", "Banners"], ["alerts", "Alerts"]].map(([s, t]) => `<button class="tile" role="radio" aria-checked="${a.style === s}" aria-label="${t}" data-h="${on(() => (a.style = s))}">${prev(s)}<span>${t}</span></button>`).join("") + `</div></div>` +
+        card(tog("Show notifications on Lock Screen", a.lock, (v) => (a.lock = v)), tog("Show in Notification Centre", a.center, (v) => (a.center = v)),
+          tog("Badge application icon", a.badge, (v) => (a.badge = v)), tog("Play sound for notifications", a.sound, (v) => (a.sound = v)),
+          row("Show previews", pop("Show previews", a.preview, [["default", "Default (When Unlocked)"], ["always", "Always"], ["unlocked", "When Unlocked"], ["never", "Never"]], (v) => (a.preview = v)))) : "");
+  },
+  battery() {
+    const b = S.battery;
+    return `<div class="hero"><span class="big" style="background:#34c759"><svg width="34" height="34" viewBox="0 0 22 22">${GLYPH.battery}</svg></span><div><h2>Battery</h2><p>Battery level ${b.level}% · Last charged to 100% today at 07:42</p></div></div>` +
+      `<div class="card"><div class="chart" aria-hidden="true">${[90, 84, 77, 71, 66, 100, 96, 92, 88, 85, 82].map((v) => `<i style="height:${v}%"></i>`).join("")}</div></div>` +
+      card(row("Low Power Mode", pop("Low Power Mode", b.lowPower, ["Never", "Always", "Only on Battery", "Only on Power Adapter"], (v) => (b.lowPower = v))),
+        row("Battery Health", `<span class="status">${b.health}</span><button class="btn" aria-label="Battery Health info" data-h="${on(() => nav("battery/health"))}">ⓘ</button>`),
+        tog("Show battery percentage in menu bar", b.percent, (v) => (b.percent = v)),
+        row("Wake for network access", pop("Wake for network access", b.wake, ["Always", "Only on Power Adapter", "Never"], (v) => (b.wake = v))));
+  },
+  batteryHealth() {
+    const b = S.battery;
+    return `<div class="hero"><span class="big" style="background:#34c759;font-size:26px">♥︎</span><div><h2>Battery Health</h2><p>Maximum capacity measures battery capacity relative to when it was new.</p></div></div>` +
+      card(row("Battery condition", `<span class="status">${b.health}</span>`), row("Maximum capacity", `<span class="status">${b.capacity}%</span>`),
+        tog("Optimised Battery Charging", b.optimised, (v) => (b.optimised = v), "To reduce battery ageing, your Mac learns from your daily charging routine."));
+  },
+  keyboard() {
+    const k = S.keyboard;
+    const rateLabel = (x) => ["Off", "Slow", "", "", "", "", "", "Fast"][x] || String(x);
+    return hero("keyboard", "Keyboard", "Set keyboard repeat rates, backlight and shortcuts.") +
+      card(row("Key repeat rate", rng("Key repeat rate", k.repeat, 0, 7, 1, (v) => (k.repeat = v), (x) => rateLabel(x) || x)),
+        row("Delay until repeat", rng("Delay until repeat", k.delay, 0, 5, 1, (v) => (k.delay = v), (x) => ["Long", "", "", "", "", "Short"][x] || x)),
+        tog("Adjust keyboard brightness in low light", k.autoBrightness, (v) => (k.autoBrightness = v)),
+        row("Keyboard brightness", rng("Keyboard brightness", k.brightness, 0, 100, 1, (v) => (k.brightness = v))),
+        row("Turn keyboard backlight off after inactivity", pop("Turn keyboard backlight off after inactivity", k.backlightOff, ["After 5 seconds", "After 10 seconds", "After 30 seconds", "After 1 minute", "After 5 minutes", "Never"], (v) => (k.backlightOff = v))),
+        row("Press 🌐 key to", pop("Press globe key to", k.globe, ["Do Nothing", "Change Input Source", "Show Emoji & Symbols", "Start Dictation"], (v) => (k.globe = v))),
+        tog("Keyboard navigation", k.navigation, (v) => (k.navigation = v), "Use keyboard navigation to move focus between controls. Press the Tab key to move focus forward.")) +
+      `<div class="ghead">Text Input</div>` + card(row("Input sources", `<span class="status">${k.sources.join(", ")}</span>`));
+  },
+  datetime() {
+    const d = S.datetime;
+    return hero("datetime", "Date & Time", "Set the date, time and time zone of your Mac.") +
+      card(tog("Set time and date automatically", d.auto, (v) => (d.auto = v)),
+        d.auto ? row("Source", pop("Source", d.source, ["time.apple.com", "time.euro.apple.com", "time.asia.apple.com", "pool.ntp.org"], (v) => (d.source = v))) : row("Date and time", `<span class="status">28/12/2026, ${d.h24 ? "16:02" : "4:02 PM"}</span>`),
+        tog("Set time zone automatically using your current location", d.tzAuto, (v) => (d.tzAuto = v)),
+        row("Time zone", d.tzAuto ? `<span class="status">${esc(d.tz)}</span>` : pop("Time zone", d.tz, ["India Standard Time – Kolkata", "Greenwich Mean Time – London", "Central European Time – Berlin", "Gulf Standard Time – Dubai", "Singapore Standard Time – Singapore", "Japan Standard Time – Tokyo", "Pacific Standard Time – Cupertino", "Eastern Standard Time – New York"], (v) => (d.tz = v))),
+        tog("24-hour time", d.h24, (v) => (d.h24 = v)), tog("Show 24-hour time on Lock Screen", d.lock24, (v) => (d.lock24 = v)),
+        row("Show date in menu bar", pop("Show date in menu bar", d.menuDate, ["When Space Allows", "Always", "Never"], (v) => (d.menuDate = v))));
+  },
+};
+function wifiBars() { return `<svg width="16" height="14" viewBox="0 0 22 18" aria-hidden="true"><path d="M2 6a13 13 0 0 1 18 0M5 9.5a8.5 8.5 0 0 1 12 0M8 13a4 4 0 0 1 6 0" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="11" cy="16" r="1.6" fill="currentColor"/></svg>`; }
+function connect(n) {
+  if (n.secure && !n.known) return confirmBox("🔒", `The Wi-Fi network “${n.name}” requires a WPA2 password.`, "Ask the network owner for the password, then join it from the Wi-Fi menu.", null);
+  S.wifi.connected = n.name; n.known = true;
+}
+function route() {
+  const [a, ...rest] = page.split("/"); const b = rest.join("/");
+  if (a === "wifi" && b) return ["wifi", PAGES.wifiDetail(b), b];
+  if (a === "bluetooth" && b) return ["bluetooth", PAGES.btDetail(b), b];
+  if (a === "display" && b === "nightshift") return ["display", PAGES.nightShift(), "Night Shift"];
+  if (a === "focus" && b) return ["focus", PAGES.focusMode(b), b];
+  if (a === "notifications" && b) return ["notifications", PAGES.notifApp(b), b];
+  if (a === "battery" && b) return ["battery", PAGES.batteryHealth(), "Battery Health"];
+  return [a, PAGES[a](), null];
+}
+
+// ---------- shell ----------
+function render() {
+  H = {}; hid = 0;
+  document.body.classList.toggle("dark", S.appearance.mode === "dark");
+  const accent = {multicolour: "#0a84ff", blue: "#0a84ff", purple: "#af52de", pink: "#ff2d55", red: "#ff3b30", orange: "#ff9500", yellow: "#d4a600", green: "#28a745", graphite: "#8e8e93"}[S.appearance.accent];
+  document.documentElement.style.setProperty("--accent", accent);
+  const [sec, html, sub] = route(); const meta = SECTIONS.find((s) => s[0] === sec);
+  const ql = query.toLowerCase();
+  $("#nav").innerHTML = SECTIONS.filter((s) => s[0] === "gap" ? !query : !query || s[1].toLowerCase().includes(ql) || s[3].includes(ql))
+    .map((s) => s[0] === "gap" ? '<div class="gap"></div>' : `<button class="nav" data-sec="${s[0]}" ${s[0] === sec ? 'aria-current="page"' : ""}>${icon(s[0], s[2])}${s[1]}</button>`).join("") || `<div style="color:var(--muted);padding:10px">No Results</div>`;
+  $("#h1").textContent = sub ? sub : meta[1];
+  $("#back").disabled = !hist.length; $("#fwd").disabled = !fut.length;
+  document.title = "Preferences — " + (sub || meta[1]);
+  const pg = $("#page"), st = pg.scrollTop, same = pg.dataset.page === page;
+  pg.innerHTML = `<div class="wrap">${html}</div>`; pg.dataset.page = page; pg.scrollTop = same ? st : 0;
+  if (query) pg.querySelectorAll(".row, .link").forEach((r) => { if (r.textContent.toLowerCase().includes(ql) || (r.getAttribute("aria-label") || "").toLowerCase().includes(ql)) r.classList.add("hit"); });
+  const cs = $("#bright"); if (cs) wireSlider(cs);
+}
+function nav(p) { if (p === page) return; hist.push(page); fut = []; page = p; closeMenu(); render(); }
+function back() { if (!hist.length) return; fut.push(page); page = hist.pop(); render(); }
+$("#back").onclick = back;
+$("#fwd").onclick = () => { if (!fut.length) return; hist.push(page); page = fut.pop(); render(); };
+$("#nav").addEventListener("click", (e) => { const b = e.target.closest("[data-sec]"); if (b) nav(b.dataset.sec); });
+$("#q").addEventListener("input", (e) => { query = e.target.value.trim(); const ql = query.toLowerCase(); const hit = SECTIONS.find((s) => s[0] !== "gap" && (s[1].toLowerCase().includes(ql) || s[3].includes(ql)));
+  if (query && hit && !page.startsWith(hit[0]) && !SECTIONS.some((s) => s[0] === page.split("/")[0] && (s[1].toLowerCase().includes(ql) || s[3].includes(ql)))) { hist.push(page); page = hit[0]; } render(); });
+$("#q").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.target.value = ""; query = ""; render(); } });
+document.addEventListener("click", (e) => { const t = e.target.closest("[data-h]"); if (!t || t.closest("#menu")) return; const fn = H[t.dataset.h]; if (fn) { const r = fn(t, e); if (!t.matches(".pop")) render(); } });
+document.addEventListener("input", (e) => { const t = e.target.closest("[data-in]"); if (t && H[t.dataset.in]) H[t.dataset.in](t); });
+document.addEventListener("change", (e) => { const t = e.target.closest("[data-chg]"); if (t && H[t.dataset.chg]) { H[t.dataset.chg](t); render(); } });
+document.addEventListener("keydown", (e) => { const t = e.target.closest && e.target.closest("[data-chg]"); if (t && e.key === "Enter") t.blur(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenu(); if ((e.metaKey || e.ctrlKey) && e.key === "[") back(); if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "f") { e.preventDefault(); $("#q").focus(); } });
+
+// custom-drawn brightness slider: pointer only, no keyboard
+function wireSlider(el) {
+  const setFrom = (x) => { const r = el.getBoundingClientRect(); const v = Math.max(0, Math.min(100, Math.round((x - r.left) / r.width * 100)));
+    S.display.brightness = v; el.setAttribute("aria-valuenow", v); el.querySelector(".fill").style.width = v + "%"; el.querySelector(".th").style.left = v + "%"; $("#brightVal").textContent = v + "%"; };
+  el.addEventListener("pointerdown", (e) => { if (e.button !== 0) return; e.preventDefault(); el.setPointerCapture(e.pointerId); setFrom(e.clientX);
+    const mv = (ev) => setFrom(ev.clientX); const up = () => { el.removeEventListener("pointermove", mv); el.removeEventListener("pointerup", up); render(); };
+    el.addEventListener("pointermove", mv); el.addEventListener("pointerup", up); });
+}
+
+// popup menus
+const menu = $("#menu");
+function openMenu(btn, opts, cur, set) {
+  const r = btn.getBoundingClientRect();
+  menu.innerHTML = opts.map((o) => { const [v, t] = Array.isArray(o) ? o : [o, o]; return `<button role="option" aria-selected="${v === cur}" data-v="${esc(v)}"><span class="ck">${v === cur ? "✓" : ""}</span>${esc(t)}</button>`; }).join("");
+  menu.style.display = "block"; menu.style.minWidth = Math.max(140, r.width) + "px";
+  const h = menu.offsetHeight; menu.style.left = Math.min(r.left, innerWidth - menu.offsetWidth - 8) + "px"; menu.style.top = Math.max(8, Math.min(r.bottom + 4, innerHeight - h - 8)) + "px";
+  menu.onclick = (e) => { const b = e.target.closest("[data-v]"); if (!b) return; closeMenu(); set(b.dataset.v); render(); };
+}
+function closeMenu() { menu.style.display = "none"; }
+addEventListener("pointerdown", (e) => { if (!e.target.closest("#menu") && !e.target.closest(".pop")) closeMenu(); }, true);
+let dialog = null;
+function confirmBox(ic, title, text, okText, ok) {
+  $("#dI").textContent = ic; $("#dT").textContent = title; $("#dP").textContent = text; dialog = title;
+  const b = $("#dB"); b.innerHTML = "";
+  const mk = (t, cls, fn) => { const x = document.createElement("button"); x.textContent = t; x.className = cls; x.onclick = () => { $("#dlg").style.display = "none"; dialog = null; fn && fn(); render(); }; b.append(x); };
+  if (okText) mk(okText, "dang", ok); mk(okText ? "Cancel" : "OK", "", null);
+  $("#dlg").style.display = "flex";
+}
+
+// ---------- bench ----------
+function setup(cfg) {
+  S = defaults();
+  const deep = (t, o) => { for (const [k, v] of Object.entries(o || {})) { if (v && typeof v === "object" && !Array.isArray(v) && t[k] && typeof t[k] === "object") deep(t[k], v); else t[k] = v; } };
+  deep(S, cfg.settings);
+  page = cfg.page || "wifi"; hist = []; fut = []; query = ""; $("#q").value = ""; closeMenu(); $("#dlg").style.display = "none"; dialog = null;
+  if (cfg.notes) sessionStorage.setItem("bench:notes", JSON.stringify({notes: cfg.notes, open: null}));
+  render();
+}
+setup({});
+benchKit.register("settings", {
+  state: () => ({...JSON.parse(JSON.stringify(S)), page, search: query, dialog}),
+  load: (s) => { const {page: p, search, dialog: d, ...rest} = s; S = rest; page = p || "wifi"; render(); },
+  setup,
+});
+</script></body></html>
