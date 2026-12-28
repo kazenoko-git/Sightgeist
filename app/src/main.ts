@@ -881,7 +881,7 @@ const bootedAt = Date.now();
 let everUp = false;
 const downMsg = () => (!everUp && Date.now() - bootedAt < 45_000
   ? "Starting up… try again in a few seconds."
-  : "Core isn't running. Restart Sightgeist.");
+  : "I can't reach my engine. Quit Sightgeist and open it again.");
 
 /* Pictures: paste or drop one into the box; it goes with the next message to the vision model. */
 let pictures: string[] = [];
