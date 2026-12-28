@@ -898,6 +898,39 @@ $("#mic").addEventListener("click", () => {
 // which works out whether it was meant for Sightgeist, and mid-task folds it into the task.
 $("#mic").addEventListener("dblclick", () => setOpenMic(!openMic));
 
+/* Call: a hands-free conversation in Persistent mode. Bulbul (default): Saaras hears, Sightgeist
+ * answers with its memory and tools, Bulbul speaks. Voice Agents (Settings): Sarvam's real-time agent. */
+let calling = false;
+let callStart = 0;
+let callTick: number | undefined;
+function setCall(on: boolean) {
+  if (on && localStorage.getItem("callEngine") === "voice_agents") {
+    send({ type: "va_call", on: true });
+  }
+  calling = on;
+  if (on) body.dataset.calling = ""; else delete body.dataset.calling;
+  $("#call").title = on ? "Hang up" : "Call Sightgeist (hands-free)";
+  clearInterval(callTick);
+  if (on) {
+    if (!expanded()) toggle();  // a call happens in the chat
+    callStart = Date.now();
+    const show = () => {
+      const s = Math.floor((Date.now() - callStart) / 1000);
+      input.placeholder = `📞 On a call · ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} · just talk`;
+    };
+    show();
+    callTick = window.setInterval(show, 1000);
+    if (localStorage.getItem("callEngine") !== "voice_agents") { openMic = true; body.dataset.openmic = ""; micLoop(); }
+  } else {
+    if (localStorage.getItem("callEngine") === "voice_agents") send({ type: "va_call", on: false });
+    openMic = false; delete body.dataset.openmic;
+    rec?.cancel(); rec = null; delete body.dataset.listening;
+    if (audio && !audio.paused) audio.pause();
+    input.placeholder = "Message Sightgeist";
+  }
+}
+$("#call").addEventListener("click", () => setCall(!calling));
+
 let openMic = false;
 function setOpenMic(on: boolean) {
   openMic = on;
@@ -926,7 +959,9 @@ async function micLoop() {
     rec = null;
     if (!openMic) break;
     if (wav.size > 8000)  // more than a quarter second of sound
-      send({ type: "audio", audio: await toBase64(wav), filename: "speech.wav", mode: mode(), speak: speaking(), open_mic: true });
+      send(calling  // on a call: everything said is for Sightgeist, in the chat, answered aloud
+        ? { type: "audio", audio: await toBase64(wav), filename: "speech.wav", mode: "persistent", speak: true, open_mic: false, call: true }
+        : { type: "audio", audio: await toBase64(wav), filename: "speech.wav", mode: mode(), speak: speaking(), open_mic: true });
   }
   delete body.dataset.listening;
 }

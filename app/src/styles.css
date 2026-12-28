@@ -75,7 +75,7 @@ body[data-thinking] .bar::before { opacity: 1; animation: shimmer 1.5s linear in
 .close:hover { color: var(--text); background: #48484a; }
 
 /* round icon buttons in the pill share one hover */
-.mode, .speaker, .mic { position: relative; border-radius: 50%;
+.mode, .speaker, .mic, .call { position: relative; border-radius: 50%;
   transition: color var(--mid) var(--ease), background-color var(--mid) var(--ease), transform var(--fast) var(--ease); }
 .mode:hover, .speaker:hover, .mic:hover { background-color: var(--hover); }
 
@@ -87,8 +87,8 @@ body[data-thinking] .bar::before { opacity: 1; animation: shimmer 1.5s linear in
 #prompt:focus::placeholder { color: rgba(242,242,245,.42); }
 
 /* speaker: muted (default) or reading every reply aloud */
-.speaker { width: 30px; height: 30px; color: var(--muted); }
-.speaker:hover { color: var(--text); }
+.speaker, .call { width: 30px; height: 30px; color: var(--muted); }
+.speaker:hover, .call:hover { color: var(--text); }
 .speaker svg { animation: pop var(--mid) var(--spring); }
 .speaker .on, body[data-speak] .speaker .off { display: none; }
 body[data-speak] .speaker .on { display: block; }
@@ -418,3 +418,7 @@ body[data-openmic] .mic { box-shadow: 0 0 0 2px #6fdc8c inset; }
 @keyframes chipfade { 50% { opacity: .4; } }
 .task-chip.link { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .msg + .msg.assistant { margin-top: -2px; }
+
+.call svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+body[data-calling] .call { color: #fff; background: #e5484d; border-radius: 50%; }
+body[data-calling] .call svg { transform: rotate(135deg); }
