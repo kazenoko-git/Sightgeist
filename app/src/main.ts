@@ -1,3 +1,4 @@
+import { startVoiceAgent, vaIds } from "./voiceagents";
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import { register } from "@tauri-apps/plugin-global-shortcut";
@@ -696,6 +697,7 @@ const send = connectCore((e) => {
       renderAccount();
       if (tourOn()) { renderTour(); if (account.signed_in && tourAt === "account") tourNext(); }
       break;
+    case "va_start": vaStart((e as any).key, (e as any).context); break;
     case "history": {  // at launch: the account's recent conversation, if this window's chat is still empty
       if (log.querySelector(".msg")) break;
       for (const m of (e as any).messages as { role: "user" | "assistant"; text: string; kind: string; title: string; device: string }[]) {
@@ -903,10 +905,13 @@ $("#mic").addEventListener("dblclick", () => setOpenMic(!openMic));
 let calling = false;
 let callStart = 0;
 let callTick: number | undefined;
+let vaStop: (() => Promise<void>) | null = null;
+let vaLines: { role: string; text: string }[] = [];
+const useVa = () => localStorage.getItem("callEngine") === "voice_agents" && !!vaIds();
 function setCall(on: boolean) {
-  if (on && localStorage.getItem("callEngine") === "voice_agents") {
-    send({ type: "va_call", on: true });
-  }
+  if (on && localStorage.getItem("callEngine") === "voice_agents" && !vaIds())
+    bubble("assistant", "Voice Agents needs your agent's org, workspace and app ids in Settings, so this call uses Bulbul.");
+  if (on && useVa()) { vaLines = []; send({ type: "va_call", on: true }); }  // the core answers with va_start
   calling = on;
   if (on) body.dataset.calling = ""; else delete body.dataset.calling;
   $("#call").title = on ? "Hang up" : "Call Sightgeist (hands-free)";
@@ -920,9 +925,9 @@ function setCall(on: boolean) {
     };
     show();
     callTick = window.setInterval(show, 1000);
-    if (localStorage.getItem("callEngine") !== "voice_agents") { openMic = true; body.dataset.openmic = ""; micLoop(); }
+    if (!useVa()) { openMic = true; body.dataset.openmic = ""; micLoop(); }
   } else {
-    if (localStorage.getItem("callEngine") === "voice_agents") send({ type: "va_call", on: false });
+    if (vaStop) { vaStop().catch(() => {}); vaStop = null; send({ type: "va_call", on: false, transcript: vaLines }); }
     openMic = false; delete body.dataset.openmic;
     rec?.cancel(); rec = null; delete body.dataset.listening;
     if (audio && !audio.paused) audio.pause();
@@ -930,6 +935,17 @@ function setCall(on: boolean) {
   }
 }
 $("#call").addEventListener("click", () => setCall(!calling));
+async function vaStart(key: string, context: string) {
+  try {
+    vaStop = await startVoiceAgent(key, vaIds()!, context, (role, text) => {
+      vaLines.push({ role, text });
+      bubble(role, text, role === "user" ? "call" : undefined);
+    }, () => { if (calling) setCall(false); });
+  } catch (err) {
+    bubble("assistant", `Voice Agents couldn't start the call (${(err as Error)?.message || err}).`);
+    setCall(false);
+  }
+}
 
 let openMic = false;
 function setOpenMic(on: boolean) {
@@ -995,6 +1011,25 @@ listen<string>("try", (e) => {
 
 input.focus();
 
+/* Call voice: Bulbul (default) or Voice Agents with the agent's ids. Kept in this window's storage. */
+{
+  const engine = document.getElementById("call-engine") as HTMLSelectElement;
+  const box = document.getElementById("va-ids") as HTMLElement;
+  const f = { org_id: "va-org", workspace_id: "va-ws", app_id: "va-app" } as const;
+  const saved = (() => { try { return JSON.parse(localStorage.getItem("vaIds") || "{}"); } catch { return {}; } })();
+  engine.value = localStorage.getItem("callEngine") || "bulbul";
+  box.hidden = engine.value !== "voice_agents";
+  for (const [k, id] of Object.entries(f)) {
+    const el = document.getElementById(id) as HTMLInputElement;
+    el.value = saved[k] || "";
+    el.addEventListener("change", () => {
+      const ids: Record<string, string> = {};
+      for (const [k2, id2] of Object.entries(f)) ids[k2] = (document.getElementById(id2) as HTMLInputElement).value.trim();
+      localStorage.setItem("vaIds", JSON.stringify(ids));
+    });
+  }
+  engine.addEventListener("change", () => { localStorage.setItem("callEngine", engine.value); box.hidden = engine.value !== "voice_agents"; });
+}
 document.getElementById("openmic-toggle")?.addEventListener("change", (e) => setOpenMic((e.target as HTMLInputElement).checked));
 if (localStorage.getItem("openMic") === "1") setTimeout(() => setOpenMic(true), 1500);
 

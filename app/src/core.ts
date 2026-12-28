@@ -5,6 +5,7 @@ export type CoreEvent =
   | { type: "transcript"; text: string; language: string }
   | { type: "reply"; text: string; after_tools: boolean; spoken: boolean; shown: boolean; background?: boolean }
   | { type: "history"; messages: unknown[] }
+  | { type: "va_start"; key: string; context: string }
   | { type: "background"; state: "running" | "done"; title: string; files?: string[] }
   | { type: "draw"; mark: import("./marks").Mark }
   | { type: "update"; patch: import("./marks").MarkPatch }
