@@ -1,7 +1,7 @@
 import { startVoiceAgent, vaIds } from "./voiceagents";
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
-import { register } from "@tauri-apps/plugin-global-shortcut";
+import * as keys from "./shortcuts";
 import { openPath, openUrl } from "@tauri-apps/plugin-opener";
 import { currentMonitor, getCurrentWindow, LogicalPosition, LogicalSize } from "@tauri-apps/api/window";
 import { connectCore, type CoreEvent } from "./core";
@@ -304,7 +304,6 @@ const toggle = () => (moving = moving.then(() => (expanded() ? collapse() : expa
  * Hold ⌥Space (Alt+Space on Windows) wherever you're typing, speak, let go: Sarvam Dictate
  * cleans it up and the core types it at the cursor (replacing any selected text). Our window
  * never takes focus, so the text lands in the app you were in. */
-const DICTATE_KEY = "Alt+Space";
 let dictation: Awaited<ReturnType<typeof record>> | null = null;
 let dictStarting = false; // key auto-repeat sends many "Pressed" while the mic opens
 async function startDictation() {
@@ -323,14 +322,55 @@ async function startDictation() {
   }
   dictStarting = false;
 }
-/* ⌥Esc (Alt+Esc) anywhere: stop what Sightgeist is doing, mid-task. Plain Esc stays the apps'. */
+/* ⌥Esc (Alt+Esc) anywhere: stop what Sightgeist is doing, mid-task. Plain Esc stays the apps'.
+ * Both shortcuts can be changed in Settings → Shortcuts. */
 $("#stop").addEventListener("click", () => send({ type: "stop" }));
-register("Alt+Escape", (e) => { if (e.state === "Pressed") send({ type: "stop" }); })
-  .catch((err) => console.warn("stop shortcut unavailable", err));
-register(DICTATE_KEY, (e) => {
-  if (e.state === "Pressed") startDictation();
-  else dictation?.stop();
-}).catch((err) => console.warn("dictation shortcut unavailable", err));
+keys.on("stop", (pressed) => { if (pressed) send({ type: "stop" }); });
+keys.on("dictate", (pressed) => { if (pressed) startDictation(); else dictation?.stop(); });
+
+/* Settings → Shortcuts: click one, press the new keys (Esc cancels). */
+let recording: keys.ShortcutId | null = null;
+function renderShortcuts() {
+  $("#shortcuts").innerHTML = (Object.keys(keys.DEFS) as keys.ShortcutId[]).map((id) => {
+    const d = keys.DEFS[id], cur = keys.shortcut(id);
+    return `<div class="setting"><div class="row"><span class="grow">${d.label}<div class="sub">${d.sub}</div></span>` +
+      (cur !== d.def ? `<button type="button" class="btn ghost small" data-key-reset="${id}">Reset</button>` : "") +
+      `<button type="button" class="keycap${recording === id ? " rec" : ""}" data-key="${id}">` +
+      `${recording === id ? "Press the new keys…" : keys.pretty(cur)}</button></div></div>`;
+  }).join("") + '<p class="sub" id="shortcut-msg"></p>';
+  const chatKeys = keys.pretty(keys.shortcut("chat")), stopKeys = keys.pretty(keys.shortcut("stop"));
+  $("#mode").title = `Open chat (${chatKeys})`;
+  $("#collapse").title = `Back to the pill (${chatKeys})`;
+  $("#stop").title = `Stop (${stopKeys})`;
+}
+document.addEventListener("click", (e) => {
+  const t = (e.target as HTMLElement).closest<HTMLElement>("[data-key], [data-key-reset]");
+  if (!t) return;
+  if (t.dataset.keyReset) {
+    keys.change(t.dataset.keyReset as keys.ShortcutId, null).finally(renderShortcuts);
+    return;
+  }
+  recording = recording === t.dataset.key ? null : (t.dataset.key as keys.ShortcutId);
+  renderShortcuts();
+});
+window.addEventListener("keydown", async (e) => {
+  if (!recording) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  if (e.code === "Escape" && !e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey) { recording = null; renderShortcuts(); return; }
+  const acc = keys.fromEvent(e);
+  if (!acc) return;  // only modifiers so far
+  const id = recording;
+  if (!/^(Command|Control|Alt)\+/.test(acc) && !/^F\d+$/.test(e.code)) {
+    $("#shortcut-msg").textContent = "Use ⌘, ⌃ or ⌥ with a key (or an F key), so it doesn't get in the way of typing.";
+    return;
+  }
+  recording = null;
+  let err = "";
+  try { await keys.change(id, acc); } catch (x) { err = `Can't use ${keys.pretty(acc)}: ${(x as Error).message}.`; }
+  renderShortcuts();
+  $("#shortcut-msg").textContent = err;
+}, true);
+renderShortcuts();
 
 /* ---------- tutorial: every first launch, one hands-on step at a time ---------- */
 
@@ -1003,7 +1043,7 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && rec) { rec.cancel(); rec = null; delete body.dataset.listening; return; }
   if (e.key === "Escape" && audio && !audio.paused) { audio.pause(); return; }
   if (e.key === "Escape" && !expanded()) emitTo("overlay", "clear");
-  if (e.key === "." && e.metaKey) toggle();
+  if (!recording && keys.matches(e, "chat")) { e.preventDefault(); toggle(); }
 });
 window.addEventListener("focus", () => input.focus());
 
