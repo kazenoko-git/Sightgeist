@@ -888,12 +888,14 @@ let pictures: string[] = [];
 const chip = document.createElement("span");
 chip.className = "pic-chip";
 chip.hidden = true;
-chip.title = "Click to remove";
+chip.title = "Remove the pictures";
+chip.setAttribute("role", "button");
 chip.addEventListener("click", () => { pictures = []; showChip(); });
 form.insertBefore(chip, input);
 function showChip() {
   chip.hidden = !pictures.length;
-  chip.textContent = pictures.length ? `🖼 ${pictures.length}` : "";
+  chip.textContent = pictures.length ? `🖼 ${pictures.length} ✕` : "";
+  chip.setAttribute("aria-label", `${pictures.length} picture${pictures.length === 1 ? "" : "s"} attached, click to remove`);
 }
 function shrink(file: File): Promise<string> {
   return new Promise((done, fail) => {
