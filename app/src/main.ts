@@ -1087,16 +1087,26 @@ function setOpenMic(on: boolean) {
 
 /* Voice mode in the pill: the pill turns into just the ghost, floating, listening and talking.
  * Click it to leave voice mode; ⌘. still opens the chat. */
-const GHOST = 84;
+const GHOST = { w: 240, h: 150 };
 let ghostOn = false;
-const ghost = document.createElement("button");
-ghost.type = "button";
+const ghost = document.createElement("div");
 ghost.className = "voice-ghost";
-ghost.title = "Voice mode: just talk (click to leave)";
-ghost.setAttribute("aria-label", "Leave voice mode");
-ghost.innerHTML = `<span class="halo"></span>${$("#mode .ghost-mark").outerHTML}`;
+ghost.innerHTML = `<div class="spirit">${$("#mode .ghost-mark").outerHTML}<span class="shadow"></span></div>` +
+  `<div class="status"><span class="dot"></span><span class="what">Listening</span>` +
+  `<button type="button" class="exit" title="Leave voice mode" aria-label="Leave voice mode">` +
+  `<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>`;
 stage.appendChild(ghost);
-ghost.addEventListener("click", () => setOpenMic(false));
+ghost.querySelector(".exit")!.addEventListener("click", () => setOpenMic(false));
+/** The line under the ghost: what it's doing right now. */
+function ghostStatus() {
+  const what = "talking" in body.dataset ? "Speaking"
+    : "listening" in body.dataset ? "Listening"
+    : "thinking" in body.dataset ? (input.placeholder.replace(/^● /, "") || "Working")
+    : input.placeholder === "Transcribing…" ? "Got it…" : "Say something";
+  ghost.querySelector(".what")!.textContent = what.length > 34 ? what.slice(0, 33) + "…" : what;
+}
+new MutationObserver(ghostStatus).observe(body, { attributes: true, attributeFilter: ["data-talking", "data-listening", "data-thinking"] });
+new MutationObserver(ghostStatus).observe(input, { attributes: true, attributeFilter: ["placeholder"] });
 function ghostShape() {
   const want = openMic && !expanded() && !calling;
   if (want === ghostOn) return;
@@ -1108,7 +1118,8 @@ function ghostShape() {
     body.dataset.jump = "";
     await frames(1);
     if (want) body.dataset.ghost = ""; else delete body.dataset.ghost;
-    const size = want ? { w: GHOST, h: GHOST } : PILL;
+    const size = want ? GHOST : PILL;
+    ghostStatus();
     await jumpTo({ x: cx - size.w / 2, y: cy - size.h / 2, ...size });
     delete body.dataset.jump;
     (want ? ghost : form).animate([{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "none" }],

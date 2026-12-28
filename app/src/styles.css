@@ -483,19 +483,30 @@ body[data-jump] * { animation-play-state: paused; }
 .voice-ghost { display: none; }
 body[data-ghost] .stage { padding: 0; justify-content: center; align-items: center; }
 body[data-ghost] .bar { display: none; }
-body[data-ghost] .voice-ghost { display: grid; place-items: center; position: relative; width: 72px; height: 72px; border-radius: 50%;
-  background: radial-gradient(circle at 50% 45%, rgba(40,40,46,.92), rgba(24,24,28,.92)); border: 1px solid var(--edge);
-  box-shadow: 0 8px 24px rgba(0,0,0,.35); }
-.voice-ghost .ghost-mark { width: 40px; height: 46px; animation: float 3s ease-in-out infinite; transform-origin: 50% 80%; }
-@keyframes float { 50% { transform: translateY(-4px) rotate(-3deg); } }
-/* listening: a green halo that swells with your voice */
-.voice-ghost .halo { position: absolute; inset: -2px; border-radius: 50%; pointer-events: none;
-  box-shadow: 0 0 0 calc(2px + var(--level, 0) * 10px) color-mix(in srgb, #6fdc8c 35%, transparent);
-  border: 2px solid #6fdc8c; opacity: 0; transition: opacity var(--mid) var(--ease), box-shadow .08s; }
-body[data-listening] .voice-ghost .halo { opacity: 1; }
-/* thinking: the ghost breathes; talking: it bounces with the words */
+body[data-ghost] .voice-ghost { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.voice-ghost .spirit { position: relative; display: grid; place-items: center; height: 84px; }
+.voice-ghost .ghost-mark { width: 62px; height: 72px; animation: float 3s ease-in-out infinite; transform-origin: 50% 80%;
+  filter: drop-shadow(0 6px 14px rgba(0,0,0,.45)); transition: filter .1s; }
+.voice-ghost .shadow { position: absolute; bottom: -2px; width: 40px; height: 7px; border-radius: 50%; background: rgba(0,0,0,.35);
+  filter: blur(3px); animation: shadow 3s ease-in-out infinite; }
+@keyframes float { 50% { transform: translateY(-6px) rotate(-3deg); } }
+@keyframes shadow { 50% { transform: scale(.75); opacity: .6; } }
+/* listening: a green glow that swells with your voice */
+body[data-listening] .voice-ghost .ghost-mark {
+  filter: drop-shadow(0 0 calc(4px + var(--level, 0) * 18px) rgba(111,220,140,.85)) drop-shadow(0 6px 14px rgba(0,0,0,.45)); }
 body[data-thinking] .voice-ghost .ghost-mark { animation: float 3s ease-in-out infinite, breathe 1s ease-in-out infinite; }
-body[data-talking] .voice-ghost .ghost-mark { animation: talk .32s ease-in-out infinite alternate; }
-@keyframes talk { from { transform: scale(1, 1); } to { transform: scale(1.06, .94) translateY(1px); } }
-body[data-talking] .voice-ghost { border-color: color-mix(in srgb, var(--accent) 45%, var(--edge)); }
-.voice-ghost:hover { border-color: rgba(255,255,255,.2); }
+body[data-talking] .voice-ghost .ghost-mark { animation: talk .32s ease-in-out infinite alternate;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 70%, transparent)) drop-shadow(0 6px 14px rgba(0,0,0,.45)); }
+@keyframes talk { from { transform: scale(1, 1); } to { transform: scale(1.07, .93) translateY(2px); } }
+/* the status line, with the way out right on it */
+.voice-ghost .status { display: flex; align-items: center; gap: 7px; height: 30px; padding: 0 4px 0 12px; border-radius: 15px;
+  background: var(--glass); border: 1px solid var(--edge); color: var(--text); font-size: 13px; white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0,0,0,.3); max-width: 228px; }
+.voice-ghost .what { overflow: hidden; text-overflow: ellipsis; }
+.voice-ghost .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); flex: none; }
+body[data-listening] .voice-ghost .dot { background: #6fdc8c; animation: breathe 1.2s ease-in-out infinite; }
+body[data-thinking] .voice-ghost .dot { background: var(--accent); animation: breathe .8s ease-in-out infinite; }
+body[data-talking] .voice-ghost .dot { background: var(--accent); }
+.voice-ghost .exit { width: 22px; height: 22px; border-radius: 50%; color: var(--muted); background: rgba(255,255,255,.08); flex: none; }
+.voice-ghost .exit:hover { color: #fff; background: #e5484d; }
+.voice-ghost .exit svg { width: 12px; height: 12px; stroke-width: 2.2; }
