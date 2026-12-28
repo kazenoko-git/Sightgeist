@@ -454,3 +454,13 @@ body:not([data-expanded]):not([data-calling]) .call { display: none; }
 .stop:hover { background: #f2555a; }
 .stop:active { transform: scale(.92); }
 body[data-thinking] .stop { display: grid; place-items: center; animation: pop var(--mid) var(--spring); }
+
+/* Holding the mic: a ring fills round it; when it closes, voice mode is on */
+body[data-holding] .mic { color: var(--text); }
+body[data-holding] .mic::before { content: ""; position: absolute; inset: -3px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(#6fdc8c calc(var(--hold, 0) * 1turn), transparent 0);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 2.5px));
+  animation: hold .6s linear forwards; }
+@property --hold { syntax: "<number>"; inherits: false; initial-value: 0; }
+@keyframes hold { to { --hold: 1; } }

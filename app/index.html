@@ -115,6 +115,7 @@
           <div class="tour-card" data-step="mic">
             <h2>Want to talk to me?</h2>
             <p>Allow the microphone and you can speak instead of typing, in English, Hindi or 9 more Indian languages.</p>
+            <p class="sub">Click the mic to say one thing. <b>Hold it</b> for voice mode: I keep listening and answer out loud, hands-free.</p>
             <div class="row"><button type="button" class="btn" id="tour-mic">Allow the microphone</button><button type="button" class="btn ghost" data-next>Not now</button></div>
           </div>
           <div class="tour-card" data-step="can">
@@ -205,7 +206,7 @@
               <div id="va-ids" class="va" hidden><div class="sub">Make an agent once at indus.sarvam.ai/samvaad, then paste its ids:</div>
                 <input id="va-org" placeholder="org_id" /><input id="va-ws" placeholder="workspace_id" /><input id="va-app" placeholder="app_id" /></div>
             </div>
-            <label class="row switch"><span class="grow">Keep listening<div class="sub">Talk any time, even while it works: "go faster", "stop", "what's this?". It ignores talk that isn't for it. Or double-click the mic.</div></span><input type="checkbox" id="openmic-toggle" role="switch" /><i></i></label>
+            <label class="row switch"><span class="grow">Voice mode<div class="sub">Talk any time, even while it works: "go faster", "stop", "what's this?". It ignores talk that isn't for it, and reads every reply aloud. Or hold the mic button in the pill.</div></span><input type="checkbox" id="openmic-toggle" role="switch" /><i></i></label>
           </section>
           <section>
             <h3>Speak up first</h3>
@@ -252,7 +253,7 @@
           <svg class="off" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>
           <svg class="on" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>
         </button>
-        <button type="button" class="mic" id="mic" title="Talk" aria-label="Talk">
+        <button type="button" class="mic" id="mic" title="Click to talk · hold for voice mode" aria-label="Talk">
           <svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
         </button>
       </form>

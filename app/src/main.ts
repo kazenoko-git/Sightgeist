@@ -875,12 +875,13 @@ async function startListening() {
     rec = await record(async (wav) => {
       rec = null;
       delete body.dataset.listening;
-      if (!wav.size) return; // tapped but said nothing
+      if (!wav.size) { input.placeholder = expanded() ? "Message Sightgeist" : "Control computer"; return; } // said nothing
       input.placeholder = "Transcribing…";
       if (!send({ type: "audio", audio: await toBase64(wav), filename: "speech.wav", mode: mode(), speak: speaking() }))
         say(downMsg());
     }, (rms) => body.style.setProperty("--level", String(Math.min(1, rms * 12))));
     body.dataset.listening = "";
+    input.placeholder = "Listening… (hold the mic for voice mode)";
   } catch (err) {
     rec = null;
     const e = err as Error;
@@ -894,13 +895,26 @@ async function startListening() {
   }
 }
 
-$("#mic").addEventListener("click", () => {
-  if (openMic) return setOpenMic(false);  // a click while always listening turns it off
+/* The mic: click = say one thing. Hold it (a ring fills for HOLD_MS) = voice mode: it keeps
+ * listening, every phrase goes to the core (which works out whether it was meant for Sightgeist,
+ * and mid-task folds it into the task) and every reply is spoken. */
+const HOLD_MS = 600;
+let holdTimer = 0, held = false;
+const mic = $("#mic");
+mic.addEventListener("pointerdown", (e) => {
+  if (e.button !== 0 || openMic) return;
+  held = false;
+  body.dataset.holding = "";
+  holdTimer = window.setTimeout(() => { held = true; delete body.dataset.holding; setOpenMic(true); }, HOLD_MS);
+});
+const cancelHold = () => { clearTimeout(holdTimer); delete body.dataset.holding; };
+mic.addEventListener("pointerup", cancelHold);
+mic.addEventListener("pointerleave", cancelHold);
+mic.addEventListener("click", () => {
+  if (held) { held = false; return; }  // the hold already turned voice mode on
+  if (openMic) return setOpenMic(false);  // a click in voice mode leaves it
   rec ? rec.stop() : startListening();
 });
-// Double-click the mic (or the Settings switch): keep listening. Every phrase goes to the core,
-// which works out whether it was meant for Sightgeist, and mid-task folds it into the task.
-$("#mic").addEventListener("dblclick", () => setOpenMic(!openMic));
 
 /* Call: a hands-free conversation in Persistent mode. Bulbul (default): Saaras hears, Sightgeist
  * answers with its memory and tools, Bulbul speaks. Voice Agents (Settings): Sarvam's real-time agent. */
@@ -956,7 +970,8 @@ function setOpenMic(on: boolean) {
   if (on) body.dataset.openmic = ""; else delete body.dataset.openmic;
   const sw = document.getElementById("openmic-toggle") as HTMLInputElement | null;
   if (sw) sw.checked = on;
-  $("#mic").title = on ? "Always listening (click to stop)" : "Talk (double-click to keep listening)";
+  mic.title = on ? "Voice mode: just talk (click to leave)" : "Click to talk · hold for voice mode";
+  if (!calling) input.placeholder = on ? "Voice mode: just talk" : expanded() ? "Message Sightgeist" : "Control computer";
   if (on) { rec?.cancel(); rec = null; micLoop(); } else { rec?.cancel(); rec = null; delete body.dataset.listening; }
 }
 
