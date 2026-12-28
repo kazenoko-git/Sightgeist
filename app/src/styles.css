@@ -441,7 +441,10 @@ body:not([data-expanded]):not([data-calling]) .call { display: none; }
 .setting select { flex: none; }
 .setting .sub { font-size: 12px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
 .setting select { height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--edge); background: rgba(255,255,255,.05);
-  color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+  color: var(--text); font: inherit; font-size: 13px; cursor: pointer; outline: none;
+  transition: border-color var(--fast) var(--ease), box-shadow var(--fast) var(--ease), background-color var(--fast); }
+.setting select:hover { background: rgba(255,255,255,.08); }
+.setting select:focus-visible { border-color: color-mix(in srgb, var(--persist) 70%, transparent); box-shadow: 0 0 0 3px rgba(124,156,255,.18); }
 .setting .va { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .setting .va .sub { margin: 0 0 2px; }
 .setting .va input { height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--edge); background: rgba(255,255,255,.05);
