@@ -117,6 +117,12 @@ fn overlay_visibility(app: &tauri::AppHandle) {
     }
 }
 
+/// Where the mouse is on screen (physical pixels): the ghost's eyes follow it.
+#[tauri::command]
+fn cursor_pos(app: tauri::AppHandle) -> Option<(f64, f64)> {
+    app.cursor_position().ok().map(|p| (p.x, p.y))
+}
+
 #[tauri::command]
 fn set_overlay_busy(on: bool, app: tauri::AppHandle) {
     OVERLAY_BUSY.store(on, Ordering::SeqCst);
@@ -292,7 +298,7 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(HitAreas::default())
         .manage(Core::default())
-        .invoke_handler(tauri::generate_handler![set_hit_areas, set_persistent, set_overlay_busy, open_privacy, restart_app])
+        .invoke_handler(tauri::generate_handler![set_hit_areas, set_persistent, set_overlay_busy, cursor_pos, open_privacy, restart_app])
         .setup(|app| {
             // Start the core beside the window, not before it: the window shows at once even
             // while the last launch's core is still letting go of the port.

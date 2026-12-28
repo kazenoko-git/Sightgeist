@@ -756,7 +756,7 @@ const send = connectCore((e) => {
         if (e.urgent) win.isVisible().then((v) => { if (!v) win.show(); }).catch(() => {});
       }
       break;
-    case "cursor": emitTo("overlay", "cursor", e); break;
+    case "cursor": emitTo("overlay", "cursor", e); lookTarget((e as any).x, (e as any).y); break;
     case "task":  // the running task's name, like "Play 2048 autonomously"
       taskName = (e as any).title || "";
       if ("thinking" in body.dataset && taskName) input.placeholder = `● ${taskName}`;
@@ -1092,7 +1092,7 @@ let ghostOn = false;
 const ghost = document.createElement("div");
 ghost.className = "voice-ghost";
 ghost.innerHTML = `<div class="spirit">${$("#mode .ghost-mark").outerHTML}<span class="shadow"></span></div>` +
-  `<div class="status"><span class="dot"></span><span class="what">Listening</span>` +
+  `<div class="status"><span class="dot"></span><span class="what">Say something</span>` +
   `<button type="button" class="exit" title="Leave voice mode" aria-label="Leave voice mode">` +
   `<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg></button></div>`;
 stage.appendChild(ghost);
@@ -1234,3 +1234,35 @@ document.querySelectorAll<HTMLElement>("#page-tour [data-try]").forEach((b) => b
   input.value = b.dataset.try!;
   form.requestSubmit();
 }));
+
+/* ---------- the ghost's eyes follow the mouse, or what Sightgeist is about to act on ---------- */
+let lookAt: { x: number; y: number; until: number } | null = null;  // logical screen point
+function lookTarget(x?: number, y?: number) { if (x != null && y != null) lookAt = { x, y, until: Date.now() + 2500 }; }
+let winAt = { x: 0, y: 0, k: 1 }, winAtWhen = 0;
+async function eyes() {
+  try {
+    if (Date.now() - winAtWhen > 1000) {
+      const [p, k] = await Promise.all([win.outerPosition(), win.scaleFactor()]);
+      winAt = { x: p.x / k, y: p.y / k, k }; winAtWhen = Date.now();
+    }
+    let tx: number, ty: number;
+    if (lookAt && Date.now() < lookAt.until) ({ x: tx, y: ty } = lookAt);
+    else {
+      const c = await invoke<[number, number] | null>("cursor_pos");
+      if (!c) return;
+      tx = c[0] / winAt.k; ty = c[1] / winAt.k;
+    }
+    for (const svg of document.querySelectorAll<SVGSVGElement>(".ghost-mark")) {
+      const r = svg.getBoundingClientRect();
+      if (!r.width) continue;
+      const dx = tx - (winAt.x + r.left + r.width / 2), dy = ty - (winAt.y + r.top + r.height * 0.4);
+      // The irises sit 3 right, 2 down of each eye's centre in the drawing: start from the centre,
+      // then up to 3 units toward the target, so they never leave the white.
+      const d = Math.hypot(dx, dy) || 1, m = Math.min(3, d / 30);
+      const t = `translate(${(-3 + dx / d * m).toFixed(2)} ${(-2 + dy / d * m).toFixed(2)})`;
+      const c = svg.querySelectorAll("circle");
+      [1, 2, 3, 5, 6, 7].forEach((i) => c[i]?.setAttribute("transform", t));
+    }
+  } catch { /* the window is moving or hidden: try again next time */ }
+}
+(function loop() { eyes().finally(() => setTimeout(loop, document.hidden ? 500 : 60)); })();
