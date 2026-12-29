@@ -1,4 +1,5 @@
 import { handle, tick } from "./cloud/api.js";
+import { runJobs } from "./cloud/jobs.js";
 
 // Static assets don't answer HTTP Range requests, and Safari won't play a
 // <video> without them. Serve the videos with proper 206 partial responses.
@@ -38,6 +39,7 @@ async function broker(request, env) {
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(tick(env, event.scheduledTime));
+    ctx.waitUntil(runJobs(env, event.scheduledTime).catch((e) => console.log("jobs", e.message)));  // apart, so a long job never holds up reminders
   },
   async fetch(request, env) {
     const url = new URL(request.url);

@@ -4,6 +4,7 @@ import { json, seal, CORS } from "./util.js";
 import * as auth from "./auth.js";
 import { turn, addMessage, tick, runTool } from "./brain.js";
 import { open } from "./util.js";
+import { addJob, getJob } from "./jobs.js";
 
 export { tick };
 
@@ -86,6 +87,16 @@ export async function handle(request, env, url) {
       return json({ error: broke ? "Your Sarvam key has run out of credit. Paste a key with credit in Settings, then ask again."
         : "Sightgeist couldn't answer just now. Try again in a moment.", detail: e.message }, 502);
     }
+  }
+  if (p === "/api/jobs" && m === "POST") {
+    const b = await body(request);
+    const task = String(b.task || "").trim();
+    if (!task) return json({ error: "empty" }, 400);
+    return json(await addJob(env, user, task, String(b.title || task.slice(0, 60))));
+  }
+  if (p.startsWith("/api/jobs/") && m === "GET") {
+    const job = await getJob(env, user, Number(p.split("/").pop()));
+    return job ? json(job) : json({ error: "not found" }, 404);
   }
   if (p === "/api/facts" && m === "GET") {
     return json({ facts: (await env.DB.prepare("SELECT id, text FROM facts WHERE user_id = ? ORDER BY id DESC").bind(user.id).all()).results });
