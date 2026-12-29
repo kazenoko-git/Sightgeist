@@ -1,13 +1,14 @@
 /* 7. Chess, a child on Windows (light): "Can you play chess with me? I'll be white."
  * Sightgeist's answer is out/chess; every Black move is its engine's (out/chess/moves.json,
  * from app/src/engine.ts via chess_moves.py), played with the ghost cursor as chess_turn does. */
+const SAY = 1.35;  // reply-1 up to "Sure, I'd love to!"
 const C = SG.chess.turns[0], KV = SG.voices.chess, KV2 = SG.voices.chess2, MV = SG.chess_moves;
 const SQ = 62, BX = 390, BY = 46;  // the board inside the browser body
 const T = { mic: .6, ask: .9 };
-T.talk = T.ask + KV.dur + 1.3; T.moves = T.talk + C.clips[0].dur + .2;
-const STEP = .95, HALF = 6;
+T.talk = T.ask + KV.dur + 1.3; T.moves = T.talk + SAY + .3;
+const STEP = .85, HALF = 6;
 T.oops = T.moves + HALF * STEP + .15;
-const DUR = T.oops + KV2.dur + 1.0;
+const DUR = T.oops + KV2.dur + .7;
 let cam, sg, ov, mouse, sub, card, br, boardEl, list, pieces, micAt, origin;
 
 // replay the moves on a plain board (the moves are legal: the engine checked them)
@@ -20,7 +21,7 @@ scene({
   dur: DUR,
   cues: [
     { at: 0, file: "sfx/room.wav", gain: -30, dur: DUR },
-    { at: T.mic, file: "sfx/click.wav", gain: -9 }, { at: T.ask, file: KV.file }, { at: T.talk, file: C.clips[0].file },
+    { at: T.mic, file: "sfx/click.wav", gain: -9 }, { at: T.ask, file: KV.file }, { at: T.talk, file: C.clips[0].file, dur: SAY },
     ...HALFMOVES.map((_, i) => ({ at: T.moves + i * STEP + .7, file: "sfx/clack.wav", gain: i === 5 ? -4 : -8 })),
     { at: T.oops, file: KV2.file, gain: 1 },
   ],
@@ -112,10 +113,10 @@ scene({
     })();
     ov.cursor({ x: gpos[0], y: gpos[1], label: ghost ? ghost.label : done % 2 === 1 && done < 6 ? `Stockfish: ${MV.turns[(done - 1) / 2].black}` : done >= 6 ? `Stockfish: ${MV.turns[2].black}` : "Waiting for the opponent",
       visible: t > T.moves - .4, moving: !!ghost, press: !!ghost && ghost.pt && false });
-    pillAsk(sg, t, { mic: T.mic, ask: T.ask, askDur: KV.dur, note: T.talk, talk: T.talk, talkEnd: T.talk + C.clips[0].dur, request: C.request, task: "Play chess game" });
+    pillAsk(sg, t, { mic: T.mic, ask: T.ask, askDur: KV.dur, note: T.talk, talk: T.talk, talkEnd: T.talk + SAY, request: C.request, task: "Play chess game" });
     if (t > T.moves) sg.only({ thinking: done < 6 });
     sg.look(...(ghost ? ghost.pt : [mouse.x, mouse.y]));
     camera(cam, t, [[0, [1, W / 2, H / 2]], [T.moves - .5, [1, W / 2, H / 2]], [T.moves + .5, [1.28, origin[0] + BX + 330, origin[1] + BY + 250]], [DUR, [1.32, origin[0] + BX + 330, origin[1] + BY + 250]]]);
-    sub(t, [[T.talk, T.talk + C.clips[0].dur, C.replies[0]]]);
+    sub(t, [[T.talk, T.talk + SAY + .3, "Sure, I'd love to!"]]);
   },
 });

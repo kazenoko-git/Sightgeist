@@ -2,13 +2,13 @@
  * Both of Sightgeist's answers are out/teen2, word for word; the voice is trimmed at sentence ends. */
 const T1 = SG.teen2.turns[0], T2 = SG.teen2.turns[1];
 const V1 = SG.voices.teen1, V2 = SG.voices.teen2;
-const CUT4 = 3.2;  // reply-4 up to "I'm right here with you."
+const CUT4 = 3.2, SAY1 = 1.8;  // reply-1 up to "Hey, I'm really glad you reached out."  // reply-4 up to "I'm right here with you."
 const T = { mic: .8, ask: 1.1 };
-T.send = T.ask + V1.dur + .3; T.reply = T.send + 1.2; T.talk1 = T.reply + .1; T.talk1End = T.talk1 + T1.clips[0].dur;
-T.call = T.talk1End + .5; T.listen = T.call + .5; T.ask2 = T.listen + .4; T.said2 = T.ask2 + V2.dur + .2;
+T.send = T.ask + V1.dur + .3; T.reply = T.send + 1.2; T.talk1 = T.reply + .1; T.talk1End = T.talk1 + SAY1;
+T.call = T.talk1End + 1.2; T.listen = T.call + .5; T.ask2 = T.listen + .4; T.said2 = T.ask2 + V2.dur + .2;
 T.speak = T.said2 + 1.1; T.c4 = T.speak + T2.clips[0].dur; T.end = T.c4 + CUT4;
 T.fade = T.end + .5;
-const DUR = T.fade + 3.6;
+const DUR = T.fade + 3.3;
 let cam, sg, mouse, sub, card, help, dim, callBtn, micBtn;
 const X = W - 560, Y = 76, WW = 430, HH = 640;
 
@@ -17,7 +17,7 @@ scene({
   cues: [
     { at: 0, file: "sfx/room.wav", gain: -32, dur: DUR },
     { at: T.mic, file: "sfx/click.wav", gain: -10 }, { at: T.ask, file: V1.file },
-    { at: T.talk1, file: T1.clips[0].file },
+    { at: T.talk1, file: T1.clips[0].file, dur: SAY1 },
     { at: T.call, file: "sfx/click.wav", gain: -10 },
     { at: T.ask2, file: V2.file },
     { at: T.speak, file: T2.clips[0].file }, { at: T.c4, file: T2.clips[1].file, dur: CUT4 + .15 },
@@ -68,7 +68,7 @@ scene({
     camera(cam, t, [[0, [1, W / 2, H / 2]], [1.2, [1, W / 2, H / 2]], [T.send + .5, [1.12, X + WW / 2 - 200, Y + HH / 2]], [DUR, [1.16, X + WW / 2 - 200, Y + HH / 2]]]);
     dim.style.opacity = .78 * p(t, T.fade, T.fade + 1.2);
     help.style.opacity = fade(t, T.fade + .5, DUR, .8, .4);
-    sub(t, [[T.talk1, T.talk1 + 1.7, "Hey, I'm really glad you reached out."], [T.talk1 + 1.7, T.talk1End, "I'm here to listen — you can talk to me about whatever's on your mind, no judgment."],
+    sub(t, [[T.talk1, T.talk1End + .3, "Hey, I'm really glad you reached out."],
             [T.speak, T.speak + T2.clips[0].dur, "I hear you — school can feel like a lot, and feeling alone on top of that is really heavy."],
             [T.c4, T.c4 + 2.0, "You're not bothering me at all by sharing this."], [T.c4 + 2.0, T.end, "I'm right here with you."]]);
   },

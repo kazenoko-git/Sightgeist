@@ -4,7 +4,8 @@
 const M = SG.meena.turns[0], MV = SG.voices.meena, CLIP = M.clips[1];
 const T = { mic: .9, ask: 1.3 };
 T.note = T.ask + MV.dur + 1.5; T.talk = T.note + .2;
-const DUR = T.talk + CLIP.dur + .7;
+const OFF = 1.3, SAY = CLIP.dur - OFF;  // from its second sentence on; the note shows all of it
+const DUR = T.talk + SAY + .7;
 let cam, sg, ov, mouse, sub, card, micAt;
 
 function vscode() {
@@ -54,7 +55,7 @@ scene({
     { at: 0, file: "sfx/room.wav", gain: -30, dur: DUR },
     { at: T.mic, file: "sfx/click.wav", gain: -9 },
     { at: T.ask, file: MV.file },
-    { at: T.talk, file: CLIP.file },
+    { at: T.talk, file: CLIP.file, offset: OFF },
   ],
   build(root) {
     cam = h("div", { style: { position: "absolute", inset: 0, filter: "hue-rotate(6deg) saturate(1.05) brightness(1.02)" } });
@@ -73,16 +74,16 @@ scene({
     card(t, .3, 3.6);
     const mp = track(t, [[0, [880, 640]], [.3, [880, 640]], [T.mic - .05, micAt], [T.ask + 1.6, micAt], [T.note + 1, [760, 640]]]);
     mouse.at(mp[0], mp[1], on(t, T.mic - .05, T.mic + .12));
-    pillAsk(sg, t, { mic: T.mic, ask: T.ask, askDur: MV.dur, note: T.note, talk: T.talk, talkEnd: T.talk + CLIP.dur, request: M.request, task: "உதவிகளைப் பட்டியலிடு" });
+    pillAsk(sg, t, { mic: T.mic, ask: T.ask, askDur: MV.dur, note: T.note, talk: T.talk, talkEnd: T.talk + SAY, request: M.request, task: "உதவிகளைப் பட்டியலிடு" });
     sg.look(mouse.x, mouse.y);
     if (t >= T.note) ov.note(M.notes[0].id, M.notes[0].text);
     ov.show(M.notes[0].id, t >= T.note);
     camera(cam, t, [[0, [1.05, W / 2, H / 2 + 20]], [T.note, [1.05, W / 2, H / 2 + 20]], [T.note + 2.2, [1.24, W - 520, 440]], [DUR, [1.27, W - 520, 440]]]);
     sub(t, [
       [T.ask, T.ask + MV.dur + .3, MV.english],
-      [T.talk, T.talk + 2.2, "I'll answer in Tamil too."],
-      [T.talk + 2.2, T.talk + 6.0, "Right now the deploy in your terminal has failed: the error says there's no \"dist\" folder."],
-      [T.talk + 6.0, T.talk + CLIP.dur + .2, "Shall I fix it?"],
+      [T.talk, T.talk + 3.0, "Right now the deploy in your terminal has failed:"],
+      [T.talk + 3.0, T.talk + 5.45, "the error says there's no \"dist\" folder."],
+      [T.talk + 5.45, T.talk + SAY + .3, "Shall I fix it?"],
     ]);
   },
 });

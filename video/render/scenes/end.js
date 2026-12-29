@@ -1,5 +1,5 @@
 /* 10. The end card: the ghost (the app's own mark) looks around, blinks, then the name and the honest small print. */
-const DUR = 9.0;
+const DUR = 8.2;
 let g, mark, eyes, title, tag, url, small, credit, gx, gy, now = { x: -3, y: -2 };
 
 scene({

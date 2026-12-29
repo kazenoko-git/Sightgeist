@@ -3,7 +3,7 @@
  * (out/piano2/timeline.json) pressed on the real piano page (site/public/piano.html). */
 const P1 = SG.piano2.turns[0], P2 = SG.piano2.turns[1];
 const K1 = SG.voices.piano1, K2 = SG.voices.piano2;
-const PLAY = 6.4;  // seconds of the piece we show
+const PLAY = 5.2;  // seconds of the piece we show
 const T = { mic: .7, ask: 1.0 };
 T.note = T.ask + K1.dur + 1.2; T.talk = T.note + .15; T.talkEnd = T.talk + P1.clips[0].dur;
 T.mic2 = T.talkEnd + .2; T.ask2 = T.mic2 + .3; T.think2 = T.ask2 + K2.dur + .2;

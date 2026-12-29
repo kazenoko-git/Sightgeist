@@ -1,7 +1,7 @@
 /* 5b. Real screen recordings, not recreated: the Hartree-Fock note (assets/hartree-fock-explanation.png)
  * and the Kannada fun fact (site/public/demo-tts.mp4, 7.5 s to 14.5 s, with its own voice). Cropped clear of
  * the menu bar and widgets. */
-const A = 3.0, B = 7.0, DUR = A + B;
+const A = 2.6, B = 7.0, DUR = A + B;
 let bg, card, hf, cv, ctx, frames = [], chip, sub;
 
 scene({

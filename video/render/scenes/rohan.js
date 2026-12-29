@@ -3,7 +3,8 @@
 const R = SG.rohan.turns[0], RV = SG.voices.rohan;
 const T = { name: [0.3, 3.8], mic: 1.0, ask: 1.5, think: 1.5 + RV.dur + .25 };
 T.note = T.think + 1.5; T.talk = T.note + .15;
-const DUR = T.talk + R.clips[0].dur + 0.6;
+const SAY = 4.35;  // reply-1 up to "…कुछ मुख्य काम:"; the note shows the rest
+const DUR = T.talk + SAY + 1.7;
 let cam, sg, ov, mouse, sub, card, micAt;
 
 function docPage() {
@@ -40,7 +41,7 @@ scene({
   cues: [
     { at: T.mic, file: "sfx/click.wav", gain: -8 },
     { at: T.ask, file: RV.file, gain: 0 },
-    { at: T.talk, file: R.clips[0].file, gain: 0 },
+    { at: T.talk, file: R.clips[0].file, gain: 0, dur: SAY },
     { at: 0, file: "sfx/room.wav", gain: -30, dur: DUR },
   ],
   build(root) {
@@ -66,7 +67,7 @@ scene({
     const mp = track(t, [[0, [700, 520]], [.2, [700, 520]], [T.mic - .05, micAt], [T.think + .4, micAt], [T.think + 1.6, [900, 430]]]);
     mouse.at(mp[0], mp[1], on(t, T.mic - .05, T.mic + .12));
     const listening = on(t, T.mic, T.think), thinking = on(t, T.think, T.note);
-    const talking = on(t, T.talk, T.talk + R.clips[0].dur);
+    const talking = on(t, T.talk, T.talk + SAY);
     sg.only({ listening, thinking, talking, speak: t > T.talk });
     sg.host.style.setProperty("--level", listening ? (0.35 + 0.35 * Math.abs(Math.sin(t * 9))) : 0);
     sg.text(on(t, T.ask + .5, T.think + .35) ? typed(R.request, t, T.ask + .5, 22) : "",
@@ -79,9 +80,7 @@ scene({
     camera(cam, t, [[0, [1, W / 2, H / 2]], [T.note, [1, W / 2, H / 2]], [T.note + 3, [1.32, W - 270, 360]], [DUR, [1.36, W - 270, 372]]]);
     sub(t, [
       [T.ask, T.ask + RV.dur + .3, RV.english],
-      [T.talk, T.talk + 3.9, "I can work alongside you, seeing your screen. A few of the main things:"],
-      [T.talk + 3.9, T.talk + 7.9, "explaining on screen: marking something, drawing arrows or highlights,"],
-      [T.talk + 7.9, T.talk + R.clips[0].dur, "making charts or diagrams, and translating the text on your screen."],
+      [T.talk, T.talk + SAY + .4, "I can work alongside you, seeing your screen. A few of the main things:"],
     ]);
   },
 });
