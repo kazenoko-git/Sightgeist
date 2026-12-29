@@ -186,17 +186,13 @@ const SCRIPT = [
             `<p><b>GLM-5.3 Flash</b> gives me eyes when the screen's text isn't enough. <b>Saaras</b> hears you and <b>Bulbul</b> speaks. My memory lives on your computer, and on your account if you sign in.</p>`] },
   { id: "install", chip: "⬇️ How do I install it?", keys: ["install", "download", "get", "setup", "set up", "run", "try"],
     cursor: { to: "#notes", label: "Open setup" },
-    notes: [`<p>You'll need <b>macOS</b>, plus <a href="https://nodejs.org" target="_blank">Node</a>, <a href="https://rustup.rs" target="_blank">Rust</a> and <a href="https://docs.astral.sh/uv/" target="_blank">uv</a>. Then:</p>
-<pre><button type="button" data-copy>Copy</button>git clone ${REPO}
-cd Sightgeist && cp .env.example .env
-(cd core && uv sync)
-(cd app && npm install && npm run tauri dev)</pre>
-<p>Put your <b>Sarvam API key</b> in <code>.env</code> as <code>SARVAM_A_KEY</code>. An <code>EXA_KEY</code> is optional and turns on web search.</p>`,
-            `<p>Last step: in <b>System Settings → Privacy & Security</b>, give the terminal you launch from these two permissions:</p><ol><li><b>Accessibility</b> (on macOS 27 it's under <i>System & App Protection Override</i>), so I can see and use apps</li><li><b>Screen & System Audio Recording</b>, so I can look closer</li></ol><p>Then I'll appear as the pill at the bottom of your screen.</p><div class="btns"><a href="${REPO}" target="_blank">Open on GitHub</a><a class="ghost" href="${REPO}#readme" target="_blank">Read the README</a></div>`] },
+    notes: [`<p><b>Download</b> Sightgeist for <a href="${REPO}/releases/tag/v0.4" target="_blank">Mac (v0.4)</a> or <a href="${REPO}/releases/tag/v0.3" target="_blank">Windows (v0.3)</a>. Nothing else to install: everything ships inside the app.</p>
+<p>On a Mac, drag it to Applications and open it. It isn't notarised yet, so macOS says it "can't be opened": press <b>Done</b>, then in <b>System Settings → Privacy & Security</b> press <b>Open Anyway</b> (once).</p>`,
+            `<p>On first launch a short tutorial walks you through it: sign in with Google, paste a free <a href="https://dashboard.sarvam.ai" target="_blank">Sarvam API key</a>, and on a Mac switch on <b>Accessibility</b> and <b>Screen Recording</b>.</p><p>Then I'm the pill at the bottom of your screen. On your phone? Open <a href="/app">sightgeist.wingit.tech/app</a>.</p><div class="btns"><a href="${REPO}/releases" target="_blank">All downloads</a><a class="ghost" href="${REPO}#readme" target="_blank">Build it yourself</a></div>`] },
   { id: "clear", keys: ["clear", "remove", "close", "delete"],
     action: "clear" },
 ];
-const FALLBACK = [`<p>I'm the <b>demo version</b> of Sightgeist, so I only know a few scripted answers here 😅</p><p>On your Mac, I'd answer that properly, using your screen. Here, try asking <i>what can you do</i>, <i>show me a demo</i>, <i>how do you work</i> or <i>how do I install it</i>.</p>`];
+const FALLBACK = [`<p>I'm the <b>demo version</b> of Sightgeist, so I only know a few scripted answers here 😅</p><p>On your computer, I'd answer that properly, using your screen. Here, try asking <i>what can you do</i>, <i>show me a demo</i>, <i>how do you work</i> or <i>how do I install it</i>.</p>`];
 
 
 const $ = (s) => document.querySelector(s);
