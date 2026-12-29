@@ -39,13 +39,13 @@ MUSIC = {"full": [
     # Sightgeist's own piano plays Winter at 0.6x; on its bar 4 downbeat (plan 8.571 s, where the fourth
     # voice comes in) the quartet takes the same bar of its recording (10.047 s; chroma and onset matched,
     # render/scenes/conduct.js HAND), sped to the piano's tempo, and carries on under the door into Rohan's room
-    dict(file=W1, src=10.047 - .6 * 1.15, at=("conduct", "piano+7.971"), to=("home", 1.3), gain=-10, fadein=.6, fadeout=1.3, duck=False, tempo=1.15),
+    dict(file=W1, src=10.047 - .6 * 1.15, at=("conduct", "piano+7.971"), to=("home", 1.3), gain=-5, fadein=.6, fadeout=1.3, duck=False, tempo=1.15),
     # Rohan, the discovery and every answer: the Largo
     dict(file=W2, src=0.0, at=("home", 3.2), to=("answers", "end"), gain=-10, fadein=3.0, fadeout=1.4),
     # chess: the 1st movement's opening again, low
-    dict(file=W1, src=3.0, at=("chess", 0.0), to=("ring", "end"), gain=-14, fadein=1.0, fadeout=1.6),
+    dict(file=W1, src=3.0, at=("chess", 0.0), to=("student", 0.9), gain=-14, fadein=1.0, fadeout=2.2),
     # the night before the exam: the Largo again, low
-    dict(file=W2, src=62.0, at=("ring", "end-1.2"), to=("student", "end"), gain=-14, fadein=2.4, fadeout=.8),
+    dict(file=W2, src=62.0, at=("ring", "end-1.6"), to=("student", "end"), gain=-14, fadein=1.3, fadeout=.8),
     # the ending: the 1st movement's last drive (from its phrase start at 192.25 s) to its final chord on the end card
     dict(file=W1, src=192.25, at=("outro", 0.0), to=("outro", "end"), gain=-8, fadein=.05, fadeout=1.2, duck=False),
 ]}
