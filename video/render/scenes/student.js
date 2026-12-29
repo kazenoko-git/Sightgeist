@@ -103,6 +103,9 @@ scene({
     // the camera reads the page and the notes, then settles on the call
     cam2(t, [[0, [1.25, W / 2 - 120, 330]], [T.think, [1.12, W / 2, 380]], [T.draw + .3, [1.0, W / 2, H / 2]], [T.r1 + 1.6, [1.0, W / 2, H / 2]], [T.r1end, [1.28, 1340, 420]],
       [T.open + .4, [1.02, W / 2, H / 2]], [T.q3 + 1, [1.0, W / 2, H / 2]], [T.ok, [1.0, W / 2, H / 2]], [DUR, [1.05, W / 2, H / 2]]], [[L, 1]]);
+    // the last frame: its ghost leaves the call (the outro's ghost lifts off from this exact spot)
+    const orb = chat.root.querySelector(".callscreen .orb svg");
+    if (orb) { orb.style.visibility = t > DUR - .05 ? "hidden" : ""; }   // at that frame it sits at 131.7, 215.7, 109.2 x 126 (outro.js ORB)
     // the call's own lines appear on the call screen; the .srt files still need them
     if (!window.__callCaps) { window.__callCaps = 1; (window.__caps = window.__caps || []).push(
       { a: T.q3 + .3, b: T.r7, text: Q3.text, en: Q3.english || "", sg: false },
