@@ -2,7 +2,7 @@
 
 import { json, seal, CORS } from "./util.js";
 import * as auth from "./auth.js";
-import { turn, addMessage, tick, runTool, thumbs } from "./brain.js";
+import { turn, addMessage, tick, runTool, thumbs, hear, speak, sarvamKey } from "./brain.js";
 import { open } from "./util.js";
 import { addJob, getJob } from "./jobs.js";
 
@@ -91,6 +91,22 @@ export async function handle(request, env, url) {
       return json({ error: broke ? "Your Sarvam key has run out of credit. Paste a key with credit in Settings, then ask again."
         : "Sightgeist couldn't answer just now. Try again in a moment.", detail: e.message }, 502);
     }
+  }
+  if (p === "/api/stt" && m === "POST") {
+    const b = await body(request);
+    const key = await sarvamKey(env, user);
+    if (!key) return json({ error: "no key" }, 400);
+    if (typeof b.audio !== "string" || b.audio.length > 4_000_000) return json({ error: "bad audio" }, 400);
+    try { return json(await hear(key, b.audio, String(b.type || "audio/webm"))); }
+    catch (e) { return json({ error: String(e.message || e) }, 502); }
+  }
+  if (p === "/api/tts" && m === "POST") {
+    const b = await body(request);
+    const key = await sarvamKey(env, user);
+    if (!key) return json({ error: "no key" }, 400);
+    if (!String(b.text || "").trim()) return json({ error: "empty" }, 400);
+    try { return json({ audio: await speak(key, String(b.text), String(b.language || "en-IN"), String(b.speaker || "")) }); }
+    catch (e) { return json({ error: String(e.message || e) }, 502); }
   }
   if (p === "/api/jobs" && m === "POST") {
     const b = await body(request);

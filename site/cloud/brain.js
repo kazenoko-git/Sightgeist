@@ -190,6 +190,35 @@ export async function turn(env, user, text, device, images = [], pics = []) {
   return [mine, r];
 }
 
+// ---- voice: Saaras hears, Bulbul speaks (the web chat's mic and calls) ----
+
+const TTS_LANGUAGES = new Set(["bn-IN", "en-IN", "gu-IN", "hi-IN", "kn-IN", "ml-IN", "mr-IN", "od-IN", "pa-IN", "ta-IN", "te-IN"]);
+export const VOICES = new Set(["shubh_enhi_ads", "sunny_enhi_customer", "ishita_enhi_companion",
+  "shalini_enhi_companion", "simran_enhi_companion", "sanchita_enhi_companion"]);
+
+export async function hear(key, b64, type = "audio/webm") {
+  const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+  const form = new FormData();
+  form.append("file", new Blob([bytes], { type }), type.includes("mp4") ? "speech.m4a" : type.includes("ogg") ? "speech.ogg" : "speech.webm");
+  form.append("model", "saaras:v4");
+  form.append("mode", "transcribe");
+  form.append("language_code", "unknown");
+  const r = await fetch("https://api.sarvam.ai/speech-to-text", { method: "POST", body: form, headers: { "api-subscription-key": key } });
+  if (!r.ok) throw new Error(`stt ${r.status}`);
+  const d = await r.json();
+  return { text: (d.transcript || "").trim(), language: d.language_code || "en-IN" };
+}
+
+export async function speak(key, text, language, speaker) {
+  const clean = text.replace(/\[([^\]]+)\]\([^)]+\)/g, "$1").replace(/[*_`#>|]/g, "").replace(/\s+/g, " ").trim().slice(0, 1500);
+  const r = await fetch("https://api.sarvam.ai/text-to-speech", { method: "POST",
+    headers: { "content-type": "application/json", "api-subscription-key": key },
+    body: JSON.stringify({ text: clean, language_code: TTS_LANGUAGES.has(language) ? language : "en-IN",
+      model: "bulbul:v4-flash", speaker: VOICES.has(speaker) ? speaker : "shubh_enhi_ads", speech_sample_rate: 24000 }) });
+  if (!r.ok) throw new Error(`tts ${r.status}`);
+  return (await r.json()).audios[0];
+}
+
 // ---- proactive: runs from the cron trigger every minute ----
 
 const SLOTS = [["morning", 8, 30, 11], ["afternoon", 13, 30, 16], ["evening", 18, 30, 20], ["night", 21, 30, 23]];
