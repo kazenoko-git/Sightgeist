@@ -37,6 +37,17 @@ LINES = {
     "bn-q":  ("তুমি কী কী করতে পারো?", "bn-IN", "roopa_bn_conversational", "What all can you do?"),
     "mr-q":  ("तू काय काय करू शकतोस?", "mr-IN", "nilesh_mr_conversation", "What all can you do?"),
     # 6-9 (exact requests in talk.py / talk2.py)
+    # the second cut: Rohan at home, his follow-ups (exact requests in talk3.py), the student
+    "r-mut1": ("हर AI बोलता है, मैं मदद करूँगा…", "hi-IN", "rahul_hi_conversational", "Every AI says, \"I'll help you\"…"),
+    "r-mut2": ("…और फिर सारा काम खुद ही करना पड़ता है।", "hi-IN", "rahul_hi_conversational", "…and then I end up doing all the work myself."),
+    "r-q2":   ("मेरी Q3 रिपोर्ट में कुछ मदद कर सकते हो?", "hi-IN", "rahul_hi_conversational", "Can you help me with my Q3 report?"),
+    "r-rem":  ("4 बजे मुझे client को call करने का remind करा देना।", "hi-IN", "rahul_hi_conversational", "Remind me at 4 to call the client."),
+    "s-q1":   ("I have my physics exam tomorrow and I don't get this derivation at all. Can you explain it?", "en-IN", "ishita_en_social", ""),
+    "s-q3":   ("Okay. But why does sin theta just become theta?", "en-IN", "ishita_en_social", ""),
+    "s-ok":   ("Ohh. Okay… that actually makes sense!", "en-IN", "ishita_en_social", ""),
+    "fe-a":   ("Fur Eleesa, please!", "en-IN", "nupur_en_kids", ""),
+    "fe-b":   ("Foor Ay-lee-zuh, please!", "en-IN", "nupur_en_kids", ""),
+    "fe-c":   ("Fuer Elise, please!", "en-IN", "nupur_en_kids", ""),
     "piano1": ("Can you play the piano?", "en-IN", "nupur_en_kids", ""),
     "piano2": ("Für Elise, please!", "en-IN", "nupur_en_kids", ""),
     "chess":  ("Can you play chess with me? I'll be white.", "en-IN", "kunal_hi_kids", ""),
