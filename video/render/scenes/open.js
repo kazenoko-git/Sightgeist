@@ -23,6 +23,7 @@ const GRIDS = [[3, 2], [4, 3], [6, 4], [8, 6], [11, 8], [15, 10]];
 let stage, wins = {}, grid, words = [], cap, scan;
 const NEAR = { "o-hi": 1, "o-en1": 2, "o-hi2": 2, "o-en6": 3, "o-ta": 4, "o-en3": 5 };   // stage 2: the app each voice reacts to
 const pos = {};
+const OS = 40;
 
 function appWin(name, dark) {
   const w = h("div", { style: { position: "absolute", width: AW + "px", height: AH + "px", borderRadius: "14px", overflow: "hidden", font: `14px ${FONT}`,
@@ -98,7 +99,9 @@ scene({
     stage = h("div", { style: { position: "absolute", inset: 0, background: "radial-gradient(1100px 700px at 50% 45%, #15151c, #030304)" } });
     root.append(stage);
     for (const [k] of KINDS) { wins[k] = makeApp(k); stage.append(wins[k]); }
-    grid = h("div", { style: { position: "absolute", inset: 0, display: "none", background: "#050507" } });
+    // overscanned by OS px on every side: its shake (up to 7 px) and its colour-split shadows (8 px) never
+    // uncover the frame's edge, where the cyan shadow used to show as a line on the left
+    grid = h("div", { style: { position: "absolute", inset: -OS + "px", display: "none", background: "#050507" } });
     root.append(grid);
     words = LINES.slice(1).map(([id, at, pan], i) => {
       const v = VO[id];
@@ -119,7 +122,7 @@ scene({
     // stage 3's tiles are copies of the windows in their worst state: made once, when stage 2 has peaked
     if (t >= STAGE3[0] && !grid.children.length) {
       STAGE3.forEach((_, gi) => {
-        const [c, r] = GRIDS[gi], layer = h("div", { style: { position: "absolute", inset: 0, display: "none" } });
+        const [c, r] = GRIDS[gi], layer = h("div", { style: { position: "absolute", left: OS + "px", top: OS + "px", width: W + "px", height: H + "px", display: "none" } });
         const tw = (W - 20) / c, th = tw * AH / AW, oy = (H - th * r) / 2;
         for (let i = 0; i < c * r; i++) {
           const cl = wins[KINDS[1 + ((i * 7 + gi * 3) % 5)][0]].cloneNode(true);
