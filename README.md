@@ -148,6 +148,18 @@ EXA_KEY=...          # optional: enables web search
 
 Click the Dock icon to bring the pill back after closing it. In the pill, ⌘. toggles the chat and Esc clears notes.
 
+### Building Windows setup.exe when GitHub times out
+
+For the locked Tauri CLI 2.13.1, download [nsis-3.13.zip](https://github.com/tauri-apps/binary-releases/releases/download/nsis-3.13/nsis-3.13.zip) and [nsis_tauri_utils.zip](https://github.com/tauri-apps/nsis-tauri-utils/releases/download/nsis_tauri_utils-v0.6.1/nsis_tauri_utils.zip) on a working connection. Copy both ZIPs to the Windows build user's Downloads folder. From the repo root in PowerShell, run this once per build account.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\prepare-nsis.ps1 -ArchiveDir "$HOME\Downloads"
+```
+
+The script verifies both archives and populates the versioned compiler and plugin folders under `%LOCALAPPDATA%\tauri`. Tauri checks all three plugin DLLs even for x64 builds.
+
+Close any running copy from `target\release` to release the file lock. With app dependencies installed and the frozen core in `app/src-tauri/binaries` as in the [release workflow](.github/workflows/release.yml), run `npm --prefix app run build:setup`. The installer lands in `app/src-tauri/target/release/bundle/nsis/`. This skips MSI and its separate WiX download. Other build dependencies may still need network access.
+
 ## Privacy
 
 - Memory and settings stay in `~/.sightgeist/` on your Mac.
