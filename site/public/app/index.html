@@ -303,7 +303,10 @@ $("text").addEventListener("input", grow);
 
 // ---- settings ----
 async function refreshMe() {
-  me = await api("/api/me");
+  try { me = await api("/api/me"); } catch {
+    if (token) $("who").textContent = "Can't reach Sightgeist right now. Check your internet.";
+    return;
+  }
   $("who").textContent = `${me.name || ""} · ${me.email}`;
   $("key-state").innerHTML = me.key ? '<span class="ok">✓ Your key is saved.</span>'
     : me.builtin ? "Using Sightgeist's shared key for now. Add your own so you never hit its limits." : "No key yet: add one to start chatting.";
@@ -312,20 +315,30 @@ async function refreshMe() {
   $("proactive").checked = me.prefs.proactive !== false;
 }
 
-$("open-settings").onclick = async () => { show("settings"); refreshMe(); };
+$("open-settings").onclick = async () => { show("settings"); $("key-err").textContent = ""; refreshMe(); };
 $("close-settings").onclick = () => { show("chat"); toBottom(); };
 $("key-save").onclick = async () => {
+  const key = $("key").value.trim(), btn = $("key-save");
   $("key-err").textContent = "";
-  const r = await api("/api/key", { method: "POST", body: JSON.stringify({ key: $("key").value }) });
-  if (r.error) $("key-err").textContent = r.error; else { $("key").value = ""; refreshMe(); }
+  if (!key) { $("key-err").textContent = "Paste a key first."; return; }
+  btn.disabled = true; btn.textContent = "Checking…";  // the server tries the key with Sarvam before saving it
+  try {
+    const r = await api("/api/key", { method: "POST", body: JSON.stringify({ key }) });
+    if (r.error) $("key-err").textContent = r.error; else { $("key").value = ""; await refreshMe(); }
+  } catch {
+    if (token) $("key-err").textContent = "Couldn't reach Sightgeist. Check your internet and try again.";
+  }
+  btn.disabled = false; btn.textContent = "Save";
 };
+$("key").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("key-save").click(); } });
 $("cal").onclick = async () => {
-  if (me?.calendar) { await api("/api/calendar", { method: "DELETE" }); return refreshMe(); }
+  if (me?.calendar) { await api("/api/calendar", { method: "DELETE" }).catch(() => {}); return refreshMe(); }
   const url = `${API}/auth/google?calendar=1`;
   if (IN_APP) { openOutside(url); $("cal-state").textContent = "Finish in your browser, then come back."; setTimeout(refreshMe, 15000); }
   else location.href = url;
 };
-$("proactive").onchange = () => api("/api/me", { method: "POST", body: JSON.stringify({ prefs: { proactive: $("proactive").checked } }) });
+$("proactive").onchange = () => api("/api/me", { method: "POST", body: JSON.stringify({ prefs: { proactive: $("proactive").checked } }) })
+  .catch(() => { if (token) { $("proactive").checked = !$("proactive").checked; } });  // offline: show it didn't change
 $("signout").onclick = async () => { await api("/api/logout", { method: "POST" }).catch(() => {}); signedOut(); };
 
 // ---- start ----
