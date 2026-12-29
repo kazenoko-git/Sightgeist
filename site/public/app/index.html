@@ -25,9 +25,10 @@ header h1 { font-size:18px; margin:0; flex:1; display:flex; align-items:center; 
 .msg .t { font-weight:600; font-size:14px; color:#c9c1ff; margin-bottom:4px; }
 .msg .acts { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
 .msg .acts button, .msg .acts a { background:#2b2c38; border:1px solid var(--line); border-radius:999px; padding:4px 12px; font-size:14px; color:var(--text); text-decoration:none; }
+.msg code { background:rgba(255,255,255,.08); border-radius:5px; padding:1px 5px; font-size:.9em; }
 .msg .dev { font-size:11px; color:var(--dim); margin-top:4px; }
 .typing { color:var(--dim); font-size:14px; align-self:flex-start; }
-label.pic { cursor:pointer; display:flex; align-items:center; justify-content:center; }
+label.pic { cursor:pointer; display:flex; align-items:center; justify-content:center; background:var(--card); border:1px solid var(--line); }
 label.pic.has { outline:2px solid currentColor; }
 form#send { display:flex; gap:8px; padding:10px 12px calc(env(safe-area-inset-bottom) + 10px); border-top:1px solid var(--line); }
 #text { flex:1; background:var(--card); border:1px solid var(--line); color:var(--text); border-radius:20px; padding:10px 16px; font:inherit; resize:none; max-height:140px; }
