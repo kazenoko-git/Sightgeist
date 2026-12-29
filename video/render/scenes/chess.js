@@ -3,9 +3,9 @@
  * engine's (out/chess/moves.json). Its cursor does what chess_turn sends: "Waiting for the
  * opponent", "Stockfish: <move>", then the drag as _show_cursor sends it ("Grab" with a click,
  * .45 s, "Drop here"). The child's own mouse is a hand: curved, overshooting, settling.
- * Her "Hey, my queen!" is a caption only: no kid voice we tried sounded natural saying it. */
+ * The queen taken is the end of it: no line, the cut goes on to the reminder. */
 const SAY = 1.35;  // reply-1 up to "Sure, I'd love to!"
-const C = SG.chess.turns[0], KV = SG.voices.chess, KV2 = SG.voices.chess2, MV = SG.chess_moves;
+const C = SG.chess.turns[0], KV = SG.voices.chess, MV = SG.chess_moves;
 const SQ = 64, BX = 380, BY = 40;  // the board inside the browser body
 const B = 1.0;   // the bridge: Sightgeist's ghost flies off Rohan's screen and opens Diya's
 const T = { mic: .5 + B, ask: .75 + B };
@@ -15,7 +15,7 @@ const HALF = [["e2", "e4"], ["e7", "e5"], ["f1", "c4"], ["g8", "f6"], ["d1", "h5
 const starts = []; { let s = T.moves; HALF.forEach((_, i) => { starts.push(s); s += i % 2 ? 1.55 : .85; }); }
 const end = (i) => starts[i] + (i % 2 ? 1.42 : .75);
 T.oops = end(5) + .35;
-const DUR = T.oops + KV2.dur + .35;
+const DUR = T.oops + .55;   // out on the queen taken: ring.js dissolves from this last frame
 const START = ["rnbqkbnr", "pppppppp", "", "", "", "", "PPPPPPPP", "RNBQKBNR"];
 const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
 const sqXY = (s) => [BX + "abcdefgh".indexOf(s[0]) * SQ + SQ / 2, BY + (8 - +s[1]) * SQ + SQ / 2];
@@ -135,6 +135,6 @@ scene({
     sg.look(...(t > T.moves ? g : [mouse.x, mouse.y]));
     const bc = [origin[0] + BX + SQ * 4, origin[1] + BY + SQ * 4];
     cam2(t, [[0, [1.08, W / 2, H - 230]], [T.talk, [1.0, W / 2, H / 2]], [T.moves + .4, [1.2, bc[0] + 80, bc[1]]], [T.oops, [1.32, bc[0] + 170, bc[1] - 40]], [DUR, [1.42, origin[0] + BX + SQ * 7.5, origin[1] + BY + SQ * 3]]], [[cam, 1]]);
-    cap(t, [said(KV, T.ask, .3), [T.talk, T.talk + SAY + .3, "Sure, I'd love to!", "", "sg"], said(KV2, T.oops, .3)]);
+    cap(t, [said(KV, T.ask, .3), [T.talk, T.talk + SAY + .3, "Sure, I'd love to!", "", "sg"]]);
   },
 });
