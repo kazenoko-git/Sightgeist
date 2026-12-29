@@ -1,5 +1,5 @@
 /* 1. Overwhelm, as an escalation in three stages that rise with Winter's crescendo.
- * 1 (0-5 s): one calm chat app, one question, a slow wait, then a non-answer ("describe your screen").
+ * 1 (0-5 s): one calm chat app, its question already typed: sent on the first beat, a wait, then a non-answer ("describe your screen").
  * 2 (5-9.6 s): more chat apps slide in, each a different kind (a sidebar chat with a model picker, a
  *    centred prompt with chips and an upgrade wall, a dark one that keeps "thinking", a long-document
  *    reader that answers Hindi with a wall of English, a search chat that hits its limit). Each voice
@@ -14,7 +14,7 @@ const FONT = "'Inter', -apple-system, 'Kohinoor Devanagari', sans-serif";
 // stage 2: [kind, enters at]
 const KINDS = [["calm", 0], ["picker", 5.0], ["upgrade", 6.1], ["think", 6.85], ["reader", 7.5], ["limit", 8.3]];
 // [voice, at, pan, gain]: stages 1-2 react to one thing each; stage 3 overlaps
-const LINES = [["o-kn", 3.4, 0, -1], ["o-hi", 5.6, -.5, -1], ["o-en1", 6.5, .35, -1], ["o-hi2", 7.15, .55, -1], ["o-en6", 7.85, -.2, -1],
+const LINES = [["o-kn", 1.95, 0, -1], ["o-hi", 5.6, -.5, -1], ["o-en1", 6.5, .35, -1], ["o-hi2", 7.15, .55, -1], ["o-en6", 7.85, -.2, -1],
   ["o-ta", 8.55, -.55, -1], ["o-en3", 9.05, .6, 0],
   ["o-te", 9.75, -.7, 0], ["o-bn", 10.3, .7, 0], ["o-en2", 10.75, -.3, 1], ["o-mr", 11.2, .45, 1], ["o-en5", 11.6, -.6, 2], ["o-en7", 12.0, .25, 2],
   ["o-en4", 12.35, -.8, 3], ["o-kn", 12.7, .8, 3], ["o-en1", 12.95, -.1, 3], ["o-hi", 13.15, .5, 4], ["o-ta", 13.3, -.45, 4], ["o-en6", 13.45, .1, 5], ["o-hi2", 13.6, -.75, 5], ["o-en3", 13.7, .65, 5]];
@@ -88,8 +88,7 @@ scene({
   dur: DUR,
   cues: [
     { at: 0, file: "sfx/drone.wav", gain: -21, dur: DUR, fadein: 3 },
-    { at: .45, file: "sfx/type.wav", gain: -26, dur: .8, fadeout: .1 },
-    { at: 1.25, file: "sfx/key.wav", gain: -18 },
+    { at: .3, file: "sfx/key.wav", gain: -18 },
     ...KINDS.slice(1).map(([, at]) => ({ at: at, file: "sfx/swish.wav", gain: -26 })),   // the swish peaks at the slide's fastest (.22 s in)
     ...STAGE3.map((at, i) => ({ at: at - .02, file: `sfx/glitch${(i % 3) + 1}.wav`, gain: -27 + i * 1.5 })),
     ...LINES.map(([id, at, pan, gain]) => ({ at, file: VO[id].file, pan, gain: gain - 2, voice: true })),
@@ -131,15 +130,15 @@ scene({
     // ---- stage 1: the calm app, centred and large ----
     const ci = wins.calm.querySelector(".in");
     const q = [..."मेरी स्क्रीन पर ये error क्या है?"];
-    ci.querySelector(".q").textContent = on(t, .45, 1.25) ? q.slice(0, Math.floor(p(t, .45, 1.2) * q.length)).join("") : "";
-    ci.querySelector(".cr").style.opacity = t < 1.25 && Math.floor(t * 2.4) % 2 === 0 ? 1 : 0;
-    ci.querySelector(".hello").style.opacity = 1 - p(t, 1.2, 1.4);
-    ci.querySelector(".user").style.opacity = p(t, 1.25, 1.45);
-    ci.querySelector(".wait").style.opacity = on(t, 1.45, 3.0) ? 1 : 0;
+    ci.querySelector(".q").textContent = t < .3 ? q.join("") : "";
+    ci.querySelector(".cr").style.opacity = t < .3 ? 1 : 0;
+    ci.querySelector(".hello").style.opacity = 1 - p(t, .3, .45);
+    ci.querySelector(".user").style.opacity = p(t, .3, .45);
+    ci.querySelector(".wait").style.opacity = on(t, .5, 1.55) ? 1 : 0;
     ci.querySelector(".spin").style.transform = `rotate(${t * 300}deg)`;
     const ans = "I'm not able to see your screen. Could you describe what you're looking at, or copy the error text here?";
-    ci.querySelector(".ans").textContent = t < 3.0 ? "" : ans.slice(0, Math.floor(p(t, 3.0, 3.9) * ans.length));
-    ci.querySelector(".ans").style.opacity = t >= 3.0 ? 1 : 0;
+    ci.querySelector(".ans").textContent = t < 1.55 ? "" : ans.slice(0, Math.floor(p(t, 1.55, 2.35) * ans.length));
+    ci.querySelector(".ans").style.opacity = t >= 1.55 ? 1 : 0;
     // ---- stage 2: the others slide in; the row tightens with each ----
     const n = KINDS.filter(([, a]) => t >= a).length;
     // a fanned row: each new app makes them all smaller and spreads them so each stays mostly visible
@@ -159,7 +158,7 @@ scene({
       w.style.zIndex = 1 + i;
       w.style.transformOrigin = "0 0"; w.style.left = "0px"; w.style.top = "0px";
       w.style.transform = `translate(${x}px, ${slotY}px) scale(${sc}) rotate(${(i % 2 ? 1 : -1) * spread * 1.2}deg)`;
-      w.style.opacity = i === 0 ? eo(p(t, 0, .8)) : Math.min(1, k0 * 2);
+      w.style.opacity = i === 0 ? 1 : Math.min(1, k0 * 2);
       pos[i] = [x + AW * sc / 2, slotY, slotY + AH * sc];
       w.style.filter = i < n - 2 ? `brightness(${1 - .25 * (n - 2 - i) / 4})` : "none";
     });
