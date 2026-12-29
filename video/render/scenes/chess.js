@@ -2,11 +2,13 @@
  * I'll be white." Sightgeist's answer is out/chess (its first sentence); every Black move is its
  * engine's (out/chess/moves.json). Its cursor does what chess_turn sends: "Waiting for the
  * opponent", "Stockfish: <move>", then the drag as _show_cursor sends it ("Grab" with a click,
- * .45 s, "Drop here"). The child's own mouse is a hand: curved, overshooting, settling. */
+ * .45 s, "Drop here"). The child's own mouse is a hand: curved, overshooting, settling.
+ * Her "Hey, my queen!" is a caption only: no kid voice we tried sounded natural saying it. */
 const SAY = 1.35;  // reply-1 up to "Sure, I'd love to!"
 const C = SG.chess.turns[0], KV = SG.voices.chess, KV2 = SG.voices.chess2, MV = SG.chess_moves;
 const SQ = 64, BX = 380, BY = 40;  // the board inside the browser body
-const T = { mic: .5, ask: .75 };
+const B = 1.0;   // the bridge: Sightgeist's ghost flies off Rohan's screen and opens Diya's
+const T = { mic: .5 + B, ask: .75 + B };
 T.talk = T.ask + KV.dur + .4; T.moves = T.talk + SAY + .35;
 // [from, to, start]: White by hand (.75 s), Black by Sightgeist (label, then Grab .45 s Drop)
 const HALF = [["e2", "e4"], ["e7", "e5"], ["f1", "c4"], ["g8", "f6"], ["d1", "h5"], ["f6", "h5"]];
@@ -17,7 +19,7 @@ const DUR = T.oops + KV2.dur + .35;
 const START = ["rnbqkbnr", "pppppppp", "", "", "", "", "PPPPPPPP", "RNBQKBNR"];
 const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
 const sqXY = (s) => [BX + "abcdefgh".indexOf(s[0]) * SQ + SQ / 2, BY + (8 - +s[1]) * SQ + SQ / 2];
-let cam, sg, ov, mouse, cap, tagK, br, list, pieces, micAt, origin, gevents;
+let bridge, ghost, cam, sg, ov, mouse, cap, tagK, br, list, pieces, micAt, origin, gevents;
 
 scene({
   dur: DUR,
@@ -25,11 +27,14 @@ scene({
     { at: 0, file: "sfx/room.wav", gain: -30, dur: DUR },
     { at: T.mic, file: "sfx/click.wav", gain: -15 }, { at: T.ask, file: KV.file, voice: true }, { at: T.talk, file: C.clips[0].file, dur: SAY, fadeout: .06, voice: true, sg: true },
     ...HALF.map((_, i) => ({ at: end(i) - .02, file: "sfx/clack.wav", gain: i === 5 ? -8 : -12 })),
-    { at: T.oops, file: KV2.file, gain: 1, voice: true },
+    { at: .02, file: "sfx/swoosh_low.wav", gain: -19 },   // its peak (.42 s) on the ghost's fastest frame
   ],
   build(root) {
+    bridge = h("img", { src: "/video/build/bridge/answers-end.jpg", style: { position: "absolute", inset: 0, width: W + "px", height: H + "px" } });
+    root.append(bridge);
     cam = h("div", { style: { position: "absolute", inset: 0 } });
     root.append(cam);
+    ghost = ghostSprite(root, 110);
     cam.append(wallpaper("grass"));
     br = chrome11({ x: 60, y: 14, w: W - 120, hh: H - 48 - 28, maximized: false, dark: false, tabs: [{ title: "Chess · Play with a friend", color: "#779556", letter: "♞" }],
       url: "chess.example.com/play/friend" });
@@ -81,7 +86,9 @@ scene({
     });
   },
   at(t) {
-    tagK(t, .2, 3.8);
+    ghostFly(cam, ghost, t, .05, .95);
+    bridge.style.display = t < 1 ? "" : "none";
+    tagK(t, B + .2, B + 3.8);
     const gp = (s) => { const [x, y] = sqXY(s); return [origin[0] + x, origin[1] + y]; };
     // the board at t; a half-move's piece travels with whoever is moving it
     const board = Object.fromEntries(pieces.map((el) => [el.sq, el]));
