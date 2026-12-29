@@ -61,6 +61,12 @@ LINES = {
 }
 
 
+# where the voice is given other punctuation than the caption shows: the caption's "Ohh. Okay… that actually
+# makes sense!" ended on an odd rise (~200 to 290 Hz); of seven readings checked by STT and end pitch, this one
+# keeps the long "Ohh" of realising, a short pause after "okay", and falls at the end (~165 to 130 Hz)
+SPOKEN = {"s-ok": "Ohh, okay. That actually makes sense."}
+
+
 def spoken(text: str) -> str:
     """What the voice is given: the caption's text without the dots it would read out loud
     ("…", "..."), which stay in the captions only."""
@@ -77,12 +83,12 @@ async def main():
     for i in ids:
         text, lang, spk, en = LINES[i]
         try:
-            audio = await s.tts(spoken(text), lang, spk)
+            audio = await s.tts(SPOKEN.get(i) or spoken(text), lang, spk)
         except Exception as e:  # noqa: BLE001
             print(f"{i}: failed with {spk}: {str(e)[:160]}")
             continue
         (out / f"{i}.wav").write_bytes(base64.b64decode(audio))
-        chars += len(text)
+        chars += len(SPOKEN.get(i) or text)
         print(f"{i}: ok ({spk})")
     (out / "lines.json").write_text(json.dumps({k: {"text": v[0], "language": v[1], "speaker": v[2], "english": v[3]}
                                                 for k, v in LINES.items()}, ensure_ascii=False, indent=1))
