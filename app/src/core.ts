@@ -16,6 +16,7 @@ export type CoreEvent =
   | { type: "speak"; audio: string; format: string; queue?: boolean; last?: boolean }
   | { type: "need_key" }
   | { type: "key_saved" }
+  | { type: "key_rejected" }
   | { type: "settings"; [k: string]: unknown }
   | { type: "connections"; [k: string]: unknown }
   | { type: "connect_code"; [k: string]: unknown }

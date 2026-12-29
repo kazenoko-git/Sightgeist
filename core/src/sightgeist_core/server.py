@@ -194,6 +194,12 @@ async def ws(socket: WebSocket) -> None:
                         await emit({"type": "need_key"})
                 elif msg["type"] == "set_key":
                     key = (msg.get("key") or "").strip()
+                    # a key is one word of letters, digits, - and _ (as the site checks): a sentence
+                    # typed into the box by mistake isn't saved as the key
+                    import re
+                    if key and not re.fullmatch(r"[A-Za-z0-9_\-]{16,200}", key):
+                        await emit({"type": "key_rejected"})
+                        continue
                     if key:
                         from .config import save_key
                         save_key("SARVAM_API_KEY", key)

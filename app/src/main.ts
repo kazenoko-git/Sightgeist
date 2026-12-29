@@ -885,6 +885,16 @@ const send = connectCore((e) => {
       }
       else say("Key saved. Ask me anything!");
       break;
+    case "key_rejected": {  // not shaped like a key (a sentence typed by mistake): nothing was saved
+      const m = "That doesn't look like a Sarvam key. Copy it again from \"API Keys\" at dashboard.sarvam.ai.";
+      if (tourOn()) $("#tour-key-msg").textContent = m;
+      else if (body.dataset.page === "settings") {
+        keyNote = m;
+        $("#key-status").textContent = m;
+        setTimeout(() => { keyNote = ""; send({ type: "settings" }); }, 5000);
+      } else say(m);
+      break;
+    }
     case "error":
       if (expanded()) bubble("assistant", `⚠️ ${e.message}`);
       else emitTo("overlay", "draw", { kind: "note", id: "error", text: `⚠️ ${e.message}` });
