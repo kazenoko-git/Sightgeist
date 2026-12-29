@@ -141,6 +141,7 @@ function signedOut() {
 // ---- sign-in ----
 const hash = new URLSearchParams(location.hash.slice(1));
 if (hash.get("token")) { token = hash.get("token"); localStorage.setItem("sg-token", token); }
+const calendarBack = hash.get("calendar");  // back from connecting Google Calendar on the web
 if (hash.size) history.replaceState(null, "", location.pathname);
 
 let signingIn = 0;  // bumped by each tap, so an older wait stops when Sign in is tapped again
@@ -334,7 +335,7 @@ $("key-save").onclick = async () => {
 $("key").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("key-save").click(); } });
 $("cal").onclick = async () => {
   if (me?.calendar) { await api("/api/calendar", { method: "DELETE" }).catch(() => {}); return refreshMe(); }
-  const url = `${API}/auth/google?calendar=1`;
+  const url = `${API}/auth/google?calendar=1${IN_APP ? "&app=1" : ""}`;
   if (IN_APP) { openOutside(url); $("cal-state").textContent = "Finish in your browser, then come back."; setTimeout(refreshMe, 15000); }
   else location.href = url;
 };
@@ -382,7 +383,13 @@ async function start() {
   toBottom();
 }
 
-if (token) start(); else show("login");
+if (token) {
+  start().then(() => {
+    if (calendarBack === null) return;
+    show("settings");
+    refreshMe().then(() => { if (calendarBack === "0") $("cal-state").textContent = "Google didn't share your calendar. Try again, and tick the calendar box."; });
+  });
+} else show("login");
 </script>
 </body>
 </html>

@@ -66,7 +66,8 @@ export async function start(request, env, url) {
   // Connecting the calendar happens for an account that's already signed in: the page passes
   // its token so we know whose calendar it is.
   const link = url.searchParams.get("link") || "";
-  const state = await packState(env, { login, calendar, link });
+  const app = url.searchParams.get("app") === "1";  // from the phone app: it finishes in the phone's browser
+  const state = await packState(env, { login, calendar, link, app });
   const q = new URLSearchParams({
     client_id: env.GOOGLE_WEB_ID, redirect_uri: redirectUri(url), response_type: "code",
     scope: ["openid", "email", "profile", ...(calendar ? [CAL_SCOPE] : [])].join(" "),
@@ -106,10 +107,14 @@ export async function callback(request, env, url) {
   } else {
     await env.DB.prepare("UPDATE users SET email = ?, name = ? WHERE id = ?").bind(claims.email, claims.name || "", user.id).run();
   }
-  if (st.calendar && tok.refresh_token && (tok.scope || "").includes(CAL_SCOPE)) {
+  const gotCal = st.calendar && tok.refresh_token && (tok.scope || "").includes(CAL_SCOPE);
+  if (gotCal) {
     await env.DB.prepare("UPDATE users SET gcal = ? WHERE id = ?").bind(await seal(env, tok.refresh_token), user.id).run();
   }
-  if (st.calendar) return Response.redirect(`${url.origin}/app#calendar=1`, 302);
+  // From the phone app this tab is the phone's browser, not the app: say where to go next.
+  if (st.calendar && st.app) return gotCal ? page("Calendar connected", "Go back to Sightgeist. You can close this tab.")
+    : page("Calendar not connected", "Google didn't share your calendar. Go back to Sightgeist and try again, and tick the calendar box.");
+  if (st.calendar) return Response.redirect(`${url.origin}/app#calendar=${gotCal ? 1 : 0}`, 302);
 
   if (st.login) {
     const row = await env.DB.prepare("SELECT * FROM logins WHERE code = ?").bind(st.login).first();
