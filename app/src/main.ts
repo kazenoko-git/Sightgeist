@@ -795,7 +795,16 @@ const send = connectCore((e) => {
       // (in the pill the core already drew it as a note: see "shown")
       break;
     case "background": taskChip(e.title, e.state, e.files || []); break;
-    case "draw": emitTo("overlay", "draw", e.mark); break;
+    case "draw": {
+      // A note popping up (an offer like "Want me to summarise…?") must not take the keyboard:
+      // if the user was typing in the pill, give it back, or their Enter goes nowhere.
+      const typing = document.hasFocus() && document.activeElement === input;
+      emitTo("overlay", "draw", e.mark);
+      if (typing) for (const ms of [120, 400]) setTimeout(() => {
+        if (!document.hasFocus()) win.setFocus().then(() => input.focus()).catch(() => {});
+      }, ms);
+      break;
+    }
     case "meeting_status": meetingCard(e.id, e.error ? "⚠️ Meeting notes" : "Making notes…", e.text); break;
     case "meeting_notes": {
       const el = meetingCard(e.id, `📝 Notes · ${e.minutes} min`, e.text);
