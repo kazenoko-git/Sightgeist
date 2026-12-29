@@ -88,7 +88,8 @@ async def _simplify_memory() -> None:
 
 @app.get("/health")
 async def health() -> dict:
-    return {"ok": True, "key": sarvam.keys.current()[0]}
+    # which key is in use (its name, never the key), or "" before one is pasted
+    return {"ok": True, "key": sarvam.keys.current()[0] if sarvam.keys.has_any() else ""}
 
 
 @app.websocket("/ws")
