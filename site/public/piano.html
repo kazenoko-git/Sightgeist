@@ -16,16 +16,11 @@
   header b { font-size: 18px; }
   header .hint { margin-left: auto; opacity: .55; font-size: 13px; max-width: 520px; text-align: right; }
   @media (max-width: 700px) { header .hint { margin-left: 0; text-align: left; flex-basis: 100%; } }
-  #stage { display: grid; place-items: center; }
-  #now { font-size: 64px; font-weight: 700; letter-spacing: -1px; min-height: 80px; color: var(--cv);
+  #stage { position: relative; display: grid; place-items: start center; padding-top: 18px; }
+  #stage > div { position: relative; z-index: 1; pointer-events: none; }
+  #roll { position: absolute; inset: 0; width: 100%; height: 100%; }
+  #now { font-size: 44px; font-weight: 700; letter-spacing: -1px; min-height: 80px; color: var(--cv);
          transition: opacity .3s; text-shadow: 0 0 40px rgba(255,138,61,.35); }
-  /* the notes already played rise above the current one and fade out */
-  #trail { height: 260px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
-           overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 85%); mask-image: linear-gradient(transparent, #000 85%); }
-  #trail span { font-size: 26px; font-weight: 600; line-height: 34px; color: var(--fg); opacity: .45;
-                font-variant-numeric: tabular-nums; animation: rise .18s ease-out; }
-  @keyframes rise { from { transform: translateY(34px); opacity: 0; } }
-  @media (max-height: 640px) { #trail { height: 120px; } }
   #count { opacity: .5; margin-top: 6px; font-variant-numeric: tabular-nums; }
   #keys { position: relative; height: 210px; margin: 0 16px 22px; }
   .k { position: absolute; top: 0; border-radius: 0 0 6px 6px; transition: background .06s, box-shadow .06s; }
@@ -43,7 +38,7 @@
   <img src="/icon.png" alt="" /><b>Sightgeist piano</b>
   <span class="hint">Keys 1–0, Q–P, A–L, Z–M play three octaves · ← → move the octaves · Sightgeist plays it with burst</span>
 </header>
-<div id="stage"><div style="text-align:center"><div id="trail" aria-hidden="true"></div><div id="now">♪</div><div id="count">0 notes</div></div></div>
+<div id="stage"><canvas id="roll" aria-hidden="true"></canvas><div style="text-align:center"><div id="now">♪</div><div id="count">0 notes</div></div></div>
 <div id="keys"></div>
 <div style="position:fixed;bottom:4px;right:10px;font-size:11px;opacity:.35">Piano sound: Salamander Grand Piano by Alexander Holm (CC-BY 3.0)</div>
 <script>
@@ -129,17 +124,62 @@ function noteOn(n) {
     const s = a.currentTime; g.gain.cancelScheduledValues(s); g.gain.setValueAtTime(g.gain.value, s);
     g.gain.exponentialRampToValueAtTime(0.0001, s + 0.35); stopNodes.forEach((o) => o.stop(s + 0.4)); } };
   els[n]?.classList.add("on");
+  rollOn(n);
 }
-function noteOff(n) { sounding[n]?.stop(); delete sounding[n]; els[n]?.classList.remove("on"); }
+function noteOff(n) { sounding[n]?.stop(); delete sounding[n]; els[n]?.classList.remove("on"); rollOff(n); }
+
+// ---- the roll: a played note rises out of its key as a glowing bar, as long as it was held ----
+const roll = document.getElementById("roll"), rc = roll.getContext("2d");
+const RISE = 140;            // px per second
+let bars = [], sparks = [];
+const held = {};             // note -> its bar while the key is down
+function keyX(n) {           // the key's left and width, in the roll's coordinates
+  const k = els[n]?.getBoundingClientRect(), r = roll.getBoundingClientRect();
+  return k ? [k.left - r.left, k.width] : null;
+}
+function rollOn(n) {
+  const at = keyX(n); if (!at) return;
+  if (held[n]) held[n].end = performance.now();
+  const bar = { n, x: at[0] + 1, w: Math.max(3, at[1] - 2), black: isBlack(n), start: performance.now(), end: 0 };
+  bars.push(bar); held[n] = bar;
+  if (bars.length > 600) bars.splice(0, bars.length - 600);
+  for (let i = 0; i < 6; i++) sparks.push({ x: at[0] + Math.random() * at[1], y: 0, vx: (Math.random() - .5) * 60,
+                                             vy: -60 - Math.random() * 120, life: 1 });
+}
+function rollOff(n) { if (held[n]) { held[n].end = performance.now(); delete held[n]; } }
+function draw() {
+  const dpr = devicePixelRatio || 1, W = roll.clientWidth, H = roll.clientHeight;
+  if (roll.width !== W * dpr || roll.height !== H * dpr) { roll.width = W * dpr; roll.height = H * dpr; }
+  rc.setTransform(dpr, 0, 0, dpr, 0, 0); rc.clearRect(0, 0, W, H);
+  const t = performance.now();
+  bars = bars.filter((b) => {
+    const top = H - (t - b.start) / 1000 * RISE, bottom = b.end ? H - (t - b.end) / 1000 * RISE : H;
+    if (bottom < -20) return false;
+    const h = Math.max(4, bottom - top);
+    rc.shadowColor = "rgba(255,138,61,.9)"; rc.shadowBlur = b.end ? 10 : 22;
+    rc.fillStyle = b.black ? "#ff6a10" : "#ffb27a";
+    rc.globalAlpha = Math.max(0.15, Math.min(1, bottom / H + 0.25));
+    rc.beginPath(); rc.roundRect(b.x, bottom - h, b.w, h, Math.min(5, b.w / 2)); rc.fill();
+    return true;
+  });
+  rc.globalAlpha = 1; rc.shadowBlur = 0;
+  sparks = sparks.filter((p) => {               // a few sparks where the note leaves the key
+    p.life -= 0.025; p.x += p.vx / 60; p.y += p.vy / 60; p.vy += 2;
+    if (p.life <= 0) return false;
+    rc.fillStyle = `rgba(255,200,150,${p.life})`; rc.fillRect(p.x, H + p.y, 2, 2);
+    return true;
+  });
+  const glow = rc.createLinearGradient(0, H - 6, 0, H);  // the light along the top of the keys
+  glow.addColorStop(0, "rgba(255,138,61,0)"); glow.addColorStop(1, "rgba(255,138,61,.55)");
+  rc.fillStyle = glow; rc.fillRect(0, H - 6, W, 6);
+  requestAnimationFrame(draw);
+}
+requestAnimationFrame(draw);
 
 // ---- input ----
 const down = {};  // physical key -> the note it started (so a later octave slide doesn't change it)
 let played = 0;
-const now = document.getElementById("now"), count = document.getElementById("count"), trail = document.getElementById("trail");
-function pushTrail(name) {  // the note that was current moves up into the trail; keep a short list
-  const el = document.createElement("span"); el.textContent = name; trail.append(el);
-  while (trail.childElementCount > 12) trail.firstElementChild.remove();
-}
+const now = document.getElementById("now"), count = document.getElementById("count");
 addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -155,7 +195,6 @@ addEventListener("keydown", (e) => {
   down[e.key.toLowerCase()] = n;
   noteOn(n);
   played++;
-  if (played > 1) pushTrail(now.textContent);
   now.textContent = NAMES[n % 12] + (Math.floor(n / 12) - 1);
   count.textContent = played + " notes";
 });
