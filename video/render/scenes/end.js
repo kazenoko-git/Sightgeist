@@ -1,5 +1,5 @@
 /* 10. The end card: the ghost (the app's own mark) looks around, blinks, then the name and the honest small print. */
-const DUR = 8.2;
+const DUR = 9.6;
 let g, mark, eyes, title, tag, url, small, credit, gx, gy, now = { x: -3, y: -2 };
 
 scene({
@@ -15,11 +15,11 @@ scene({
     eyes = [...mark.querySelectorAll("circle")];
     root.append(g);
     const txt = (text, css) => { const el = h("div", { text, style: { position: "absolute", left: 0, right: 0, textAlign: "center", opacity: 0, ...css } }); root.append(el); return el; };
-    title = txt("Sightgeist", { top: "385px", font: "700 64px -apple-system, sans-serif", color: "#f2f2f5", letterSpacing: "-1px" });
-    tag = txt("Sees your screen. Does the work. Speaks your language.", { top: "470px", font: "400 26px -apple-system, sans-serif", color: "#b8b8c4" });
-    url = txt("sightgeist.wingit.tech", { top: "530px", font: "600 24px -apple-system, sans-serif", color: "#ff8a3d" });
-    credit = txt("Built with Sarvam AI · Voices: Sarvam AI", { top: "730px", font: "400 19px -apple-system, sans-serif", color: "#8a8a96" });
-    small = txt("Screens recreated. Every reply and action is Sightgeist's own.", { top: "764px", font: "400 17px -apple-system, sans-serif", color: "#6c6c78" });
+    title = txt("Sightgeist", { top: "385px", font: "700 64px 'Inter', sans-serif", color: "#f2f2f5", letterSpacing: "-1px" });
+    tag = txt("Sees your screen. Does the work. Speaks your language.", { top: "470px", font: "400 26px 'Inter', sans-serif", color: "#b8b8c4" });
+    url = txt("sightgeist.wingit.tech", { top: "530px", font: "600 24px 'Inter', sans-serif", color: "#ff8a3d" });
+    credit = txt("Built with Sarvam AI · Voices: Sarvam AI", { top: "730px", font: "400 19px 'Inter', sans-serif", color: "#8a8a96" });
+    small = txt("Screens recreated. Every reply and action is Sightgeist's own.", { top: "764px", font: "400 17px 'Inter', sans-serif", color: "#6c6c78" });
     gx = W / 2; gy = 170 + 185 * .4;
   },
   at(t) {
