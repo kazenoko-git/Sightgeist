@@ -111,6 +111,8 @@ scene({
     scan = h("div", { style: { position: "absolute", inset: 0, zIndex: 8, pointerEvents: "none", background: "repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 1px, transparent 1px 3px)" } });
     root.append(scan);
     cap = captions(root);
+    // part of the picture, not a caption: it stays in the clean cut, for the whole intro, gone at the hard cut
+    root.append(h("div", { text: "*Heavily dramatised.", style: { position: "absolute", left: "22px", bottom: "16px", zIndex: 999, font: "500 14px 'Inter', sans-serif", color: "rgba(200,200,208,.78)", textShadow: "0 0 3px rgba(0,0,0,.9), 0 1px 4px rgba(0,0,0,.7)", letterSpacing: ".01em" } }));
   },
   at(t) {
     const f = Math.floor(t * 30);
