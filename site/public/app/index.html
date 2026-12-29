@@ -70,6 +70,7 @@ form#send { display:flex; gap:8px; padding:10px 12px calc(env(safe-area-inset-bo
 .pane { flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:14px; max-width:560px; width:100%; margin:0 auto; }
 .box { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:10px; }
 .box h3 { margin:0; font-size:15px; }
+.keyask { margin:0 12px 8px; }
 .box p { margin:0; color:var(--dim); font-size:14px; }
 .row { display:flex; gap:8px; align-items:center; }
 .row input[type=password], .row input[type=text] { flex:1; background:var(--bg); border:1px solid var(--line); color:var(--text); border-radius:10px; padding:9px 12px; font:inherit; min-width:0; }
@@ -102,6 +103,12 @@ form#send { display:flex; gap:8px; padding:10px 12px calc(env(safe-area-inset-bo
     <button class="icon" id="open-settings" title="Settings" aria-label="Settings">⚙︎</button>
   </header>
   <div id="log"></div>
+  <div class="box keyask" id="keyask" hidden>
+    <h3>Use your own Sarvam key? (optional)</h3>
+    <p>You're chatting on Sightgeist's shared key, which has a limited budget. A free key from <a href="https://dashboard.sarvam.ai" target="_blank" style="color:var(--accent)">dashboard.sarvam.ai</a> keeps you going if it runs out.</p>
+    <div class="row"><input type="password" id="keyask-key" placeholder="Paste your key" autocomplete="off"><button class="btn primary" id="keyask-save">Save</button><button class="btn" id="keyask-skip">Skip</button></div>
+    <div class="err" id="keyask-err"></div>
+  </div>
   <div id="tray" hidden></div>
   <form id="send">
     <label class="go pic" aria-label="Add a picture" title="Add a picture">📎<input type="file" id="pic" accept="image/*" multiple hidden></label>
@@ -579,8 +586,29 @@ async function start() {
   }
   await poll();
   if (!last) $("log").innerHTML = '<p class="empty">Say hi. Sightgeist will also check in on its own through the day.</p>';
+  askKey();
   toBottom();
 }
+// Optional: invite people on the shared key to add their own. Skip hides it for good on this device.
+async function askKey() {
+  if (localStorage.getItem("sg-keyask") === "skip") return;
+  try { me = await api("/api/me"); } catch { return; }
+  $("keyask").hidden = !!me.key || !me.builtin;
+}
+$("keyask-skip").onclick = () => { localStorage.setItem("sg-keyask", "skip"); $("keyask").hidden = true; };
+$("keyask-save").onclick = async () => {
+  const key = $("keyask-key").value.trim(), btn = $("keyask-save");
+  $("keyask-err").textContent = "";
+  if (!key) { $("keyask-err").textContent = "Paste a key first, or press Skip."; return; }
+  btn.disabled = true; btn.textContent = "Checking…";
+  try {
+    const r = await api("/api/key", { method: "POST", body: JSON.stringify({ key }) });
+    if (r.error) $("keyask-err").textContent = r.error;
+    else { $("keyask-key").value = ""; $("keyask").hidden = true; }
+  } catch { if (token) $("keyask-err").textContent = "Couldn't reach Sightgeist. Check your internet and try again."; }
+  btn.disabled = false; btn.textContent = "Save";
+};
+$("keyask-key").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("keyask-save").click(); } });
 
 if (token) {
   start().then(() => {
