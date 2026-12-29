@@ -310,11 +310,13 @@ def keyclick():
 
 
 # ---- the piano: Sightgeist's real plans, played by a simple piano voice ----
-def piano(sec=16.0, run="piano2", out="furelise", cents=0.0):
+def piano(sec=16.0, run="piano2", out="furelise", cents=0.0, scale=1.0):
+    """scale: the plan's times multiplied by this (0.6 = the same notes 1/0.6 times as fast)"""
     tl = json.loads((V / "out" / run / "timeline.json").read_text())
     MAP = "1234567890qwertyuiopasdfghjklzxcvbnm"
     low, down, notes = 48, {}, []
     for at, _, k, press in tl:
+        at *= scale
         if at > sec: break
         if k in ("left", "right"):
             if press: low = max(24, min(72, low + (12 if k == "right" else -12)))
@@ -343,6 +345,40 @@ def piano(sec=16.0, run="piano2", out="furelise", cents=0.0):
     (OUT / f"{out}.json").write_text(json.dumps(notes))
 
 
+def sigh():
+    """a tired out-breath through the nose and mouth: breathy noise, falling, no voice"""
+    t = t_(1.4)
+    x = rng.standard_normal(len(t))
+    lo = lp_fast(x, 900) * .8 + lp_fast(x, 2600) * .25
+    e = np.clip(t / .18, 0, 1) * np.exp(-np.maximum(0, t - .25) * 2.6)
+    save("sigh.wav", reverb(lo * e * .5, .18))
+
+
+def switch():
+    """a wall light switch: a small plastic snap and its thump"""
+    t = t_(.25)
+    x = rng.standard_normal(len(t)) * np.exp(-t * 260) * .6
+    x += np.sin(2 * np.pi * 140 * t) * np.exp(-t * 40) * .35
+    save("switch.wav", reverb(x, .15))
+
+
+def fan(sec=20.0):
+    """a desktop PC's fan: a soft airy whir with a low hum, steady"""
+    t = t_(sec)
+    x = lp_fast(rng.standard_normal(len(t)), 700) * .25 + np.sin(2 * np.pi * 118 * t) * .03 + np.sin(2 * np.pi * 236 * t) * .012
+    x *= np.clip(t / 1.5, 0, 1) * (1 + .04 * np.sin(2 * np.pi * .3 * t))
+    save("fan.wav", x)
+
+
+def shutter():
+    """a camera shutter: two quick mechanical clicks"""
+    n = int(.3 * SR); x = np.zeros(n)
+    for at, g in ((0, .7), (.075, .5)):
+        tt = t_(.05); i = int(at * SR)
+        x[i:i + len(tt)] += rng.standard_normal(len(tt)) * np.exp(-tt * 180) * g
+    save("shutter.wav", reverb(lp_fast(x, 6000), .12))
+
+
 if __name__ == "__main__":
     drone(); glitch("glitch1.wav", .5, 1); glitch("glitch2.wav", .35, 2); glitch("glitch3.wav", .8, 3)
     room(); click(); keys(); clack(); whoosh(); ringtone()
@@ -351,6 +387,8 @@ if __name__ == "__main__":
     piano()
     # Winter: the recording in music/ sits about 20 cents under A440, so the piano is tuned to it
     piano(30.0, "piano3", "winter_piano", cents=-20)
-    door(); steps(); chair(); pc_on(); chime(); riser(); hit(); keyclick()
+    piano(30.0, "piano4", "winter_piano4", cents=-20)   # the owner's own vivaldi-winter.mid, at the 0.6x it was asked for
+    piano(4.0, "piano4", "winter_piano4_fast", cents=-20, scale=.6)   # the first, too-fast play: the same plan at 1x
+    door(); steps(); chair(); pc_on(); chime(); riser(); hit(); keyclick(); sigh(); switch(); fan(); shutter()
     swoosh("swish.wav", .45, 900, 5000); swoosh("swoosh_low.wav", .9, 200, 1600)
     print("sounds in", OUT)
