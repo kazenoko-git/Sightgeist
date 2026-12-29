@@ -1487,7 +1487,12 @@ class Agent:
             region = (el.x - 8, el.y - 8, el.w + 16, el.h + 16) if el else None
             z = args.get("zoom") or {}
             if all(k in z for k in ("x", "y", "w", "h")) and z["w"] > 4 and z["h"] > 4:
-                region = (z["x"], z["y"], z["w"], z["h"])
+                # A margin round the area: a guessed area is often a little small, and a board
+                # cut off at the edge loses whole ranks (a chess puzzle can't be read then).
+                px, py = z["w"] * .1, z["h"] * .1
+                sw, sh = self.screen_size
+                x0, y0 = max(0, z["x"] - px), max(0, z["y"] - py)
+                region = (x0, y0, min(sw - x0, z["w"] + 2 * px), min(sh - y0, z["h"] + 2 * py))
             try:
                 await self._hide_ink(emit)
                 seen = await vision.look(self.sarvam, args.get("question", "Describe what you see."),
