@@ -4,7 +4,7 @@
  * English, what he wants: an AI that can see his screen and help. */
 const V1 = SG.voices["r-mut1"], V2 = SG.voices["r-mut2"];
 const QUERY = "AI that can see my screen and help";
-const T = { door: 0, steps: 1.15, light: 2.5, fan: 2.75, beep: 3.15, boot: 3.25, mut1: 3.7 };   // the door's thud is 1.0 s into its file
+const T = { door: 0, steps: .95, light: 1.3, fan: 1.45, beep: 1.7, boot: 1.75, mut1: 2.3 };   // the door's thud is 1.0 s into its file
 T.mut2 = T.mut1 + V1.dur + .25;
 T.desk = Math.max(6.0, T.mut2 + .4);
 T.clickBr = T.desk + .9; T.open = T.clickBr + .15; T.type = T.open + .6;
@@ -16,7 +16,7 @@ scene({
   dur: DUR,
   cues: [
     { at: T.door, file: "sfx/rec_door.wav", gain: -6 },
-    { at: T.steps, file: "sfx/rec_steps.wav", offset: 1.0, dur: 1.2, gain: -4, fadein: .15, fadeout: .3 },
+    { at: T.steps, file: "sfx/rec_steps.wav", offset: 1.0, dur: .8, gain: -4, fadein: .15, fadeout: .3 },
     { at: T.light, file: "sfx/rec_switch.wav", gain: -10 },
     { at: T.fan, file: "sfx/rec_fan.wav", gain: -22, dur: DUR - T.fan, fadein: .9 },
     { at: T.beep, file: "sfx/rec_beep.wav", gain: -18 },
