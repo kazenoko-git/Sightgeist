@@ -17,19 +17,36 @@ B = V / "build"
 FULL = [
     ("open", None, None),
     ("silence", None, None),
-    ("discover", 0.5, 12.7),
-    ("rohan", 0.4, None),
-    ("quick", None, None),
-    ("meena", 0.4, None),
-    ("montage", None, None),
+    ("home", None, None),
+    ("discover", None, None),
+    ("asks", None, None),
+    ("answers", None, None),
+    ("cards", None, None),
     ("piano", None, None),
-    ("chess", 0.3, None),
-    ("teen", None, None),
-    ("office", None, None),
+    ("chess", None, None),
+    ("ring", None, None),
+    ("student", None, None),
+    ("outro", None, None),
     ("end", None, None),
 ]
-# the music bed: (from, to) in the edit's seconds, filled in from the scenes' names
-MUSIC = {"full": [("montage", "start", "end", -17), ("piano", "start", "start+0.5", -24), ("end", "start", "end", -20)]}
+# The soundtrack: Vivaldi's Winter for string quartet (music/, Pixabay licence). Each entry plays
+# `src` seconds of a movement from a point in the edit: (scene, offset) where offset is seconds
+# from the scene's start, or "end-x" / "piano+x" (the piano scene's first note). Cuts sit on the
+# music's own phrase ends (render/energy and fine onset scans, see the comments).
+W1, W2 = "music/w1-allegro-non-molto.wav", "music/w2-largo.wav"
+MUSIC = {"full": [
+    # the overwhelm: the 1st movement's quiet solo stretch, then its crescendo to the tutti at 70.4 s;
+    # the hard cut to silence lands on the peak
+    dict(file=W1, src=55.45, at=("open", 0), to=("open", "end"), gain=-7, fadein=1.2, fadeout=.02, duck=False),
+    # home, the discovery and every answer: the Largo
+    dict(file=W2, src=0.0, at=("home", 0.3), to=("answers", "end"), gain=-15, fadein=3.0, fadeout=1.4),
+    # the piano's Winter hands over to the quartet's (the same opening), which carries the chess game
+    dict(file=W1, src=3.0, at=("piano", "piano+3.0"), to=("chess", "end"), gain=-12, fadein=2.6, fadeout=.6),
+    # the night before the exam: the Largo again, low
+    dict(file=W2, src=62.0, at=("student", 0.0), to=("student", "end"), gain=-19, fadein=2.0, fadeout=.8),
+    # the ending: the 1st movement's last drive (from the accent at 189.1 s) to its final chord on the end card
+    dict(file=W1, src=189.1, at=("outro", 0.0), to=("end", "end"), gain=-8, fadein=.05, fadeout=1.5, duck=False),
+]}
 
 
 def info(scene: str) -> dict:
@@ -37,7 +54,7 @@ def info(scene: str) -> dict:
 
 
 def path(f: str) -> Path:
-    return B / f if f.startswith("sfx/") else V / f
+    return B / f if f.startswith(("sfx/", "music/")) else V / f
 
 
 def dur_of(f: Path) -> float:
@@ -82,11 +99,18 @@ def build(edl, out: Path, music=None, vertical=False):
             if length <= 0.02:
                 continue
             cues.append({**c, "file": f, "start": at + start - a, "off": off, "len": length})
-    for scene, s0, s1, g in (music or []):
+    def when(scene, off):
         t0, t1 = starts[scene]
-        fa = eval(s0.replace("start", str(t0)).replace("end", str(t1)))
-        fb = eval(s1.replace("start", str(t0)).replace("end", str(t1)))
-        cues.append({"file": B / "sfx" / "music.wav", "start": fa, "off": fa % 40, "len": fb - fa, "gain": g, "fadein": .8, "fadeout": 1.2})
+        if off == "end": return t1
+        if isinstance(off, str) and off.startswith("end-"): return t1 - float(off[4:])
+        if isinstance(off, str) and off.startswith("piano+"):
+            first = next(c["at"] for c in info(scene)["cues"] if c.get("piano"))
+            return t0 + first + float(off[6:])
+        return t0 + off
+    for m in (music or []):
+        fa, fb = when(*m["at"]), when(*m["to"])
+        cues.append({"file": path(m["file"]), "start": fa, "off": m["src"], "len": fb - fa, "gain": m["gain"], "fadein": m.get("fadein", .5),
+                     "fadeout": m.get("fadeout", 1.0), "music": True, "duck": m.get("duck", True)})
     for k, c in enumerate(cues):
         ain += ["-i", str(c["file"])]
         pan = c.get("pan", 0)
@@ -99,8 +123,18 @@ def build(edl, out: Path, music=None, vertical=False):
         ms = int(c["start"] * 1000)
         chain += f",adelay={ms}|{ms}[a{k}]"
         af.append(chain)
-    af.append("".join(f"[a{k}]" for k in range(len(cues))) + f"amix=inputs={len(cues)}:normalize=0:dropout_transition=0,"
-              f"atrim=duration={total:.3f},apad=whole_dur={total:.3f}[mix]")
+    # three buses: music (ducked under the voices), voices, everything else
+    def bus(ids, name):
+        if not ids: af.append(f"anullsrc=r=48000:cl=stereo,atrim=duration={total:.3f}[{name}]"); return
+        af.append("".join(f"[a{k}]" for k in ids) + (f"amix=inputs={len(ids)}:normalize=0:dropout_transition=0" if len(ids) > 1 else "anull") + f"[{name}]")
+    duck = [k for k, c in enumerate(cues) if c.get("music") and c.get("duck")]
+    free = [k for k, c in enumerate(cues) if c.get("music") and not c.get("duck")]
+    vox = [k for k, c in enumerate(cues) if c.get("voice")]
+    oth = [k for k, c in enumerate(cues) if not c.get("music") and not c.get("voice")]
+    bus(duck, "mduck0"); bus(free, "mfree"); bus(vox, "vox0"); bus(oth, "oth")
+    af.append("[vox0]asplit[vox][key]")
+    af.append("[mduck0][key]sidechaincompress=threshold=0.015:ratio=6:attack=25:release=450:knee=4[mduck]")
+    af.append(f"[mduck][mfree][vox][oth]amix=inputs=4:normalize=0:dropout_transition=0,atrim=duration={total:.3f},apad=whole_dur={total:.3f}[mix]")
     mixwav = out.with_suffix(".mix.wav")
     run(["ffmpeg", "-v", "error", "-y", *ain, "-filter_complex", ";".join(shift(af, n)), "-map", "[mix]", "-c:a", "pcm_f32le", str(mixwav)])
     # loudness: two passes to -16 LUFS, true peak under -1.5
