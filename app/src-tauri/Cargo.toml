@@ -1,6 +1,6 @@
 [package]
 name = "sightgeist"
-version = "0.4.0"
+version = "1.0.0"
 description = "Sightgeist desktop shell"
 authors = ["kazenoko"]
 edition = "2024"
