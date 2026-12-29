@@ -56,7 +56,14 @@ scene({
     const c = chat.root.querySelector("#call").getBoundingClientRect();
     callAt = [c.left + c.width / 2, c.top + c.height / 2];
     ov = new Overlay(L);
-    for (const n of NOTES) { const el = ov.place(n.id, S1.notes.find((x) => x.id === n.id).text, { x: n.x, y: n.y }); el.style.width = n.w + "px"; el.style.maxWidth = n.w + "px"; }
+    // a column in the right margin, in order, each under the last
+    let y0 = 24;
+    for (const n of NOTES) {
+      const el = ov.place(n.id, S1.notes.find((x) => x.id === n.id).text, { x: n.x, y: n.y });
+      Object.assign(el.style, { width: n.w + "px", maxWidth: n.w + "px", left: n.x + "px", top: y0 + "px" });
+      y0 += el.offsetHeight + 12;
+    }
+    window.__notesBottom = y0;
     mouse = new Mouse(L, true);
     micAt = micOf(sg);
     const pb = sg.root.querySelector("#prompt").getBoundingClientRect();
@@ -67,6 +74,10 @@ scene({
     root.append(h("div", { style: { position: "absolute", inset: 0, zIndex: 180, pointerEvents: "none", background: "radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(4,8,20,.55) 100%)" } }));
   },
   at(t) {
+    if (!window.__stacked) {   // restack once the maths has its real height
+      window.__stacked = 1; let y0 = 24;
+      for (const n of NOTES) { const el = ov.notes.get(n.id); el.style.top = y0 + "px"; y0 += Math.max(el.offsetHeight, el.scrollHeight) + 12; }
+    }
     tagS(t, .2, 4.2);
     // she asks with the pill
     const pre = t < T.open;
