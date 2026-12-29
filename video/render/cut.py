@@ -2,12 +2,14 @@
 sound mixed from every scene's cues (voices, sfx) plus the music bed, loudness-matched.
 
     cd video && uv run --project ../core python render/cut.py full      # build/sightgeist-demo.mp4
+    ... cut.py full --audio                                             # just its sound, to check the mix
     ... cut.py short                                                    # build/sightgeist-30s.mp4
     ... cut.py vertical                                                 # build/sightgeist-30s-vertical.mp4
 """
 from __future__ import annotations
 
-import json, re, subprocess, sys
+import json, math, re, subprocess, sys
+from array import array
 from pathlib import Path
 
 V = Path(__file__).resolve().parent.parent
@@ -32,22 +34,22 @@ FULL = [
 # from the scene's start, or "end-x" / "piano+x" (the piano scene's first note). Cuts sit on the
 # music's own phrase ends (render/energy and fine onset scans, see the comments).
 W1, W2 = "music/w1-allegro-non-molto.wav", "music/w2-largo.wav"
+BED = -21.0   # the music's level where nobody speaks, short-term LUFS in the finished video
 MUSIC = {"full": [
     # the overwhelm: the 1st movement's quiet solo stretch, then its crescendo to the tutti at 70.4 s;
-    # the hard cut to silence lands on the peak. In at once: the hook is the first frame
+    # the hard cut to silence lands on the peak. In at once: the hook is the first frame. Left as it is
     dict(file=W1, src=56.45, at=("open", 0), to=("open", "end"), gain=-7, fadein=.25, fadeout=.02, duck=False),
-    # Sightgeist's own piano plays Winter at 0.6x; on its bar 4 downbeat (plan 8.571 s, where the fourth
-    # voice comes in) the quartet takes the same bar of its recording (10.047 s; chroma and onset matched,
-    # render/scenes/conduct.js HAND), sped to the piano's tempo, and carries on under the door into Rohan's room
-    dict(file=W1, src=10.047 - .6 * 1.15, at=("conduct", "piano+7.971"), to=("home", 1.3), gain=-5, fadein=.6, fadeout=1.3, duck=False, tempo=1.15),
-    # Rohan, the discovery and every answer: the Largo
-    dict(file=W2, src=0.0, at=("home", 3.2), to=("answers", "end"), gain=-10, fadein=3.0, fadeout=1.4),
-    # chess: the 1st movement's opening again, low
-    dict(file=W1, src=3.0, at=("chess", 0.0), to=("student", 0.9), gain=-14, fadein=1.0, fadeout=2.2),
-    # the night before the exam: the Largo again, low
-    dict(file=W2, src=62.0, at=("ring", "end-1.6"), to=("student", "end"), gain=-14, fadein=1.3, fadeout=.8),
+    # ONE take of the 1st movement from Sightgeist's piano to the end of the student's call, never restarted.
+    # The piano plays the plan's first two bars at 0.6x; on its bar 3 downbeat (piano+5.714 s, 16 eighths;
+    # scenes/conduct.js HAND) the quartet takes the same bar of its recording (6.655 s; chroma and onset
+    # matched), at the piano's tempo (1.15x, pitch kept) and its loudness. In the black before the boot it
+    # eases to its own tempo and down to the bed level, and plays on under Rohan, the asks, the answers,
+    # chess, the reminder and the night before the exam; voices only dip it
+    dict(file=W1, src=6.655 - .6 * 1.15, at=("conduct", "piano+5.114"), to=("student", "end"), fadein=.6, fadeout=1.0,
+         tempo=[(("home", 0.0), 1.15), (("home", 3.0), 1.0)],
+         level=[(("home", 0.0), "piano"), (("home", 2.2), BED)]),
     # the ending: the 1st movement's last drive (from its phrase start at 192.25 s) to its final chord on the end card
-    dict(file=W1, src=192.25, at=("outro", 0.0), to=("outro", "end"), gain=-8, fadein=.05, fadeout=1.2, duck=False),
+    dict(file=W1, src=192.25, at=("outro", 0.0), to=("outro", "end"), fadein=.05, fadeout=1.2, level=[(("outro", 0.0), BED + 1)]),
 ]}
 
 
@@ -97,7 +99,7 @@ def captions(segs, out: Path):
         print(f"wrote {p} ({len(rows)} captions)")
 
 
-def build(edl, out: Path, music=None, vertical=False, clean: Path | None = None, layout=None, caps_bottom=None, size=None):
+def build(edl, out: Path, music=None, vertical=False, clean: Path | None = None, layout=None, caps_bottom=None, size=None, audio_only=False):
     starts, t = {}, 0.0
     segs = []
     for scene, a, b in edl:
@@ -168,43 +170,65 @@ def build(edl, out: Path, music=None, vertical=False, clean: Path | None = None,
         return t0 + off
     for m in (music or []):
         fa, fb = when(*m["at"]), when(*m["to"])
-        cues.append({"file": path(m["file"]), "start": fa, "off": m["src"], "len": fb - fa, "gain": m["gain"], "fadein": m.get("fadein", .5),
-                     "fadeout": m.get("fadeout", 1.0), "music": True, "duck": m.get("duck", True), "tempo": m.get("tempo")})
-    for k, c in enumerate(cues):
-        ain += ["-i", str(c["file"])]
+        tempo = m.get("tempo")
+        if isinstance(tempo, list):  # a tempo that changes along the take: (place in the edit, tempo) knots
+            tempo = [(when(*w) - fa, x) for w, x in tempo]
+        cues.append({"file": path(m["file"]), "start": fa, "off": m["src"], "len": fb - fa, "gain": m.get("gain", 0), "fadein": m.get("fadein", .5),
+                     "fadeout": m.get("fadeout", 1.0), "music": True, "duck": m.get("duck", True), "tempo": tempo,
+                     "level": [(when(*w), x) for w, x in m["level"]] if m.get("level") else None})
+    def chain(c, i, k):
         pan = c.get("pan", 0)
         l, r = min(1, 1 - pan), min(1, 1 + pan)
         tp = c.get("tempo") or 1.0   # a pitch-kept speed-up: `len` seconds of output take len*tempo of the source
-        chain = (f"[{n + k}:a]aformat=sample_rates=48000:channel_layouts=stereo,atrim=start={c['off']:.3f}:duration={c['len'] * tp:.3f},"
-                 + (f"asetpts=PTS-STARTPTS,atempo={tp:.4f}," if tp != 1.0 else "") +
-                 f"asetpts=PTS-STARTPTS,volume={c.get('gain', 0)}dB,pan=stereo|c0={l:.2f}*c0|c1={r:.2f}*c1")
-        if c.get("fadein"): chain += f",afade=t=in:d={c['fadein']}"
+        if isinstance(tp, list):     # one atempo, retuned on the way (asendcmd at the source's own times): no joins
+            src, u, last, cmds = 0.0, 0.0, None, []
+            while u < c["len"]:
+                x = knot(tp, u)
+                if last is None or abs(x - last) > 1e-4:
+                    cmds.append(f"{src:.3f} atempo@t{k} tempo {x:.4f}"); last = x
+                src += x * .05; u += .05
+            speed = (f"asetpts=PTS-STARTPTS," + (f"asendcmd=c='{';'.join(cmds[1:])}'," if len(cmds) > 1 else "") +
+                     f"atempo@t{k}={knot(tp, 0):.4f},asetpts=PTS-STARTPTS,atrim=duration={c['len']:.3f},")
+            srclen = src + .5
+        else:
+            speed, srclen = (f"asetpts=PTS-STARTPTS,atempo={tp:.4f}," if tp != 1.0 else ""), c["len"] * tp
+        ch = (f"[{i}:a]aformat=sample_rates=48000:channel_layouts=stereo,atrim=start={c['off']:.3f}:duration={srclen:.3f}," + speed +
+              f"asetpts=PTS-STARTPTS,volume={c.get('gain', 0)}dB,pan=stereo|c0={l:.2f}*c0|c1={r:.2f}*c1")
+        if c.get("fadein"): ch += f",afade=t=in:d={c['fadein']}"
         fo = c.get("fadeout", 0.015)
-        chain += f",afade=t=out:st={max(0, c['len'] - fo):.3f}:d={fo}"
+        ch += f",afade=t=out:st={max(0, c['len'] - fo):.3f}:d={fo}"
         ms = int(c["start"] * 1000)
-        chain += f",adelay={ms}|{ms}[a{k}]"
-        af.append(chain)
-    # three buses: music (ducked under the voices), voices, everything else
+        return ch + f",adelay={ms}|{ms}[a{k}]"
     def bus(ids, name):
-        if not ids: af.append(f"anullsrc=r=48000:cl=stereo,atrim=duration={total:.3f}[{name}]"); return
-        af.append("".join(f"[a{k}]" for k in ids) + (f"amix=inputs={len(ids)}:normalize=0:dropout_transition=0" if len(ids) > 1 else "anull") + f"[{name}]")
-    duck = [k for k, c in enumerate(cues) if c.get("music") and c.get("duck")]
-    free = [k for k, c in enumerate(cues) if c.get("music") and not c.get("duck")]
+        if not ids: return f"anullsrc=r=48000:cl=stereo,atrim=duration={total:.3f}[{name}]"
+        return "".join(f"[a{k}]" for k in ids) + (f"amix=inputs={len(ids)}:normalize=0:dropout_transition=0" if len(ids) > 1 else "anull") + f"[{name}]"
+    for k, c in enumerate(cues):
+        ain += ["-i", str(c["file"])]
+        af.append(chain(c, n + k, k))
     vox = [k for k, c in enumerate(cues) if c.get("voice")]
     oth = [k for k, c in enumerate(cues) if not c.get("music") and not c.get("voice")]
-    bus(duck, "mduck0"); bus(free, "mfree"); bus(vox, "vox0"); bus(oth, "oth")
-    af.append("[vox0]asplit[vox][key]")
-    af.append("[mduck0][key]sidechaincompress=threshold=0.015:ratio=6:attack=25:release=450:knee=4[mduck]")
-    af.append(f"[mduck][mfree][vox][oth]amix=inputs=4:normalize=0:dropout_transition=0,atrim=duration={total:.3f},apad=whole_dur={total:.3f}[mix]")
     mixwav = out.with_suffix(".mix.wav")
-    run(["ffmpeg", "-v", "error", "-y", *ain, "-filter_complex", ";".join(shift(af, n)), "-map", "[mix]", "-c:a", "pcm_f32le", str(mixwav)])
-    # loudness: two passes to -16 LUFS, true peak under -1.5
-    m = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(mixwav), "-af", "loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"],
-                       capture_output=True, text=True).stderr
-    j = json.loads(m[m.rindex("{"):m.rindex("}") + 1])
-    ln = (f"loudnorm=I=-16:TP=-1.5:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}:"
-          f"measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true")
-    run(["ffmpeg", "-v", "error", "-y", *vin, "-i", str(mixwav), "-filter_complex", ";".join(vf) + f";[{len(vin) // 2}:a]{ln},aresample=48000,alimiter=limit=0.82:level=false:attack=2:release=60[ao]",
+    pad = f"atrim=duration={total:.3f},apad=whole_dur={total:.3f}"
+    if not any(c.get("level") for c in cues):
+        # (the trailers) three buses: music (ducked by a sidechain on the voices), voices, everything else; loudnorm
+        duck = [k for k, c in enumerate(cues) if c.get("music") and c.get("duck")]
+        free = [k for k, c in enumerate(cues) if c.get("music") and not c.get("duck")]
+        af += [bus(duck, "mduck0"), bus(free, "mfree"), bus(vox, "vox0"), bus(oth, "oth")]
+        af.append("[vox0]asplit[vox][key]")
+        af.append("[mduck0][key]sidechaincompress=threshold=0.015:ratio=6:attack=25:release=450:knee=4[mduck]")
+        af.append(f"[mduck][mfree][vox][oth]amix=inputs=4:normalize=0:dropout_transition=0,{pad}[mix]")
+        run(["ffmpeg", "-v", "error", "-y", *ain, "-filter_complex", ";".join(shift(af, n)), "-map", "[mix]", "-c:a", "pcm_f32le", str(mixwav)])
+        # loudness: two passes to -16 LUFS, true peak under -1.5
+        m = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(mixwav), "-af", "loudnorm=I=-16:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"],
+                           capture_output=True, text=True).stderr
+        j = json.loads(m[m.rindex("{"):m.rindex("}") + 1])
+        final = (f"loudnorm=I=-16:TP=-1.5:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}:"
+                 f"measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true")
+    else:
+        final = f"volume={bed_mix(cues, af, ain, n, total, chain, bus, vox, oth, pad, segs, out, mixwav):.2f}dB"
+    if audio_only:  # just the sound (build/<name>.mix.wav and .bed.wav), to check the mix quickly
+        return
+    run(["ffmpeg", "-v", "error", "-y", *vin, "-i", str(mixwav), "-filter_complex", ";".join(vf) + f";[{len(vin) // 2}:a]{final},aresample=48000,alimiter=limit=0.82:level=false:attack=2:release=60[ao]",
          "-map", "[vo]", "-map", "[ao]", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
          "-c:a", "aac", "-b:a", "192k", str(out)])
     print(f"wrote {out} ({total:.1f} s)")
@@ -216,6 +240,139 @@ def build(edl, out: Path, music=None, vertical=False, clean: Path | None = None,
         captions(segs, clean)
     for scene, a, b, at in segs:
         print(f"  {at:7.2f}  {scene} [{a:.1f}-{b:.1f}]")
+
+
+def knot(pts, x):
+    """Straight lines between (x, y) knots, held flat before the first and after the last."""
+    if x <= pts[0][0]: return pts[0][1]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        if x <= x1: return y0 + (y1 - y0) * (x - x0) / (x1 - x0)
+    return pts[-1][1]
+
+
+def loudness(inputs, graph, grid):
+    """EBU R128 momentary (400 ms) and short-term (3 s, the window ending at t) loudness of an ffmpeg
+    graph's output, sampled on grid (seconds)."""
+    log = B / "loudness.log"
+    run(["ffmpeg", "-v", "error", "-nostats", "-y", *inputs, "-filter_complex",
+         f"{graph},ebur128=metadata=1,ametadata=mode=print:file={log}[o]", "-map", "[o]", "-f", "null", "-"])
+    ts, M, S = [], [], []
+    for line in log.read_text().splitlines():
+        if line.startswith("frame:"): ts.append(float(line.rsplit("pts_time:", 1)[1])); M.append(-120.0); S.append(-120.0)
+        elif line.startswith("lavfi.r128.M="): M[-1] = max(-120.0, float(line.split("=")[1]))
+        elif line.startswith("lavfi.r128.S="): S[-1] = max(-120.0, float(line.split("=")[1]))
+    def on(series):
+        res, j = [], 0
+        for t in grid:
+            while j + 1 < len(ts) and ts[j + 1] <= t: j += 1
+            res.append(series[j] if ts else -120.0)
+        return res
+    return on(M), on(S)
+
+
+def integrated(wav: Path) -> float:
+    e = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(wav), "-af", "ebur128=framelog=verbose", "-f", "null", "-"],
+                       capture_output=True, text=True).stderr
+    return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", e)[-1])
+
+
+def bed_mix(cues, af, ain, n, total, chain, bus, vox, oth, pad, segs, out, mixwav):
+    """The music bed at one loudness. The levelled music cues are mixed alone and measured; a gain curve
+    brings their short-term loudness to each cue's level knots (BED, or "piano": the piano cue's own
+    loudness as the strings take over from it), and dips them 12 dB under every spoken line (150 ms down,
+    450 ms back up; never muted). The whole mix then takes one gain to -16 LUFS, which the knots allow
+    for, so they hold in the finished video. Writes the mix, and the bed alone as heard (.bed.wav, before
+    that gain), prints the bed's level per scene, and returns the gain."""
+    lev = [k for k, c in enumerate(cues) if c.get("level")]
+    free = [k for k, c in enumerate(cues) if c.get("music") and not c.get("level")]
+    def bus(ids, name):  # over a silent base from 0 s, as adelay'd streams start late (and atrim then drops them)
+        return (f"anullsrc=r=48000:cl=stereo,atrim=duration={total:.3f}[z{name}];[z{name}]" + "".join(f"[a{k}]" for k in ids) +
+                f"amix=inputs={len(ids) + 1}:normalize=0:dropout_transition=0[{name}]")   # amix takes its first input's clock
+    R = 10
+    grid = [i / R for i in range(int(total * R) + 2)]
+    raw, envf, bedwav = out.with_suffix(".bedraw.wav"), out.with_suffix(".env.f32"), out.with_suffix(".bed.wav")
+    run(["ffmpeg", "-v", "error", "-y", *sum((["-i", str(cues[k]["file"])] for k in lev), []), "-filter_complex",
+         ";".join([chain(cues[k], j, k) for j, k in enumerate(lev)] + [bus(lev, "b0"), f"[b0]{pad}[b]"]), "-map", "[b]", "-c:a", "pcm_f32le", str(raw)])
+    def cover(t):  # the levelled cue playing steadily at t (past its fades)
+        for k in lev:
+            c = cues[k]
+            if c["start"] + c["fadein"] + .3 <= t <= c["start"] + c["len"] - c["fadeout"]: return c
+    pc = next((c for c in cues if c.get("piano")), None)
+    plevel = {}
+    def piano_level(c):  # the piano's short-term loudness over the second before the strings are fully in
+        pg = [x / R for x in range(int(pc["len"] * R) + 1)]
+        _, S = loudness(["-i", str(pc["file"])], f"[0:a]volume={pc.get('gain', 0)}dB", pg)
+        t1 = c["start"] + c["fadein"] - pc["start"]
+        v = [S[i] for i, t in enumerate(pg) if t1 - 1 <= t <= t1 and S[i] > -60]
+        return sum(v) / len(v)
+    def target(c, t, G):  # in the terms of the bed before the final gain G
+        if "piano" in [y for _, y in c["level"]] and id(c) not in plevel: plevel[id(c)] = piano_level(c)
+        return knot([(x, plevel[id(c)] if y == "piano" else y - G) for x, y in c["level"]], t)
+    iv = sorted((cues[k]["start"], cues[k]["start"] + cues[k]["len"]) for k in vox)
+    merged = []
+    for a0, b0 in iv:
+        if merged and a0 - merged[-1][1] < .6: merged[-1][1] = max(merged[-1][1], b0)
+        else: merged.append([a0, b0])
+    def dip(t):  # 0 to 1: how far the bed is down under a voice (raised-cosine ramps)
+        w = 0.0
+        for a0, b0 in merged:
+            if a0 - .15 <= t <= b0 + .45:
+                x = 1.0 if a0 <= t <= b0 else (t - a0 + .15) / .15 if t < a0 else 1 - (t - b0) / .45
+                w = max(w, .5 - .5 * math.cos(math.pi * x))
+        return w
+    envin = ["-f", "f32le", "-ar", "100", "-ac", "1", "-i", str(envf)]
+    fmt = "aformat=sample_fmts=flt:sample_rates=48000:channel_layouts=stereo"
+    def write_env(g, duck):
+        vals = array("f")
+        for i in range(int((total + 1) * 100)):
+            t = i / 100
+            j = min(int(t * R), len(g) - 2); fr = t * R - j
+            vals.append(10 ** ((g[j] * (1 - fr) + g[j + 1] * fr - (12 * dip(t) if duck else 0)) / 20))
+        envf.write_bytes(vals.tobytes())
+    def mult(b, e):  # the bed times the gain curve
+        return f"[{e}:a]aresample=48000,pan=stereo|c0=c0|c1=c0,{fmt}[env];[{b}]{fmt}[bf];[bf][env]amultiply"
+    centred = lambda S: [S[min(i + int(1.5 * R), len(S) - 1)] for i in range(len(S))]   # S at t covers t-3..t
+    def smooth(g):  # gaps take the nearest value; then a 3 s moving average
+        last = next((v for v in g if v is not None), 0.0)
+        g = [last := (v if v is not None else last) for v in g]
+        w = int(1.5 * R)
+        return [sum(g[max(0, i - w):i + w + 1]) / len(g[max(0, i - w):i + w + 1]) for i in range(len(g))]
+    _, S0 = loudness(["-i", str(raw)], "[0:a]anull", grid)
+    S0 = centred(S0)
+    G = 0.0
+    for _ in range(4):
+        g = smooth([max(-15, min(15, target(c, t, G) - S0[i])) if (c := cover(t)) and S0[i] > -50 else None for i, t in enumerate(grid)])
+        for _ in range(3):  # take out what the smoothing and the 3 s window left
+            write_env(g, False)
+            _, S1 = loudness(["-i", str(raw), *envin], mult("0:a", 1), grid)
+            S1 = centred(S1)
+            g = smooth([g[i] + .8 * (target(c, t, G) - S1[i]) if (c := cover(t)) and S1[i] > -50 else g[i] for i, t in enumerate(grid)])
+        write_env(g, True)
+        e = n + len(cues)
+        graph = af + [bus(lev, "b0"), bus(free, "mfree"), bus(vox, "vox"), bus(oth, "oth"), mult("b0", e) + ",asplit[bed][bedc]",
+                      f"[bed][mfree][vox][oth]amix=inputs=4:normalize=0:dropout_transition=0,{pad}[mix]", f"[bedc]{pad}[bedo]"]
+        run(["ffmpeg", "-v", "error", "-y", *ain, *envin, "-filter_complex", ";".join(shift(graph, n)), "-map", "[mix]", "-c:a", "pcm_f32le", str(mixwav),
+             "-map", "[bedo]", "-c:a", "pcm_f32le", str(bedwav)])
+        G1 = -16 - integrated(mixwav)
+        done = abs(G1 - G) < .3
+        G = G1
+        if done: break
+    # the check, in the finished video's terms: the levelled bed before its dips (all along), and the bed
+    # as heard wherever nobody is speaking
+    write_env(g, False)
+    _, L = loudness(["-i", str(raw), *envin], mult("0:a", 1) + f",volume={G:.2f}dB", grid)
+    M, S = loudness(["-i", str(bedwav)], f"[0:a]volume={G:.2f}dB", grid)
+    free_of = lambda t0, t1: not any(a0 - .45 < t1 and b0 + .45 > t0 for a0, b0 in merged)
+    rng = lambda v: f"{min(v):6.1f} to {max(v):6.1f} ({len(v) / R:5.1f} s)" if v else f"{'none':>26s}"
+    print(f"final gain {G:+.2f} dB. The bed, LUFS: levelled, before the dips (S, 3 s) | where nobody speaks (S, 3 s) | (M, 400 ms)")
+    for scene, a, b, at in segs:
+        span = [(i, t) for i, t in enumerate(grid) if at <= t <= at + b - a]
+        lv = [L[i] for i, t in span if cover(t - 3) is cover(t) is not None]
+        s = [S[i] for i, t in span if cover(t - 3) is cover(t) is not None and free_of(t - 3, t)]
+        m = [M[i] for i, t in span if cover(t - .4) is cover(t) is not None and free_of(t - .4, t)]
+        if lv or m:
+            print(f"  {scene:9s} {rng(lv)} | {rng(s)} | {rng(m)}")
+    return G
 
 
 def shift(af, n):  # inputs are numbered without the video inputs in the mix pass
@@ -231,7 +388,7 @@ def run(cmd):
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "full"
     if which == "full":
-        build(FULL, B / "sightgeist-demo.mp4", MUSIC["full"], clean=B / "sightgeist-demo-youtube.mp4")
+        build(FULL, B / "sightgeist-demo.mp4", MUSIC["full"], clean=B / "sightgeist-demo-youtube.mp4", audio_only="--audio" in sys.argv)
     elif which == "test":
         build([(s, None, None) for s in sys.argv[2:]], B / "test.mp4")
     elif which in ("short", "vertical"):
