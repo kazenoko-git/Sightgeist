@@ -226,6 +226,8 @@ async function poll() {
   try {
     const { messages } = await api(`/api/messages${last ? `?after=${last}` : ""}`);
     if (messages.length) { messages.forEach(add); toBottom(); }
+    const empty = $("log").querySelector(".empty.offline");
+    if (empty) { empty.classList.remove("offline"); empty.textContent = "Say hi. Sightgeist will also check in on its own through the day."; }
   } catch {}
 }
 
@@ -321,26 +323,43 @@ $("proactive").onchange = () => api("/api/me", { method: "POST", body: JSON.stri
 $("signout").onclick = async () => { await api("/api/logout", { method: "POST" }).catch(() => {}); signedOut(); };
 
 // ---- start ----
+// Firebase hands the token over a moment after launch; keep trying (offline too) until the
+// server has it, or notifications never arrive on this phone.
+let pushing = false;
+async function registerPush() {
+  if (pushing || !window.SightgeistAndroid?.pushToken) return;
+  pushing = true;
+  for (let i = 0; i < 60 && token; i++) {
+    const t = window.SightgeistAndroid.pushToken();
+    if (t) { try { await api("/api/push", { method: "POST", body: JSON.stringify({ token: t }) }); break; } catch {} }
+    await new Promise((r) => setTimeout(r, i < 10 ? 2000 : 15000));
+  }
+  pushing = false;
+}
+let watching = false;
 async function start() {
   show("chat");
+  clearInterval(timer);
+  timer = setInterval(poll, 4000);  // keeps trying while offline, and catches up once back
+  if (!watching) {
+    watching = true;
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden || !token) return;
+      poll();
+      if ($("s-settings").classList.contains("on")) refreshMe();  // back from the browser (calendar sign-in)
+    });
+  }
+  registerPush();
   try {
     await api("/api/me", { method: "POST", body: JSON.stringify({ tz: Intl.DateTimeFormat().resolvedOptions().timeZone }) });
-    if (window.SightgeistAndroid?.pushToken) {  // Firebase hands the token over a moment after launch
-      (async () => {
-        for (let i = 0; i < 10; i++) {
-          const t = window.SightgeistAndroid.pushToken();
-          if (t) return api("/api/push", { method: "POST", body: JSON.stringify({ token: t }) });
-          await new Promise((r) => setTimeout(r, 2000));
-        }
-      })();
-    }
-  } catch { return; }
+  } catch {
+    if (!token) return;  // signed out
+    if (!last) $("log").innerHTML = '<p class="empty offline">Can\'t reach Sightgeist right now. Check your internet: your messages show up here once you\'re back online.</p>';
+    return;
+  }
   await poll();
   if (!last) $("log").innerHTML = '<p class="empty">Say hi. Sightgeist will also check in on its own through the day.</p>';
   toBottom();
-  clearInterval(timer);
-  timer = setInterval(poll, 4000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
 }
 
 if (token) start(); else show("login");
