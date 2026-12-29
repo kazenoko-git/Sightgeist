@@ -590,10 +590,35 @@ function tourSawReply(fromPill: boolean) {
 
 /* ---------- chat log ---------- */
 
-function bubble(role: "user" | "assistant", text: string, via?: string) {
+// What Sarvam Vision saw stays in the message for the model; the chat shows the picture instead.
+const SEEN = /\n*\[The user attached (\d+) picture\(s\)\. Sarvam's vision model read them:[\s\S]*\]\s*$/;
+function userText(text: string, pics: string[]): string {
+  const n = (text.match(SEEN) || [])[1];
+  const old = text.match(/^🖼 ×(\d+) /);
+  text = text.replace(SEEN, "").replace(/^🖼 ×\d+ /, "");
+  return !pics.length && (n || old) ? `🖼 ×${n || old![1]} ${text}` : text;
+}
+
+function bubble(role: "user" | "assistant", text: string, via?: string, pics: string[] = []) {
   const el = document.createElement("div");
   el.className = `msg ${role}`;
-  if (role === "assistant") el.innerHTML = md(text); else el.textContent = text;
+  if (role === "assistant") el.innerHTML = md(text);
+  else {
+    pics = pics.filter((u) => typeof u === "string" && u.startsWith("data:image/"));
+    text = userText(text, pics);
+    if (pics.length) {
+      el.classList.add("with-pics");
+      const box = document.createElement("div");
+      box.className = "pics";
+      for (const u of pics) {
+        const i = document.createElement("img");
+        i.src = u; i.alt = "Picture you sent";
+        box.append(i);
+      }
+      el.append(box);
+      if (text) { const t = document.createElement("div"); t.className = "txt"; t.textContent = text; el.append(t); }
+    } else el.textContent = text;
+  }
   if (via) { el.dataset.via = via; el.title = via === "cv" ? "From the pill" : via === "phone" ? "From your phone or the web" : ""; }
   log.querySelector(".typing")?.remove();
   log.append(el);
@@ -850,14 +875,14 @@ const send = connectCore((e) => {
     case "va_start": vaStart((e as any).key, (e as any).context); break;
     case "history": {  // at launch: the account's recent conversation, if this window's chat is still empty
       if (log.querySelector(".msg")) break;
-      for (const m of (e as any).messages as { role: "user" | "assistant"; text: string; kind: string; title: string; device: string }[]) {
+      for (const m of (e as any).messages as { role: "user" | "assistant"; text: string; kind: string; title: string; device: string; pics?: string[] }[]) {
         if (m.kind === "nudge") bubble("assistant", m.title ? `**${m.title}**\n\n${m.text}` : m.text);
-        else bubble(m.role, m.text, m.role === "user" && m.device && !["mac", "windows", "app"].includes(m.device) ? "phone" : undefined);
+        else bubble(m.role, m.text, m.role === "user" && m.device && !["mac", "windows", "app"].includes(m.device) ? "phone" : undefined, m.pics || []);
       }
       break;
     }
     case "cloud_message":  // said on the phone or the web: the same conversation shows here
-      bubble((e as any).role, (e as any).text, (e as any).role === "user" ? "phone" : undefined);
+      bubble((e as any).role, (e as any).text, (e as any).role === "user" ? "phone" : undefined, (e as any).pics || []);
       break;
     case "dictated": delete body.dataset.dictating; break;
     case "stopped": emitTo("overlay", "clear"); break;
@@ -928,17 +953,33 @@ const downMsg = () => (!everUp && Date.now() - bootedAt < 45_000
 
 /* Pictures: paste or drop one into the box; it goes with the next message to the vision model. */
 let pictures: string[] = [];
+let thumbs: string[] = [];  // small copies that sync with the message, for the phone and the web
 const chip = document.createElement("span");
 chip.className = "pic-chip";
 chip.hidden = true;
 chip.title = "Remove the pictures";
 chip.setAttribute("role", "button");
-chip.addEventListener("click", () => { pictures = []; showChip(); });
+chip.addEventListener("click", () => { pictures = []; thumbs = []; showChip(); });
 form.insertBefore(chip, input);
 function showChip() {
   chip.hidden = !pictures.length;
-  chip.textContent = pictures.length ? `🖼 ${pictures.length} ✕` : "";
+  chip.replaceChildren(...thumbs.map((u) => { const i = document.createElement("img"); i.src = u; i.alt = ""; return i; }));
+  if (pictures.length) chip.append(" ✕");
   chip.setAttribute("aria-label", `${pictures.length} picture${pictures.length === 1 ? "" : "s"} attached, click to remove`);
+}
+function thumb(url: string): Promise<string> {
+  return new Promise((done) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 320 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+      done(c.toDataURL("image/jpeg", 0.7));
+    };
+    img.onerror = () => done("");
+    img.src = url;
+  });
 }
 function shrink(file: File): Promise<string> {
   return new Promise((done, fail) => {
@@ -957,7 +998,7 @@ function shrink(file: File): Promise<string> {
 }
 async function addPictures(files: File[]) {
   for (const f of files.filter((f) => f.type.startsWith("image/")).slice(0, 4 - pictures.length)) {
-    try { pictures.push(await shrink(f)); } catch {}
+    try { const u = await shrink(f); pictures.push(u); thumbs.push(await thumb(u)); } catch {}
   }
   showChip();
   input.focus();
@@ -980,11 +1021,11 @@ form.addEventListener("submit", (e) => {
     if (send({ type: "set_key", key: text })) input.value = "";
     return;
   }
-  const images = pictures;
-  if (send({ type: "prompt", text, mode: mode(), speak: speaking(), ...(images.length ? { images } : {}) })) {
+  const images = pictures, small = thumbs.filter(Boolean);
+  if (send({ type: "prompt", text, mode: mode(), speak: speaking(), ...(images.length ? { images, thumbs: small } : {}) })) {
     input.value = "";
-    pictures = []; showChip();
-    bubble("user", (images.length ? `🖼 ×${images.length} ` : "") + (text || "What is this?"), mode());
+    pictures = []; thumbs = []; showChip();
+    bubble("user", text || (images.length ? "" : "What is this?"), mode(), small);
   } else if (expanded()) {
     bubble("assistant", downMsg());
   } else {
