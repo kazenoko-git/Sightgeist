@@ -5,11 +5,31 @@
   </picture>
 </p>
 
-![Sightgeist navigating Chess.com](assets/open-chess.gif)
+<p align="center">
+  <a href="https://sightgeist.wingit.tech"><b>Website</b></a> ·
+  <a href="https://sightgeist.wingit.tech/app"><b>Try it in your browser</b></a> ·
+  <a href="https://youtu.be/1hXYo26jT5Y"><b>Watch the film (2:40)</b></a> ·
+  <a href="https://github.com/kazenoko-git/Sightgeist/releases/tag/v1.0"><b>Download v1.0</b></a> ·
+  <a href="https://sightgeist.wingit.tech/benchmarks"><b>Benchmarks</b></a>
+</p>
 
-**It's like ChatGPT Skydive and Dots, but combined. Your personal assistant that actually uses your computer for you instantly, with each action taking ~0.3s.**
+![Sightgeist navigating a chess site](assets/open-chess.gif)
 
-Built for the [Sarvam Year-End Hackathon 2026](https://www.sarvam.ai/year-end-hackathon) (Open Initiative track).
+**An assistant that uses your computer for you, in your language.** Say what you want and Sightgeist clicks, types and switches apps to get it done, with each action taking about 0.3 s. It answers by drawing straight onto your screen, chats with you on your phone and the web, and can call you. All of it runs on Sarvam AI, in 11 Indian languages.
+
+Built for the [Sarvam Year-End Hackathon 2026](https://www.sarvam.ai/year-end-hackathon) (Open Initiative track) by Wing It.
+
+### Try it without installing anything
+
+The [web chat](https://sightgeist.wingit.tech/app) works in any browser: sign in with Google and start talking. It runs on a shared Sarvam key, so no API key is needed. (Google may say the app isn't verified yet: press **Advanced → Go to Sightgeist**.) Computer mode needs the desktop app below.
+
+### From the film
+
+| Plays the piano on its own | Fixes a failed deploy, in Tamil |
+|---|---|
+| ![Sightgeist playing a piece on the Sightgeist piano](assets/film-piano.jpg) | ![Sightgeist reading a terminal error and offering a fix in Tamil](assets/film-tamil-debugging.jpg) |
+| **Plays chess with a ten-year-old** | **Explains a derivation step by step** |
+| ![Sightgeist playing chess on a chess site](assets/film-chess.jpg) | ![Sightgeist explaining the simple pendulum next to the notes](assets/film-pendulum.jpg) |
 
 ## Download
 
@@ -56,11 +76,12 @@ Switch between them whenever you like. Both modes share the same conversation an
 
 ## What it can do
 
-- **See:** reads the front app through macOS Accessibility (every button, field and text, with ids and positions). For pixel-only content like videos, images, games and charts, it takes one screenshot and asks a vision model.
+- **See:** reads the front app through macOS Accessibility or Windows UI Automation (every button, field and text, with ids and positions). For pixel-only content like videos, images, games and charts, it takes one screenshot and asks a vision model.
 - **Act:** clicks, types, presses shortcuts, scrolls, opens apps and URLs. An orange cursor shows every action before it happens.
 - **Draw:** notes with colour and highlights, LaTeX, Mermaid diagrams, arrows and highlights pointing at real UI elements, and free-form SVG drawings. Notes stay until you close them (✕ on hover) or ask it to remove them.
+- **Play:** chess with Stockfish choosing the moves (it reads the board, or the move list, and plays by dragging pieces), and pieces on the Sightgeist piano from a MIDI file.
 - **Look things up:** web search through Exa, answered from the results without touching your screen.
-- **Remember:** long-term memory on your Mac (SQLite). Facts are saved in the background after a reply and recalled in parallel with routing, so memory adds no delay.
+- **Remember:** long-term memory on your computer (SQLite), shared with your phone and the web chat when you sign in. Facts are saved in the background after a reply and recalled in parallel with routing, so memory adds no delay.
 - **Connect your apps:** Gmail, Google Calendar and Drive, Outlook, Apple Calendar, GitHub, Dropbox, Notion, Slack and LinkedIn, from the Connections page. Tokens stay on your computer.
   > **Google shows "Google hasn't verified this app".** Verification for Gmail and Drive access takes weeks, so click **Advanced → Go to Sightgeist** to continue. Sightgeist only reads; see the [privacy policy](https://sightgeist.wingit.tech/privacy).
 - **Dictate anywhere:** hold **⌥ Space** (Alt+Space on Windows) in any text field, speak, let go. Sarvam Dictate removes fillers and self-corrections and types the clean text; Hinglish comes out in English letters.
@@ -90,12 +111,12 @@ Speech is checked with a round trip: Bulbul speaks a sentence in each language a
 
 | Sarvam product | Role | Where in the code |
 |---|---|---|
-| **Sarvam 105B** | The agent in Persistent mode, and memory extraction | [`sarvam.py` chat()](core/src/sightgeist_core/sarvam.py#L62), used by [`agent.py`](core/src/sightgeist_core/agent.py) |
-| **Sarvam Prism** | One call per turn routes everything: speak or write? draw? needs to see pixels? needs reasoning? multi-step? It also guards against replies that claim actions never taken | [`sarvam.py` (/v2/systemone)](core/src/sightgeist_core/sarvam.py#L85), `plan()` in [`agent.py`](core/src/sightgeist_core/agent.py) |
-| **Token Factory** (DeepSeek V4.1 Flash) | Computer mode's step-by-step actions (picks each click, keystroke and batch of steps, thinking only when a step gets stuck) and its **planner** | [`sarvam.py` ACT_MODEL](core/src/sightgeist_core/sarvam.py#L30), used by [`agent.py`](core/src/sightgeist_core/agent.py) |
-| **Token Factory** (GLM-5.3 Flash) | Vision, only when the Accessibility tree isn't enough | [`vision.py`](core/src/sightgeist_core/vision.py#L75) |
-| **Saaras v4** | Speech to text, with language detection: tap the mic and speak in any of 11 languages | [`sarvam.py` stt()](core/src/sightgeist_core/sarvam.py#L95), mic in [`voice.ts`](app/src/voice.ts) |
-| **Bulbul v4** | Text to speech: spoken replies in the language you used | [`sarvam.py` tts()](core/src/sightgeist_core/sarvam.py#L104) |
+| **Sarvam 105B** | The agent in Persistent mode, and memory extraction | [`sarvam.py` chat()](core/src/sightgeist_core/sarvam.py#L104), used by [`agent.py`](core/src/sightgeist_core/agent.py) |
+| **Sarvam Prism** | One call per turn routes everything: speak or write? draw? needs to see pixels? needs reasoning? multi-step? It also guards against replies that claim actions never taken | [`sarvam.py` decide() (/v2/systemone)](core/src/sightgeist_core/sarvam.py#L143), `plan()` in [`agent.py`](core/src/sightgeist_core/agent.py) |
+| **Token Factory** (DeepSeek V4.1 Flash) | Computer mode's step-by-step actions (picks each click, keystroke and batch of steps, thinking only when a step gets stuck) and its **planner** | [`sarvam.py` ACT_MODEL](core/src/sightgeist_core/sarvam.py#L32), used by [`agent.py`](core/src/sightgeist_core/agent.py) |
+| **Token Factory** (GLM-5.3 Flash) | Vision, only when the Accessibility tree isn't enough | [`vision.py`](core/src/sightgeist_core/vision.py#L47) |
+| **Saaras v4** | Speech to text, with language detection: tap the mic and speak in any of 11 languages | [`sarvam.py` stt()](core/src/sightgeist_core/sarvam.py#L153), mic in [`voice.ts`](app/src/voice.ts) |
+| **Bulbul v4 Flash** | Text to speech: spoken replies in the language you used | [`sarvam.py` tts()](core/src/sightgeist_core/sarvam.py#L263) |
 
 ### big.LITTLE agents
 
@@ -121,8 +142,10 @@ The executor (goldfish) only sees the current task, the screen and recent turns.
 └───────────────────────────────────────────────────────┘
 ```
 
-- `app/`: the Tauri v2 app. `bar` is the pill and chat. `overlay` is a full-screen transparent window for everything drawn.
+- `app/`: the Tauri v2 desktop app for macOS and Windows. `bar` is the pill and chat. `overlay` is a full-screen transparent window for everything drawn.
 - `core/`: the Python agent. The app starts and stops it automatically.
+- `phone/`: the Android app (Tauri mobile), with notifications and calls.
+- `site/`: the Cloudflare Worker behind [sightgeist.wingit.tech](https://sightgeist.wingit.tech): the website, the [web chat](https://sightgeist.wingit.tech/app), sign-in and sync between devices.
 
 ## Running it
 
@@ -162,7 +185,7 @@ Close any running copy from `target\release` to release the file lock. With app 
 
 ## Privacy
 
-- Memory and settings stay in `~/.sightgeist/` on your Mac.
+- Memory and settings stay in `~/.sightgeist/` on your computer. If you sign in, your chats and memory sync to your Sightgeist account so your phone and the web chat share them ([privacy policy](https://sightgeist.wingit.tech/privacy)).
 - Your requests, the Accessibility text of the front app and a few recalled memories go to Sarvam's API. A screenshot is sent only when vision is needed, with Sightgeist's own notes hidden.
 - Search queries go to Exa.
 
