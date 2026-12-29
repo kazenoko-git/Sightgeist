@@ -19,6 +19,13 @@
   #stage { display: grid; place-items: center; }
   #now { font-size: 64px; font-weight: 700; letter-spacing: -1px; min-height: 80px; color: var(--cv);
          transition: opacity .3s; text-shadow: 0 0 40px rgba(255,138,61,.35); }
+  /* the notes already played rise above the current one and fade out */
+  #trail { height: 260px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+           overflow: hidden; -webkit-mask-image: linear-gradient(transparent, #000 85%); mask-image: linear-gradient(transparent, #000 85%); }
+  #trail span { font-size: 26px; font-weight: 600; line-height: 34px; color: var(--fg); opacity: .45;
+                font-variant-numeric: tabular-nums; animation: rise .18s ease-out; }
+  @keyframes rise { from { transform: translateY(34px); opacity: 0; } }
+  @media (max-height: 640px) { #trail { height: 120px; } }
   #count { opacity: .5; margin-top: 6px; font-variant-numeric: tabular-nums; }
   #keys { position: relative; height: 210px; margin: 0 16px 22px; }
   .k { position: absolute; top: 0; border-radius: 0 0 6px 6px; transition: background .06s, box-shadow .06s; }
@@ -36,7 +43,7 @@
   <img src="/icon.png" alt="" /><b>Sightgeist piano</b>
   <span class="hint">Keys 1–0, Q–P, A–L, Z–M play three octaves · ← → move the octaves · Sightgeist plays it with burst</span>
 </header>
-<div id="stage"><div style="text-align:center"><div id="now">♪</div><div id="count">0 notes</div></div></div>
+<div id="stage"><div style="text-align:center"><div id="trail" aria-hidden="true"></div><div id="now">♪</div><div id="count">0 notes</div></div></div>
 <div id="keys"></div>
 <div style="position:fixed;bottom:4px;right:10px;font-size:11px;opacity:.35">Piano sound: Salamander Grand Piano by Alexander Holm (CC-BY 3.0)</div>
 <script>
@@ -128,7 +135,11 @@ function noteOff(n) { sounding[n]?.stop(); delete sounding[n]; els[n]?.classList
 // ---- input ----
 const down = {};  // physical key -> the note it started (so a later octave slide doesn't change it)
 let played = 0;
-const now = document.getElementById("now"), count = document.getElementById("count");
+const now = document.getElementById("now"), count = document.getElementById("count"), trail = document.getElementById("trail");
+function pushTrail(name) {  // the note that was current moves up into the trail; keep a short list
+  const el = document.createElement("span"); el.textContent = name; trail.append(el);
+  while (trail.childElementCount > 12) trail.firstElementChild.remove();
+}
 addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -144,6 +155,7 @@ addEventListener("keydown", (e) => {
   down[e.key.toLowerCase()] = n;
   noteOn(n);
   played++;
+  if (played > 1) pushTrail(now.textContent);
   now.textContent = NAMES[n % 12] + (Math.floor(n / 12) - 1);
   count.textContent = played + " notes";
 });
