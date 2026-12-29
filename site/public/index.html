@@ -124,7 +124,7 @@
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>
       </button>
       <input id="prompt" placeholder="Ask Sightgeist…" aria-label="Ask Sightgeist">
-      <span class="mic" title="Voice works in the Mac app">
+      <span class="mic" title="Voice works in the desktop app">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5"/></svg>
       </span>
     </form>
@@ -164,7 +164,7 @@ const ARCH = `<svg viewBox="0 0 400 300" font-family="-apple-system,sans-serif" 
 // Scripted replies: [keywords, notes (each note is HTML), cursor action?]
 const SCRIPT = [
   { id: "hi", chip: "👋 Who are you?", keys: ["who", "what are you", "hello", "hi", "hey", "introduce"],
-    notes: [`<p>Hi, I'm <b>Sightgeist</b> 👁️</p><p>On your Mac I live in a small pill like the one below. I can <b>see your screen</b>, <b>click and type for you</b>, and <b>draw my answers</b> right where you're looking, as notes like this one.</p><p>This page is a scripted demo, so I can't see your screen here. Ask me <i>what I can do</i>, for a <i>demo</i>, about my <i>two modes</i>, <i>how I work</i>, or <i>how to install me</i>.</p>`] },
+    notes: [`<p>Hi, I'm <b>Sightgeist</b> 👁️</p><p>On your Mac or Windows PC I live in a small pill like the one below. I can <b>see your screen</b>, <b>click and type for you</b>, and <b>draw my answers</b> right where you're looking, as notes like this one.</p><p>This page is a scripted demo, so I can't see your screen here. Ask me <i>what I can do</i>, for a <i>demo</i>, about my <i>two modes</i>, <i>how I work</i>, or <i>how to install me</i>.</p>`] },
   { id: "demo", chip: "▶️ Show me a demo", keys: ["demo", "show", "video", "watch", "example"],
     cursor: { to: "#notes", label: "Play demo" },
     notes: [`<p>Here I am on a real Mac: opening chess.com and finding the bots, then switching between my two modes.</p><video src="demo.mp4?v=2" poster="poster.jpg" controls autoplay muted loop playsinline></video>`] },
