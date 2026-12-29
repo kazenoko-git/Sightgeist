@@ -62,7 +62,8 @@ class Watchers:
             if self.off:
                 continue
             try:
-                b64, _ = await asyncio.to_thread(vision.capture, None, self.screen_size())
+                # compared here first; checked for secrets only if it is going to be sent
+                b64, _ = await asyncio.to_thread(vision.capture, None, self.screen_size(), False)
             except vision.NoScreenRecording:
                 self.off = True
                 continue
@@ -77,6 +78,8 @@ class Watchers:
             if now - self._said_at < 8:  # describe at most every 8 s, so it never crowds the main agent
                 continue
             self._last, self._said_at = tiny, now
+            if vision.guard and await asyncio.to_thread(vision.guard):
+                continue  # a password or key is showing: this picture goes nowhere
             try:
                 text = await self._describe(b64)
             except Exception as e:

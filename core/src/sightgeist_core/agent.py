@@ -374,9 +374,7 @@ class Agent:
         self.marks: dict[str, dict] = {}  # what is on screen right now, by id
         self.screen = Screen()
         self._last_screen = ""  # the element list last shown to the model, for the screenshot guard
-        from . import safety
-        vision.guard = lambda: safety.secret_window(self.screen.app_name or "",
-                                                    getattr(self.screen, "window_title", "") or "", self._last_screen)
+        vision.guard = self._secret_on_screen
         self._opened_this_turn: dict[str, bool] = {}
         from .watchers import Watchers
         self.watchers = Watchers(sarvam, lambda: self.screen_size)  # helpers that only watch and understand
@@ -397,6 +395,19 @@ class Agent:
         self._last_actions: list[dict] = []
         self._undo: list[tuple[str, str]] = []  # (kind, detail), newest last
         self._steps: list[str] = []
+
+    def _secret_on_screen(self) -> str | None:
+        """The screenshot guard. It reads what is in front now: the watcher takes pictures between
+        turns, when the agent's last snapshot can be of another window."""
+        from . import safety
+        try:
+            w, h = self.screen_size
+            now = type(self.screen)()  # its own reading: the agent's element ids must not move
+            text = now.snapshot(w, h)
+        except Exception as e:
+            log.debug("guard snapshot failed: %s", e)
+            now, text = self.screen, self._last_screen
+        return safety.secret_window(now.app_name or "", getattr(now, "window_title", "") or "", text)
 
     def _last_request(self) -> str:
         for t in reversed(self.turns):

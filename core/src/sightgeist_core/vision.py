@@ -49,10 +49,11 @@ MAX_SIDE = 1280  # px; enough detail, few tokens
 _POINT = re.compile(r"\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*\)")
 
 
-def capture(region: tuple[float, float, float, float] | None,
-            screen_size: tuple[float, float]) -> tuple[str, tuple[float, float, float]]:
-    """Screenshot (region in points, or the whole main screen) → (base64 JPEG, (origin_x, origin_y, points per pixel))."""
-    why = guard() if guard else None
+def capture(region: tuple[float, float, float, float] | None, screen_size: tuple[float, float],
+            check: bool = True) -> tuple[str, tuple[float, float, float]]:
+    """Screenshot (region in points, or the whole main screen) → (base64 JPEG, (origin_x, origin_y, points per pixel)).
+    check=False only for a picture that stays on this computer."""
+    why = guard() if guard and check else None
     if why:
         raise SecretOnScreen(why)
     if sys.platform == "win32":
