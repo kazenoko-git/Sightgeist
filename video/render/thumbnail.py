@@ -47,6 +47,7 @@ def local(route):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--play", action="store_true", help="Add the white ghost cursor clicking play")
     mode.add_argument("--minimal", action="store_true", help="Render the flat listening ghost covers")
     mode.add_argument("--control", action="store_true", help="Render computer control covers")
     mode.add_argument("--actions", action="store_true", help="Render the chess, study and reminder covers")
@@ -54,9 +55,9 @@ if __name__ == "__main__":
     mode.add_argument("--bold", action="store_true", help="Render the cursor covers separately")
     args = parser.parse_args()
     variant = "-hello" if args.hello else "-bold" if args.bold else ""
-    if args.minimal:
+    if args.minimal or args.play:
         variant = "-minimal"
-    peaks = [] if args.hello or args.minimal else prepare(args.control)
+    peaks = [] if args.hello or args.minimal or args.play else prepare(args.control)
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--force-color-profile=srgb"])
         for portrait in (False, True):
@@ -65,6 +66,8 @@ if __name__ == "__main__":
             page.route("**/*", local)
             suffix = "-vertical" if portrait else ""
             template, designs = variant, ("",)
+            if args.play:
+                designs = ("play",)
             if args.actions:
                 template, designs = "-actions", ("chess", "study", "reminder")
             if args.control:
@@ -74,7 +77,7 @@ if __name__ == "__main__":
                 page.evaluate("compose", dict(w=w, h=h, peaks=peaks, design=design))
                 label = f"-{design}" if design else variant
                 output = BUILD / f"sightgeist-thumbnail{label}{suffix}"
-                if args.minimal:
+                if args.minimal or args.play:
                     page.screenshot(path=output.with_suffix(".png"))
                 else:
                     page.screenshot(path=output.with_suffix(".jpg"), quality=96)

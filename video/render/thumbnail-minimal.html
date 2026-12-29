@@ -10,15 +10,40 @@ body {margin:0;height:100vh;display:grid;place-items:center;background:#181b38;c
   border:3px solid #484b65;border-radius:90px;padding:25px 46px;background:#20233f}
 .dot {width:24px;height:24px;border-radius:50%;background:#74db99}
 @media (orientation:portrait) { .ghost-mark {width:592px} }
+body:has(#play) {position:relative;left:-60px}
+#play {position:absolute;left:50%;top:50%;width:540px;height:0;transform:translateX(-50%)}
+#button {position:absolute;width:158px;left:425px;top:-64px;border:10px solid #181b38;border-radius:50%}
+#cursor {position:absolute;left:527px;top:34px;width:215px}
+#cursor .body {fill:#fff;stroke:#181b38;stroke-width:1.1;stroke-linejoin:round}
+#cursor .eyes circle:nth-child(odd) {stroke:#dadbe5;stroke-width:.32}
+#cursor .eyes circle.pupil {stroke:none;fill:#181b38}
+@media (orientation:portrait) { #play {transform:translateX(-50%) scale(1.09)} body:has(#play) {position:relative;left:-72px} }
 </style>
 <script src="lib.js"></script>
 <body>
 <script>
-async function compose() {
+async function compose({design}) {
   await loadKit();
   document.body.insertAdjacentHTML("beforeend",GHOST_HTML(KIT.mark));
   document.querySelector(".exit").remove();
   document.querySelector(".what").textContent="Listening";
+  if (design==="play") {
+    // The main ghost watches the smaller cursor reach for play.
+    document.querySelectorAll(".ghost-mark circle").forEach((c,i)=>{
+      if (i%4) c.setAttribute("transform","translate(-.5 .85)");
+    });
+    document.body.insertAdjacentHTML("beforeend",`<div id="play">
+      <svg id="button" viewBox="0 0 100 100">
+        <circle cx="50" cy="50" r="50" fill="#ff8a3d"/>
+        <path d="M39 28L73 50 39 72Z" fill="#181b38" stroke="#181b38" stroke-width="5" stroke-linejoin="round"/>
+      </svg>${KIT.cursor}</div>`);
+    const cursor = document.querySelector("#cursor");
+    cursor.hidden = false;
+    const eyes = cursor.querySelector(".eyes");
+    for (const [x,y] of [[10.7,14.35],[16.7,15.75]]) {
+      eyes.insertAdjacentHTML("beforeend",`<circle class="pupil" cx="${x}" cy="${y}" r=".82"/>`);
+    }
+  }
   await document.fonts.ready;
 }
 </script>
