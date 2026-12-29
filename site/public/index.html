@@ -348,9 +348,14 @@ input.focus();
 </script>
 <script>
   { const ua = navigator.userAgent, d = document.getElementById("download");
-    d.textContent = /Windows/.test(ua) ? "Download for Windows" : /Mac/.test(ua) ? "Download for Mac" : "Download";
-    // v0.4 is Mac-only for now: Windows still gets v0.3
-    if (/Windows/.test(ua)) d.href = "https://github.com/kazenoko-git/Sightgeist/releases/tag/v0.3"; }
+    const phone = /iPhone|iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
+    d.textContent = /Android/.test(ua) ? "Get the Android app" : phone ? "Open the web app"
+      : /Windows/.test(ua) ? "Download for Windows" : /Mac/.test(ua) ? "Download for Mac" : "Download";
+    // v0.4 is Mac-only for now: Windows still gets v0.3. The Android app is on the v0.4 release;
+    // an iPhone has no app, so it gets the web chat.
+    if (/Windows/.test(ua)) d.href = "https://github.com/kazenoko-git/Sightgeist/releases/tag/v0.3";
+    if (phone && !/Android/.test(ua)) { d.href = "/app"; d.removeAttribute("target"); d.title = "Sightgeist's chat in your browser"; }
+    if (/Android/.test(ua)) d.title = "Sightgeist_0.4.0_android.apk on the v0.4 release"; }
 </script>
 <p style="text-align:center;font-size:13px;opacity:.5;margin:32px 0"><a href="/privacy" style="color:inherit">Privacy</a> · <a href="/terms" style="color:inherit">Terms</a></p>
 </body>
