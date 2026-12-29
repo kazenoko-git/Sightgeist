@@ -25,6 +25,7 @@ from pathlib import Path
 import sys
 import base64
 import logging
+import re
 
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -39,6 +40,11 @@ app = FastAPI(title="Sightgeist core")
 sarvam = Sarvam()
 agent = Agent(sarvam)
 
+
+
+def _voice(name) -> str | None:
+    """A Bulbul speaker id from Settings, or None for the default voice."""
+    return name if isinstance(name, str) and re.fullmatch(r"[a-z]+_[a-z]+_[a-z]+", name) else None
 
 
 def _echo(heard: str, agent) -> bool:
@@ -173,6 +179,7 @@ async def ws(socket: WebSocket) -> None:
             mode = msg.get("mode", "cv")
             try:
                 if msg["type"] == "hello":
+                    agent.voice = _voice(msg.get("voice"))
                     if not watcher:  # proactive Persistent mode: check in the background while connected
                         from . import proactive
                         watcher.append(asyncio.create_task(proactive.run(emit, sarvam.chat, agent.said_unprompted)))
@@ -220,6 +227,8 @@ async def ws(socket: WebSocket) -> None:
                                 out[f] = False
                         return out
                     await emit({"type": "folders", "ok": await asyncio.to_thread(touch)})
+                elif msg["type"] == "voice":  # picked in Settings
+                    agent.voice = _voice(msg.get("speaker"))
                 elif msg["type"] == "settings":
                     await emit(_settings())
                 elif msg["type"] in ("sign_in", "sign_out"):  # the Sightgeist account

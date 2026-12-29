@@ -903,7 +903,7 @@ const send = connectCore((e) => {
 }, (up, sendNow) => {
   if (up) {
     delete body.dataset.offline;
-    sendNow({ type: "hello", screen: [screen.width, screen.height] });
+    sendNow({ type: "hello", screen: [screen.width, screen.height], voice: localStorage.getItem("voice") });
     reportBox();
     sendNow({ type: "connections" }); // a request made before the link was up was dropped
     if (!everUp && (localStorage.getItem("tour") !== "done" || localStorage.getItem("tourResume"))) {
@@ -1369,6 +1369,13 @@ input.focus();
 
 /* Call voice: Bulbul (default) or Voice Agents with the agent's ids. Kept in this window's storage. */
 {
+  const voicePick = document.getElementById("voice-pick") as HTMLSelectElement;
+  voicePick.value = localStorage.getItem("voice") || "shubh_enhi_ads";
+  voicePick.addEventListener("change", () => {
+    localStorage.setItem("voice", voicePick.value);
+    if (send({ type: "voice", speaker: voicePick.value }))
+      send({ type: "say", text: "Hi, this is how I'll sound." });
+  });
   const engine = document.getElementById("call-engine") as HTMLSelectElement;
   const box = document.getElementById("va-ids") as HTMLElement;
   const f = { org_id: "va-org", workspace_id: "va-ws", app_id: "va-app" } as const;

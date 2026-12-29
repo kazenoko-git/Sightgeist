@@ -369,6 +369,7 @@ class Agent:
         self.turns: list[list[dict]] = []
         self.prefs = prefs.load()
         self.screen_size = (1512, 982)
+        self.voice: str | None = None  # the Bulbul speaker picked in Settings (None: the default)
         self._seq = 0
         self.marks: dict[str, dict] = {}  # what is on screen right now, by id
         self.screen = Screen()
@@ -1221,7 +1222,7 @@ class Agent:
         first plays as soon as it's ready (the app queues the rest), so a long reply starts
         speaking in about the time a short one takes."""
         parts = _sentences(text)
-        jobs = [asyncio.create_task(self.sarvam.tts(p, lang)) for p in parts]
+        jobs = [asyncio.create_task(self.sarvam.tts(p, lang, self.voice)) for p in parts]
         try:
             for i, job in enumerate(jobs):
                 await emit({"type": "speak", "audio": await job, "format": "wav",
