@@ -30,7 +30,7 @@ Sightgeist is an AI assistant at the edge of your screen. Ask it something and i
 
 ### Background jobs on Sarvam Managed Agents
 
-Work that doesn't need your screen (research, comparisons, reports, number-crunching, making a PDF or spreadsheet) goes to a **"Sightgeist Background" agent hosted on [Sarvam Managed Agents](https://docs.sarvam.ai/managed-agents/overview)**, with web search and a code sandbox. Sightgeist decides this by itself. The agent is created and deployed on **your own Sarvam account** the first time, with your key, through the official `sarvam-managed-agents` SDK ([`core/src/sightgeist_core/background.py`](core/src/sightgeist_core/background.py)). You keep using Sightgeist while it works. The answer arrives as a message, files land in `~/Downloads/Sightgeist`, and if you're signed in, your phone gets it too. Example: "Compare the 3 best laptops under ₹80,000 and make me a PDF" returned a 2-page PDF in about a minute.
+Work that doesn't need your screen (research, comparisons, reports, number-crunching, making a PDF or spreadsheet) goes to a **"Sightgeist Background" agent hosted on [Sarvam Managed Agents](https://docs.sarvam.ai/managed-agents/overview)**, with web search and a code sandbox. Sightgeist decides this by itself. If you're signed in, research and write-ups run on Sightgeist's own servers instead (DeepSeek V4.1 Flash with web search, far cheaper on credit), and only jobs that need files or code go to Sarvam; **Settings › Background tasks** can fix it either way. The agent is created and deployed on **your own Sarvam account** the first time, with your key, through the official `sarvam-managed-agents` SDK ([`core/src/sightgeist_core/background.py`](core/src/sightgeist_core/background.py)). You keep using Sightgeist while it works. The answer arrives as a message, files land in `~/Downloads/Sightgeist`, and if you're signed in, your phone gets it too. Example: "Compare the 3 best laptops under ₹80,000 and make me a PDF" returned a 2-page PDF in about a minute.
 
 
 ### Dubbing with Sarvam Content Studio
@@ -64,7 +64,7 @@ Switch between them whenever you like. Both modes share the same conversation an
 - **Connect your apps:** Gmail, Google Calendar and Drive, Outlook, Apple Calendar, GitHub, Dropbox, Notion, Slack and LinkedIn, from the Connections page. Tokens stay on your computer.
   > **Google shows "Google hasn't verified this app".** Verification for Gmail and Drive access takes weeks, so click **Advanced → Go to Sightgeist** to continue. Sightgeist only reads; see the [privacy policy](https://sightgeist.wingit.tech/privacy).
 - **Dictate anywhere:** hold **⌥ Space** (Alt+Space on Windows) in any text field, speak, let go. Sarvam Dictate removes fillers and self-corrections and types the clean text; Hinglish comes out in English letters.
-- **Stay safe:** asks before sending, buying or deleting. It won't quit apps or touch System Settings and password managers unless you ask. It catches repeated actions and actions that changed nothing.
+- **Stay safe:** asks before sending, buying or deleting. It won't quit apps or touch System Settings and password managers unless you ask. It catches repeated actions and actions that changed nothing. Keys, tokens and passwords are hidden from everything sent to a model, a window showing one is never screenshotted, and Sightgeist never types or remembers one ([`safety.py`](core/src/sightgeist_core/safety.py)).
 
 ## Indian languages
 
