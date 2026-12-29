@@ -231,7 +231,7 @@ const TB_ICONS = {
 function taskbar11({ dark = true, time = "2:31 PM", date = "29-12-2026", apps = ["taskview", "files", "browser", "store"], running = [], active = null, weather = "24°C", sky = "Haze" } = {}) {
   const fg = dark ? "#fff" : "#1b1b1b";
   const bar = h("div", { class: "win-taskbar", style: { position: "absolute", left: 0, bottom: 0, width: W + "px", height: "48px", zIndex: 40,
-    background: dark ? "rgba(32,32,34,.82)" : "rgba(238,240,244,.84)", backdropFilter: "blur(40px) saturate(1.6)",
+    background: dark ? "#202024" : "#eceef2",   // solid: a backdrop-filter inside a filtered or transformed layer drops out on some frames
     borderTop: dark ? "1px solid rgba(255,255,255,.07)" : "1px solid rgba(0,0,0,.07)", font: `12px ${WFONT}`, color: fg } });
   const left = h("div", { style: { position: "absolute", left: "10px", top: 0, height: "48px", display: "flex", alignItems: "center", gap: "8px" } });
   left.innerHTML = `<svg width="26" height="20" viewBox="0 0 26 20"><circle cx="17" cy="7" r="5" fill="#ffc83d"/><path d="M6 18a5 5 0 0 1 .6-9.9A6.5 6.5 0 0 1 19 9.5a4.3 4.3 0 0 1 .4 8.5z" fill="${dark ? "#d7dde8" : "#9aa6b8"}"/></svg>

@@ -417,7 +417,7 @@ const WIN_LOGO = `<svg width="20" height="20" viewBox="0 0 20 20"><rect x="0" y=
 function winTaskbar({ dark = false, time = "1:12 PM", date = "29-12-2026", apps = ["browser", "files"], activeApp = "browser" } = {}) {
   const fg = dark ? "#fff" : "#1b1b1b";
   const bar = h("div", { class: "win-taskbar", style: { position: "absolute", left: 0, bottom: 0, width: W + "px", height: "48px", zIndex: 40,
-    background: dark ? "rgba(32,32,32,.86)" : "rgba(243,243,243,.86)", backdropFilter: "blur(30px) saturate(1.4)",
+    background: dark ? "#202020" : "#f1f1f1",   // solid, see taskbar11
     borderTop: dark ? "1px solid rgba(255,255,255,.08)" : "1px solid rgba(0,0,0,.08)", display: "flex", alignItems: "center", justifyContent: "center",
     font: "12px 'Segoe UI', -apple-system, sans-serif", color: fg } });
   const mid = h("div", { style: { display: "flex", gap: "4px", alignItems: "center" } });
