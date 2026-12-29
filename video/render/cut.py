@@ -89,6 +89,7 @@ def captions(segs, out: Path):
     english = [(s, e, en or t) for s, e, t, en, sg in rows0]   # a line said in English is its own translation
     for name, rows in (("", said), (".en", english)):
         rows.sort()
+        rows = [(s, min(e, rows[i + 1][0] - .02) if i + 1 < len(rows) else e, t) for i, (s, e, t) in enumerate(rows)]   # no overlaps
         p = out.with_name(out.stem + name + ".srt")
         p.write_text("".join(f"{i}\n{srt_time(s)} --> {srt_time(e)}\n{t}\n\n" for i, (s, e, t) in enumerate(rows, 1)), encoding="utf-8")
         print(f"wrote {p} ({len(rows)} captions)")
