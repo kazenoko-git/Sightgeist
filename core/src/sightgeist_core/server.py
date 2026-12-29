@@ -197,6 +197,8 @@ async def ws(socket: WebSocket) -> None:
                         from .config import save_key
                         save_key("SARVAM_API_KEY", key)
                         sarvam.keys.reset()
+                        from . import account
+                        account.share_key(key)
                     await emit({"type": "key_saved"} if sarvam.keys.has_any() else {"type": "need_key"})
                 elif msg["type"] == "ask_folders":
                     # Touch each folder once now, so macOS asks for Downloads / Desktop / Documents
@@ -374,18 +376,25 @@ async def ws(socket: WebSocket) -> None:
 
 
 async def _use_account_key() -> None:
-    """No key on this computer yet: use the one saved on the account."""
-    if sarvam.keys.has_any():
-        return
+    """Just signed in. No key on this computer yet: use the one saved on the account. A key
+    pasted here and none on the account: save it there, so other devices use it."""
     from . import account
+    from .config import USER_ENV
     try:
+        if sarvam.keys.has_any():
+            # only a key the user pasted in the app (saved in ~/.sightgeist/.env), never one from elsewhere
+            lines = USER_ENV.read_text().splitlines() if USER_ENV.exists() else []
+            pasted = next((l.split("=", 1)[1].strip() for l in lines if l.startswith("SARVAM_API_KEY=")), "")
+            if pasted and not (await account._call("GET", "/api/me") or {}).get("key"):
+                await account._call("POST", "/api/key", json={"key": pasted})
+            return
         r = await account._call("GET", "/api/key") or {}
         if r.get("key"):
             from .config import save_key
             save_key("SARVAM_API_KEY", r["key"])
             sarvam.keys.reset()
     except Exception as e:
-        log.warning("couldn't fetch the account's key: %s", e)
+        log.warning("couldn't sync the Sarvam key with the account: %s", type(e).__name__)
 
 
 def _settings() -> dict:

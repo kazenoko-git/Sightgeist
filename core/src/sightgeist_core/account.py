@@ -168,6 +168,13 @@ def share_nudge(title: str, text: str, actions: list | None = None) -> None:
                                                   "meta": {"title": title, "actions": actions or []}}))
 
 
+def share_key(key: str) -> None:
+    """A Sarvam key pasted on this computer goes on the account too (the site checks it and
+    keeps it encrypted), so the user's other devices use it without pasting it again."""
+    if signed_in() and key:
+        _bg(_call("POST", "/api/key", json={"key": key}))
+
+
 def share_fact(text: str) -> None:
     if signed_in() and text:
         _bg(_call("POST", "/api/facts", json={"facts": [text]}))
