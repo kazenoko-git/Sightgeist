@@ -135,6 +135,7 @@ async def about(sarvam, images: list[str], request: str) -> str:
         f"The user attached {'this picture' if len(images) == 1 else 'these pictures'} to the message: \"{request}\"\n"
         "Describe what's relevant to it precisely: all readable text, numbers, names, errors, code, and what the "
         "picture is (screenshot of which app, photo of what). If the message asks a question about it, answer it. "
+        'Name an app only from what the picture shows (its title bar, logo or name), never from a word in its text. A screen with a white ghost logo or the word "Sightgeist" is Sightgeist itself (this assistant), even when it mentions other products such as Sarvam Cowork. '
         "Under 250 words."}]
     content += [{"type": "image_url", "image_url": {"url": u}} for u in images[:4]]
     for _ in range(2):

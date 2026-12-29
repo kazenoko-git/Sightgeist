@@ -149,6 +149,7 @@ ${known.length ? "What you know about the user:\n- " + known.map((f) => f.text).
 async function readPictures(key, images, request) {
   const content = [{ type: "text", text: `The user attached ${images.length > 1 ? "these pictures" : "this picture"} to the message: "${request}"\n` +
     "Describe what's relevant to it precisely: all readable text, numbers, names, errors, and what the picture is. " +
+    "Name an app only from what the picture shows (its title bar, logo or name), never from a word in its text. A screen with a white ghost logo or the word \"Sightgeist\" is Sightgeist itself (this assistant), even when it mentions other products such as Sarvam Cowork. " +
     "If the message asks a question about it, answer it. Under 250 words." },
     ...images.map((url) => ({ type: "image_url", image_url: { url } }))];
   const r = await fetch(SARVAM, { method: "POST", headers: { "content-type": "application/json", "api-subscription-key": key },
