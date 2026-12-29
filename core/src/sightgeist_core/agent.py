@@ -860,6 +860,9 @@ class Agent:
             f"play_midi to play a piece itself on the Sightgeist piano from a .mid file).\n\nUser request: {request}\n\n"
             f"Screen now:\n{screen[:6000]}\n"
             + (f"\nWhat happened so far (it got stuck):\n{progress}\n" if progress else "")
+            + (f"\nWrite the restatement and the steps in {NAMES.get(detect(request), 'the request\'s language')}, in its own "
+               "script (the user sees each step), keeping app names, site names and search words as they are.\n"
+               if detect(request) != "en-IN" else "")
             + "\nFirst restate in one line what the user actually wants. Then give at most 6 short numbered steps, "
               "each one action. Prefer direct routes: open_url with a search URL (e.g. youtube.com/results?search_query=...) "
               "over typing into pages, web_search for lookups, system_info for specs, open_app to switch apps "
