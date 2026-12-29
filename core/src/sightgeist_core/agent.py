@@ -30,7 +30,7 @@ else:  # Linux: chat, voice and opening apps work; computer control not yet
     from .desktop_stub import Screen, actions, vision
 from .config import STATE_DIR
 from .language import NAMES, detect
-from .sarvam import ACT_MODEL, Sarvam
+from .sarvam import ACT_MODEL, Sarvam, SarvamError
 
 log = logging.getLogger(__name__)
 
@@ -1253,11 +1253,17 @@ class Agent:
         """Read aloud sentence by sentence: every sentence's audio is requested at once and the
         first plays as soon as it's ready (the app queues the rest), so a long reply starts
         speaking in about the time a short one takes."""
-        parts = _sentences(text)
+        # A piece with no letters ("✓", "…", a lone "।") is refused by Sarvam's TTS: skip it.
+        parts = [p for p in _sentences(text) if any(c.isalpha() for c in p)]
         jobs = [asyncio.create_task(self.sarvam.tts(p, lang, self.voice)) for p in parts]
         try:
             for i, job in enumerate(jobs):
-                await emit({"type": "speak", "audio": await job, "format": "wav",
+                try:
+                    audio = await job
+                except SarvamError as e:  # one sentence that can't be read aloud mustn't fail the turn
+                    log.warning("couldn't speak a sentence (%s): %r", e, parts[i][:60])
+                    continue
+                await emit({"type": "speak", "audio": audio, "format": "wav",
                             "queue": i > 0, "last": i == len(jobs) - 1})
         finally:
             for j in jobs:
