@@ -8,11 +8,11 @@ const Q1 = SG.voices["s-q1"], Q3 = SG.voices["s-q3"], OK = SG.voices["s-ok"];
 const NOTES = [  // out/student/events.json, turn 1's draw events
   { id: "n1", x: 1170, y: 250, w: 350 }, { id: "n2", x: 1170, y: 370, w: 350 }, { id: "n3", x: 1170, y: 490, w: 350 }, { id: "n4", x: 380, y: 670, w: 760 }];
 const T = { mic: .35, ask: .6 };
-T.think = T.ask + Q1.dur + .15; T.draw = T.think + .7; T.r1 = T.draw + .15; T.r1end = T.r1 + S1.clips[0].dur;
-T.open = T.r1end + .35; T.call = T.open + .75; T.conn = T.call + .5;
-T.q3 = T.conn + .35; T.think3 = T.q3 + Q3.dur + .1; T.r7 = T.think3 + .45; T.r7end = T.r7 + S3.clips[0].dur;
-T.ok = T.r7end + .3;
-const DUR = T.ok + OK.dur + .6;
+T.think = T.ask + Q1.dur + .1; T.draw = T.think + .55; T.r1 = T.draw + .15; T.r1end = T.r1 + S1.clips[0].dur;
+T.open = T.r1end + .25; T.call = T.open + .65; T.conn = T.call + .4;
+T.q3 = T.conn + .25; T.think3 = T.q3 + Q3.dur + .1; T.r7 = T.think3 + .35; T.r7end = T.r7 + S3.clips[0].dur;
+T.ok = T.r7end + .25;
+const DUR = T.ok + OK.dur + .5;
 const CX = W / 2 - 210, CY = 40, CW = 420, CH = 600;  // the pill opened upward, clear of the notes
 let L, sg, chat, ov, mouse, cap, tagS, tb, micAt, callAt, pillAt, room;
 
@@ -20,12 +20,12 @@ scene({
   dur: DUR,
   cues: [
     { at: 0, file: "sfx/room.wav", gain: -26, dur: DUR, fadein: .4 },
-    { at: T.mic, file: "sfx/click.wav", gain: -10 },
+    { at: T.mic, file: "sfx/click.wav", gain: -16 },
     { at: T.ask, file: Q1.file, voice: true },
-    { at: T.draw, file: "sfx/tone.wav", gain: -24 },
+    { at: T.draw, file: "sfx/tone.wav", gain: -28 },
     { at: T.r1, file: S1.clips[0].file, voice: true, sg: true },
-    { at: T.open, file: "sfx/click.wav", gain: -11 },
-    { at: T.call, file: "sfx/click.wav", gain: -9 },
+    { at: T.open, file: "sfx/click.wav", gain: -16 },
+    { at: T.call, file: "sfx/click.wav", gain: -15 },
     { at: T.q3, file: Q3.file, voice: true },
     { at: T.r7, file: S3.clips[0].file, voice: true, sg: true },
     { at: T.ok, file: OK.file, voice: true },
@@ -54,7 +54,7 @@ scene({
     micAt = micOf(sg);
     const pb = sg.root.querySelector("#prompt").getBoundingClientRect();
     pillAt = [pb.left + 120, pb.top + pb.height / 2];
-    cap = captions(root, { bottom: 60 });
+    cap = captions(root, { bottom: 138 });
     tagS = tag(root, "Kavya, 17", "Jaipur", "English", { y: 110 });
     // the night: a cool screen glow, a vignette
     root.append(h("div", { style: { position: "absolute", inset: 0, zIndex: 180, pointerEvents: "none", background: "radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(4,8,20,.55) 100%)" } }));
@@ -85,7 +85,11 @@ scene({
     // the camera reads the page and the notes, then settles on the call
     cam2(t, [[0, [1.25, W / 2 - 120, 330]], [T.think, [1.12, W / 2, 380]], [T.draw + .3, [1.0, W / 2, H / 2]], [T.r1 + 1.6, [1.0, W / 2, H / 2]], [T.r1end, [1.28, 1340, 420]],
       [T.open + .4, [1.12, W / 2 + 200, 450]], [T.q3 + 1, [1.08, W / 2 + 100, H / 2]], [T.ok, [1.1, W / 2 + 60, H / 2]], [DUR, [1.16, W / 2 + 60, H / 2 + 10]]], [[L, 1]]);
-    cap(t, [said(Q1, T.ask, .3), [T.r1, T.r1end + .3, "Here's the idea in four steps — I've put them on your screen next to the page.", ""],
+    // the call's own lines appear on the call screen; the .srt files still need them
+    if (!window.__callCaps) { window.__callCaps = 1; (window.__caps = window.__caps || []).push(
+      { a: T.q3 + .3, b: T.r7, text: Q3.text, en: Q3.english || "", sg: false },
+      { a: T.r7, b: T.r7end + .3, text: S3.replies[0].split(". ")[0] + ".", en: "", sg: true }); }
+    cap(t, [said(Q1, T.ask, .3), [T.r1, T.r1end + .3, "Here's the idea in four steps — I've put them on your screen next to the page.", "", "sg"],
       said(OK, T.ok, .5)]);  // on the call, the call screen shows its own captions
   },
 });

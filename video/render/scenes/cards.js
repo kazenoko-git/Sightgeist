@@ -1,17 +1,17 @@
 /* 5c. Two title cards in kinetic type: "Sightgeist can do ANYTHING you ask." (the word lands
  * on a hit), then "Even things you couldn't have expected." softly, into the kids' scenes. */
-const DUR = 6.2;
+const DUR = 5.5;
 const A = ["Sightgeist", "can", "do", "ANYTHING", "you", "ask."];
 const B = "Even things you couldn't have expected.";
-const HIT = 1.45, SWAP = 3.15;
+const HIT = 1.35, SWAP = 2.85;
 let wa, wb, glow, sweep, letters;
 
 scene({
   dur: DUR,
   cues: [
-    { at: 0, file: "sfx/whoosh.wav", gain: -20 },
-    { at: HIT - .03, file: "sfx/hit.wav", gain: -6 },
-    { at: SWAP - .25, file: "sfx/swoosh_low.wav", gain: -16 },
+    { at: .05, file: "sfx/whoosh.wav", gain: -24 },
+    { at: HIT - .03, file: "sfx/hit.wav", gain: -13 },
+    { at: SWAP - .25, file: "sfx/swoosh_low.wav", gain: -21 },
   ],
   build(root) {
     root.style.background = "#07070a";

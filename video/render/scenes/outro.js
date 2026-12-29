@@ -1,9 +1,9 @@
 /* 10. Into the ending. The student's call ends and the ghost floats free of it; the frame pulls
  * back into a wall of every screen in the video (frames of the rendered scenes, build/tiles),
  * the ghost sweeps across them, they fall away, and it lands over the download call to action. */
-const DUR = 10.0;
+const DUR = 8.2;
 const N = 12, COLS = 4, ROWS = 3, TW = 340, TH = TW * H / W, GAP = 22;
-const T = { free: .35, pull: 1.0, grid: 2.6, sweep: 2.4, away: 4.6, cta: 5.0 };
+const T = { free: .3, pull: .85, grid: 2.3, sweep: 2.1, away: 4.1, cta: 4.5 };
 let tiles, ghost, mark, cta, title, plats, url, small, bg, eyes, now = { x: -3, y: -2 };
 const slot = (i) => { const c = i % COLS, r = Math.floor(i / COLS);
   return [W / 2 + (c - (COLS - 1) / 2) * (TW + GAP), H / 2 + (r - (ROWS - 1) / 2) * (TH + GAP)]; };
@@ -12,11 +12,11 @@ const FIRST = 5;  // the tile the student's frame becomes (row 1, column 1)
 scene({
   dur: DUR,
   cues: [
-    { at: T.free - .05, file: "sfx/tone.wav", gain: -20 },
-    { at: T.pull - .1, file: "sfx/swoosh_low.wav", gain: -12 },
-    { at: T.sweep, file: "sfx/whoosh.wav", gain: -16 },
-    { at: T.away - .1, file: "sfx/riser.wav", gain: -18 },
-    { at: T.cta, file: "sfx/hit.wav", gain: -12 },
+    { at: T.free - .05, file: "sfx/tone.wav", gain: -26 },
+    { at: T.pull - .1, file: "sfx/swoosh_low.wav", gain: -18 },
+    { at: T.sweep, file: "sfx/whoosh.wav", gain: -22 },
+    { at: T.away - .1, file: "sfx/riser.wav", gain: -22 },
+    { at: T.cta, file: "sfx/hit.wav", gain: -17 },
   ],
   build(root) {
     bg = h("div", { style: { position: "absolute", inset: 0, background: "radial-gradient(1000px 640px at 50% 45%, #171821, #050507)" } });

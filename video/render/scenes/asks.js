@@ -16,15 +16,15 @@ scene({
   dur: DUR,
   cues: [
     { at: 0, file: "sfx/room.wav", gain: -30, dur: DUR },
-    { at: .82, file: "sfx/click.wav", gain: -9 },
+    { at: .82, file: "sfx/click.wav", gain: -15 },
     ...P.map((x) => ({ at: x.ask, file: x.v.file, voice: true })),
-    ...P.slice(1).map((x) => ({ at: x.at - .12, file: "sfx/swish.wav", gain: -17 })),
+    ...P.slice(1).map((x) => ({ at: x.at - .227, file: "sfx/swish.wav", gain: -23 })),
   ],
   build(root) {
     S.rohan = rohanScreen("2:38 PM"); S.meena = meenaScreen(); S.ananya = ananyaScreen(); S.aditya = adityaScreen();
     for (const k of ["rohan", "meena", "ananya", "aditya"]) root.append(S[k].L);
     micR = micOf(S.rohan.sg);
-    cap = captions(root, { bottom: 150 });
+    cap = captions(root, { bottom: 138 });
     fl = flash(root);
     tags = P.map((x) => tag(root, ...x.tag, { y: 110 }));
     vignette(root, .3);

@@ -7,13 +7,13 @@ const SAY = 1.35;  // reply-1 up to "Sure, I'd love to!"
 const C = SG.chess.turns[0], KV = SG.voices.chess, KV2 = SG.voices.chess2, MV = SG.chess_moves;
 const SQ = 64, BX = 380, BY = 40;  // the board inside the browser body
 const T = { mic: .5, ask: .75 };
-T.talk = T.ask + KV.dur + .55; T.moves = T.talk + SAY + .35;
+T.talk = T.ask + KV.dur + .4; T.moves = T.talk + SAY + .35;
 // [from, to, start]: White by hand (.75 s), Black by Sightgeist (label, then Grab .45 s Drop)
 const HALF = [["e2", "e4"], ["e7", "e5"], ["f1", "c4"], ["g8", "f6"], ["d1", "h5"], ["f6", "h5"]];
-const starts = []; { let s = T.moves; HALF.forEach((_, i) => { starts.push(s); s += i % 2 ? 1.7 : 1.0; }); }
+const starts = []; { let s = T.moves; HALF.forEach((_, i) => { starts.push(s); s += i % 2 ? 1.55 : .85; }); }
 const end = (i) => starts[i] + (i % 2 ? 1.42 : .75);
 T.oops = end(5) + .35;
-const DUR = T.oops + KV2.dur + .5;
+const DUR = T.oops + KV2.dur + .35;
 const START = ["rnbqkbnr", "pppppppp", "", "", "", "", "PPPPPPPP", "RNBQKBNR"];
 const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
 const sqXY = (s) => [BX + "abcdefgh".indexOf(s[0]) * SQ + SQ / 2, BY + (8 - +s[1]) * SQ + SQ / 2];
@@ -23,8 +23,8 @@ scene({
   dur: DUR,
   cues: [
     { at: 0, file: "sfx/room.wav", gain: -30, dur: DUR },
-    { at: T.mic, file: "sfx/click.wav", gain: -9 }, { at: T.ask, file: KV.file, voice: true }, { at: T.talk, file: C.clips[0].file, dur: SAY, fadeout: .06, voice: true, sg: true },
-    ...HALF.map((_, i) => ({ at: end(i) - .02, file: "sfx/clack.wav", gain: i === 5 ? -3 : -8 })),
+    { at: T.mic, file: "sfx/click.wav", gain: -15 }, { at: T.ask, file: KV.file, voice: true }, { at: T.talk, file: C.clips[0].file, dur: SAY, fadeout: .06, voice: true, sg: true },
+    ...HALF.map((_, i) => ({ at: end(i) - .02, file: "sfx/clack.wav", gain: i === 5 ? -8 : -12 })),
     { at: T.oops, file: KV2.file, gain: 1, voice: true },
   ],
   build(root) {
@@ -64,7 +64,7 @@ scene({
     sg = new Sightgeist(cam, { x: W / 2 - 220, y: H - 48 - 82 });
     ov = new Overlay(cam);
     mouse = new Mouse(cam, true);
-    cap = captions(root, { bottom: 60 });
+    cap = captions(root, { bottom: 138 });
     tagK = tag(root, "Diya, 10", "Hyderabad", "English", { y: 110 });
     micAt = micOf(sg);
     const bb = br.body.getBoundingClientRect();
@@ -128,6 +128,6 @@ scene({
     sg.look(...(t > T.moves ? g : [mouse.x, mouse.y]));
     const bc = [origin[0] + BX + SQ * 4, origin[1] + BY + SQ * 4];
     cam2(t, [[0, [1.08, W / 2, H - 230]], [T.talk, [1.0, W / 2, H / 2]], [T.moves + .4, [1.2, bc[0] + 80, bc[1]]], [T.oops, [1.32, bc[0] + 170, bc[1] - 40]], [DUR, [1.42, origin[0] + BX + SQ * 7.5, origin[1] + BY + SQ * 3]]], [[cam, 1]]);
-    cap(t, [said(KV, T.ask, .3), [T.talk, T.talk + SAY + .3, "Sure, I'd love to!", ""], said(KV2, T.oops, .3)]);
+    cap(t, [said(KV, T.ask, .3), [T.talk, T.talk + SAY + .3, "Sure, I'd love to!", "", "sg"], said(KV2, T.oops, .3)]);
   },
 });

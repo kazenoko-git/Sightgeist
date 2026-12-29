@@ -15,9 +15,9 @@ scene({
   dur: DUR,
   cues: [
     { at: 0, file: "sfx/room.wav", gain: -30, dur: DUR },
-    { at: T.lapse - .1, file: "sfx/riser.wav", gain: -20 },
+    { at: T.lapse - .1, file: "sfx/riser.wav", gain: -24 },
     { at: T.ring, file: "sfx/ring.wav", gain: -3, dur: T.answer - T.ring + .05, fadeout: .05 },
-    { at: T.answer - .02, file: "sfx/click.wav", gain: -9 },
+    { at: T.answer - .02, file: "sfx/click.wav", gain: -15 },
     { at: T.say, file: SAYC.file, voice: true, sg: true },
   ],
   build(root) {
@@ -40,7 +40,7 @@ scene({
       <line class="hr" x1="50" y1="50" x2="50" y2="28" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><line class="mn" x1="50" y1="50" x2="50" y2="15" stroke="#ff8a3d" stroke-width="2.2" stroke-linecap="round"/><circle cx="50" cy="50" r="2.6" fill="#fff"/></svg>
       <div class="lbl" style="font:600 34px ${WFONT};color:#fff;margin-top:10px;text-shadow:0 2px 12px rgba(0,0,0,.6)"></div>`;
     root.append(big);
-    cap = captions(root, { bottom: 36 });
+    cap = captions(root);
     vignette(root, .3);
   },
   at(t) {
@@ -73,6 +73,6 @@ scene({
     const shake = on(t, T.ring, T.answer) ? Math.sin(t * 60) * 2 * Math.max(0, 1 - ((t - T.ring) % 3) * 2.5) : 0;
     chat.host.style.translate = `${shake}px 0`;
     cam2(t, [[0, [1.0, W / 2, H / 2]], [T.ring, [1.0, W / 2, H / 2]], [T.ring + 1.2, [1.32, CX + CW / 2 - 120, CY + CH / 2]], [DUR, [1.4, CX + CW / 2 - 120, CY + CH / 2]]], [[S.L, 1]]);
-    cap(t, [[T.say, T.sayEnd + .4, LINE, "Reminder. Call the client (at 4)."]]);
+    cap(t, [[T.say, T.sayEnd + .4, LINE, "Reminder. Call the client (at 4).", "sg"]]);
   },
 });

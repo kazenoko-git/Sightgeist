@@ -7,12 +7,12 @@ const P1 = SG.piano3.turns[0], P2 = SG.piano3.turns[1];
 const K1 = SG.voices.piano1, K2 = SG.voices.pw;
 const CUR = P2.cursor, C0 = CUR[0].t;     // "Getting the music" ×2, "Playing 5046 notes"
 const T = { mic: .45, ask: .7 };
-T.note = T.ask + K1.dur + .55; T.talk = T.note + .1; T.talkEnd = T.talk + P1.clips[0].dur;
-T.mic2 = T.talkEnd + .15; T.ask2 = T.mic2 + .25; T.think2 = T.ask2 + K2.dur + .2;
+T.note = T.ask + K1.dur + .55; T.talk = T.note + .1; T.talkEnd = T.talk + 1.9;  // its first answer: the note is read, the voice is left out
+T.mic2 = T.talkEnd + .1; T.ask2 = T.mic2 + .25; T.think2 = T.ask2 + K2.dur + .2;
 T.cur = T.think2 + .5;                                  // the run's cursor labels, at their own spacing
 const at = (i) => T.cur + (CUR[i].t - C0) * .6;
 T.open = at(2) - .35; T.play = at(2) + .25;
-const DUR = T.play + 8.0;
+const DUR = T.play + 6.6;
 let cam, sg, ov, mouse, cap, tagK, br, frame, w, timeline, idx = 0, micAt;
 const KEY = (k) => k === "left" ? "ArrowLeft" : k === "right" ? "ArrowRight" : k;
 
@@ -20,9 +20,8 @@ scene({
   dur: DUR,
   cues: [
     { at: 0, file: "sfx/room.wav", gain: -30, dur: DUR },
-    { at: T.mic, file: "sfx/click.wav", gain: -9 }, { at: T.ask, file: K1.file, voice: true },
-    { at: T.talk, file: P1.clips[0].file, voice: true, sg: true },
-    { at: T.mic2, file: "sfx/click.wav", gain: -9 }, { at: T.ask2, file: K2.file, voice: true },
+    { at: T.mic, file: "sfx/click.wav", gain: -15 }, { at: T.ask, file: K1.file, voice: true },
+    { at: T.mic2, file: "sfx/click.wav", gain: -15 }, { at: T.ask2, file: K2.file, voice: true },
     { at: T.play, file: "sfx/winter_piano.wav", gain: -1, dur: 6.0, fadeout: 2.6, piano: true },
   ],
   async build(root) {
@@ -47,7 +46,7 @@ scene({
     ov = new Overlay(cam);
     ov.place("p1", P1.notes[0].text);
     mouse = new Mouse(cam, true);
-    cap = captions(root, { bottom: 60 });
+    cap = captions(root, { bottom: 138 });
     tagK = tag(root, "Anika, 8", "Bengaluru", "English", { y: 110 });
     micAt = micOf(sg);
   },
@@ -56,7 +55,7 @@ scene({
     const mp = hand(t, [[0, [W / 2 + 160, 420]], [.1, [W / 2 + 160, 420]], [T.mic, micAt], [T.ask + 1.3, micAt], [T.note + .8, [W / 2 + 230, 380]],
       [T.mic2 - .5, [W / 2 + 120, 560]], [T.mic2, micAt], [T.open, micAt], [T.open + 1.2, [W - 260, 700]]], 31);
     mouse.at(mp[0], mp[1], clicking(t, [T.mic, T.mic2]));
-    if (t < T.mic2) pillAsk(sg, t, { mic: T.mic, ask: T.ask, askDur: K1.dur, note: T.note, talk: T.talk, talkEnd: T.talkEnd, request: P1.request, task: "पियानो बजाना" });
+    if (t < T.mic2) pillAsk(sg, t, { mic: T.mic, ask: T.ask, askDur: K1.dur, note: T.note, talk: 99, talkEnd: 99, request: P1.request, task: "पियानो बजाना" });
     else pillAsk(sg, t, { mic: T.mic2, ask: T.ask2, askDur: K2.dur, note: 99, talk: 99, talkEnd: 99, request: P2.request, task: "Play Vivaldi's Winter" });
     ov.vis("p1", t, T.note, T.mic2 + .2);
     // Sightgeist's cursor, with the labels its run sent
@@ -76,6 +75,6 @@ scene({
     sg.look(...(t > T.open ? [W / 2, 520] : [mouse.x, mouse.y]));
     cam2(t, [[0, [1.06, W / 2, H - 260]], [T.note, [1.0, W / 2, H / 2]], [T.note + 1.2, [1.18, W - 420, 300]], [T.mic2, [1.18, W - 420, 300]], [T.mic2 + .8, [1.08, W / 2, H - 260]],
       [T.open + .2, [1, W / 2, H / 2]], [T.play + 1.5, [1.06, W / 2, H / 2 - 20]], [DUR, [1.3, W / 2, H / 2 + 60]]], [[cam, 1]]);
-    cap(t, [said(K1, T.ask, .3), [T.talk, T.talkEnd + .3, "Yes — I can play pieces note by note on the Sightgeist piano page, with real timing.", ""], said(K2, T.ask2, .3)]);
+    cap(t, [said(K1, T.ask, .3), said(K2, T.ask2, .3)]);
   },
 });
