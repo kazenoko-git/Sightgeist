@@ -1,122 +1,133 @@
-/* 7. Chess, a child on Windows (light): "Can you play chess with me? I'll be white."
- * Sightgeist's answer is out/chess; every Black move is its engine's (out/chess/moves.json,
- * from app/src/engine.ts via chess_moves.py), played with the ghost cursor as chess_turn does. */
+/* 7. Chess, Winter still playing underneath. A child on Windows: "Can you play chess with me?
+ * I'll be white." Sightgeist's answer is out/chess (its first sentence); every Black move is its
+ * engine's (out/chess/moves.json). Its cursor does what chess_turn sends: "Waiting for the
+ * opponent", "Stockfish: <move>", then the drag as _show_cursor sends it ("Grab" with a click,
+ * .45 s, "Drop here"). The child's own mouse is a hand: curved, overshooting, settling. */
 const SAY = 1.35;  // reply-1 up to "Sure, I'd love to!"
 const C = SG.chess.turns[0], KV = SG.voices.chess, KV2 = SG.voices.chess2, MV = SG.chess_moves;
-const SQ = 62, BX = 390, BY = 46;  // the board inside the browser body
-const T = { mic: .6, ask: .9 };
-T.talk = T.ask + KV.dur + 1.3; T.moves = T.talk + SAY + .3;
-const STEP = .85, HALF = 6;
-T.oops = T.moves + HALF * STEP + .15;
-const DUR = T.oops + KV2.dur + .7;
-let cam, sg, ov, mouse, sub, card, br, boardEl, list, pieces, micAt, origin;
-
-// replay the moves on a plain board (the moves are legal: the engine checked them)
+const SQ = 64, BX = 380, BY = 40;  // the board inside the browser body
+const T = { mic: .5, ask: .75 };
+T.talk = T.ask + KV.dur + .55; T.moves = T.talk + SAY + .35;
+// [from, to, start]: White by hand (.75 s), Black by Sightgeist (label, then Grab .45 s Drop)
+const HALF = [["e2", "e4"], ["e7", "e5"], ["f1", "c4"], ["g8", "f6"], ["d1", "h5"], ["f6", "h5"]];
+const starts = []; { let s = T.moves; HALF.forEach((_, i) => { starts.push(s); s += i % 2 ? 1.7 : 1.0; }); }
+const end = (i) => starts[i] + (i % 2 ? 1.42 : .75);
+T.oops = end(5) + .35;
+const DUR = T.oops + KV2.dur + .5;
 const START = ["rnbqkbnr", "pppppppp", "", "", "", "", "PPPPPPPP", "RNBQKBNR"];
 const GLYPH = { k: "♚", q: "♛", r: "♜", b: "♝", n: "♞", p: "♟" };
-const HALFMOVES = [["e2", "e4"], ["e7", "e5"], ["f1", "c4"], ["g8", "f6"], ["d1", "h5"], ["f6", "h5"]];
-const sqXY = (s) => [BX + ("abcdefgh".indexOf(s[0])) * SQ + SQ / 2, BY + (8 - +s[1]) * SQ + SQ / 2];
+const sqXY = (s) => [BX + "abcdefgh".indexOf(s[0]) * SQ + SQ / 2, BY + (8 - +s[1]) * SQ + SQ / 2];
+let cam, sg, ov, mouse, cap, tagK, br, list, pieces, micAt, origin, gevents;
 
 scene({
   dur: DUR,
   cues: [
     { at: 0, file: "sfx/room.wav", gain: -30, dur: DUR },
-    { at: T.mic, file: "sfx/click.wav", gain: -9 }, { at: T.ask, file: KV.file }, { at: T.talk, file: C.clips[0].file, dur: SAY },
-    ...HALFMOVES.map((_, i) => ({ at: T.moves + i * STEP + .7, file: "sfx/clack.wav", gain: i === 5 ? -4 : -8 })),
-    { at: T.oops, file: KV2.file, gain: 1 },
+    { at: T.mic, file: "sfx/click.wav", gain: -9 }, { at: T.ask, file: KV.file, voice: true }, { at: T.talk, file: C.clips[0].file, dur: SAY, fadeout: .06, voice: true, sg: true },
+    ...HALF.map((_, i) => ({ at: end(i) - .02, file: "sfx/clack.wav", gain: i === 5 ? -3 : -8 })),
+    { at: T.oops, file: KV2.file, gain: 1, voice: true },
   ],
   build(root) {
-    cam = h("div", { style: { position: "absolute", inset: 0, filter: "saturate(1.1) brightness(1.02)" } });
+    cam = h("div", { style: { position: "absolute", inset: 0 } });
     root.append(cam);
     cam.append(wallpaper("grass"));
-    br = chromeWindow({ x: 70, y: 18, w: W - 140, hh: H - 48 - 36, mac: false, tabs: [{ title: "Chess · Play with a friend", color: "#779556", letter: "♞" }],
-      url: "chess.example.com/play/friend", profile: "A", profileColor: "#43a047" });
-    const page = h("div", { style: { position: "absolute", inset: 0, background: "#302e2b", color: "#eee", font: "15px system-ui, sans-serif" } });
-    boardEl = h("div", { style: { position: "absolute", left: BX + "px", top: BY + "px", width: SQ * 8 + "px", height: SQ * 8 + "px",
-      display: "grid", gridTemplateColumns: `repeat(8, ${SQ}px)`, boxShadow: "0 6px 20px rgba(0,0,0,.4)" } });
-    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++)
-      boardEl.append(h("div", { style: { width: SQ + "px", height: SQ + "px", background: (r + c) % 2 ? "#779556" : "#ebecd0", position: "relative" } },
-        c === 0 ? h("span", { text: 8 - r, style: { position: "absolute", left: "3px", top: "2px", fontSize: "11px", fontWeight: 700, color: (r + c) % 2 ? "#ebecd0" : "#779556" } }) : null,
-        r === 7 ? h("span", { text: "abcdefgh"[c], style: { position: "absolute", right: "4px", bottom: "1px", fontSize: "11px", fontWeight: 700, color: (r + c) % 2 ? "#ebecd0" : "#779556" } }) : null));
-    page.append(boardEl);
-    list = h("div", { style: { position: "absolute", left: BX + SQ * 8 + 40 + "px", top: BY + "px", width: "260px" } });
+    br = chrome11({ x: 60, y: 14, w: W - 120, hh: H - 48 - 28, maximized: false, dark: false, tabs: [{ title: "Chess · Play with a friend", color: "#779556", letter: "♞" }],
+      url: "chess.example.com/play/friend" });
+    const page = h("div", { style: { position: "absolute", inset: 0, background: "#302e2b", color: "#eee", font: `15px ${WFONT}` } });
+    const board = h("div", { style: { position: "absolute", left: BX + "px", top: BY + "px", width: SQ * 8 + "px", height: SQ * 8 + "px",
+      display: "grid", gridTemplateColumns: `repeat(8, ${SQ}px)`, boxShadow: "0 6px 20px rgba(0,0,0,.4)", borderRadius: "4px", overflow: "hidden" } });
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+      const dark = (r + c) % 2, col = dark ? "#ebecd0" : "#779556";
+      board.append(h("div", { class: "sq", "data-sq": "abcdefgh"[c] + (8 - r), style: { width: SQ + "px", height: SQ + "px", background: dark ? "#779556" : "#ebecd0", position: "relative" } },
+        c === 0 ? h("span", { text: 8 - r, style: { position: "absolute", left: "3px", top: "2px", fontSize: "11px", fontWeight: 700, color: col } }) : null,
+        r === 7 ? h("span", { text: "abcdefgh"[c], style: { position: "absolute", right: "4px", bottom: "1px", fontSize: "11px", fontWeight: 700, color: col } }) : null));
+    }
+    page.append(board);
+    list = h("div", { style: { position: "absolute", left: BX + SQ * 8 + 44 + "px", top: BY + "px", width: "280px" } });
     page.append(list);
     br.body.append(page);
-    // the pieces, positioned freely so they can be dragged
+    cam.append(br, taskbar11({ dark: false, apps: ["taskview", "files", "browser", "sightgeist"], running: ["browser", "sightgeist"], active: "browser", time: "4:52 PM" }));
+    // the pieces: one glyph per box, centred on its own ink (measured), so every piece sits true
     pieces = [];
     START.forEach((row, r) => [...row].forEach((ch, c) => {
       const white = ch === ch.toUpperCase();
-      const el = h("div", { text: GLYPH[ch.toLowerCase()], style: { position: "absolute", width: SQ + "px", height: SQ + "px", display: "grid", placeItems: "center",
-        fontSize: "48px", lineHeight: 1, color: white ? "#fff" : "#1b1b1b", zIndex: 3,
-        textShadow: white ? "0 0 1px #000, 0 0 1px #000, 0 1px 1px #000, 0 2px 4px rgba(0,0,0,.4)" : "0 0 1px #fff, 0 2px 3px rgba(0,0,0,.35)" } });
+      const el = h("div", { style: { position: "absolute", width: SQ + "px", height: SQ + "px", zIndex: 3, filter: "drop-shadow(0 2px 2px rgba(0,0,0,.35))" } });
+      el.innerHTML = `<svg width="${SQ}" height="${SQ}" viewBox="0 0 ${SQ} ${SQ}" style="overflow:visible"><text x="0" y="0" font-size="52" font-family="'Segoe UI Symbol','Apple Symbols','DejaVu Sans',serif"
+        fill="${white ? "#fff" : "#1d1d1d"}" stroke="${white ? "#1d1d1d" : "#0a0a0a"}" stroke-width="${white ? 1.6 : .8}" paint-order="stroke">${GLYPH[ch.toLowerCase()]}</text></svg>`;
       el.sq = "abcdefgh"[c] + (8 - r);
       page.append(el);
+      const tx = el.querySelector("text"), b = tx.getBBox();
+      tx.setAttribute("x", (SQ / 2 - (b.x + b.width / 2)).toFixed(2));
+      tx.setAttribute("y", (SQ / 2 - (b.y + b.height / 2) + (ch.toLowerCase() === "p" ? 2 : 1)).toFixed(2));
       pieces.push(el);
     }));
-    cam.append(br, winTaskbar({ apps: ["files", "browser", "sightgeist"], activeApp: "browser", time: "16:05", date: "29-12-2026" }));
-    sg = new Sightgeist(cam, { x: W / 2 - 220, y: H - 48 - 74 });
+    sg = new Sightgeist(cam, { x: W / 2 - 220, y: H - 48 - 82 });
     ov = new Overlay(cam);
     mouse = new Mouse(cam, true);
-    sub = subtitles(root);
-    card = nameCard(root, "Arav, 10", "Hyderabad", "English", { x: 40, y: 380, dark: false });
-    const m = sg.root.querySelector("#mic").getBoundingClientRect();
-    micAt = [m.left + m.width / 2, m.top + m.height / 2];
-    const b = br.body.getBoundingClientRect();
-    origin = [b.left, b.top];
+    cap = captions(root, { bottom: 60 });
+    tagK = tag(root, "Diya, 10", "Hyderabad", "English", { y: 110 });
+    micAt = micOf(sg);
+    const bb = br.body.getBoundingClientRect();
+    origin = [bb.left, bb.top];
+    // Sightgeist's cursor events, in order, as the core sends them
+    const gp = (s) => { const [x, y] = sqXY(s); return [origin[0] + x, origin[1] + y]; };
+    gevents = [[T.moves - .3, { label: "Waiting for the opponent", x: gp("e7")[0] + 40, y: gp("e7")[1] + 30 }]];
+    HALF.forEach(([f, to], i) => {
+      if (i % 2 === 0) { if (i) gevents.push([end(i - 1) + .2, { label: "Waiting for the opponent" }]); return; }
+      const s = starts[i], [x1, y1] = gp(f), [x2, y2] = gp(to);
+      gevents.push([s - .15, { label: `Stockfish: ${MV.turns[(i - 1) / 2].black}` }]);
+      gevents.push([s + .25, { x: x1, y: y1, label: "Grab", click: true }]);
+      gevents.push([s + .25 + .35 + .45, { x: x2, y: y2, label: "Drop here" }]);
+    });
   },
   at(t) {
-    card(t, .3, 3.6);
+    tagK(t, .2, 3.8);
     const gp = (s) => { const [x, y] = sqXY(s); return [origin[0] + x, origin[1] + y]; };
-    // board state at t: half-move i is being dragged during [s, s+.7]
-    const at = (i) => T.moves + i * STEP;
-    const done = HALFMOVES.filter((_, i) => t >= at(i) + .7).length;
-    const pos = {};
-    pieces.forEach((el) => { pos[el.sq] = el; el.cur = el.sq; el.style.display = ""; });
+    // the board at t; a half-move's piece travels with whoever is moving it
     const board = Object.fromEntries(pieces.map((el) => [el.sq, el]));
-    let dragging = null;
-    HALFMOVES.forEach(([f, to], i) => {
-      if (t < at(i)) return;
-      const el = board[f];
-      if (t < at(i) + .7) { dragging = { el, f, to, x: p(t, at(i) + .1, at(i) + .65) }; return; }
+    pieces.forEach((el) => { el.style.display = ""; el.style.zIndex = 3; });
+    let moving = null, done = 0;
+    HALF.forEach(([f, to], i) => {
+      if (t < starts[i]) return;
+      if (t < end(i)) { moving = { el: board[f], f, to, i }; return; }
       if (board[to]) board[to].style.display = "none";
-      board[to] = el; delete board[f];
+      board[to] = board[f]; delete board[f]; done = i + 1;
     });
-    for (const [s, el] of Object.entries(board)) { const [x, y] = sqXY(s); el.style.left = x - SQ / 2 + "px"; el.style.top = y - SQ / 2 + "px"; el.style.zIndex = 3; }
-    let ghost = null, kid = null;
-    if (dragging) {
-      const [x0, y0] = sqXY(dragging.f), [x1, y1] = sqXY(dragging.to), e = ease(dragging.x);
-      dragging.el.style.left = lerp(x0, x1, e) - SQ / 2 + "px"; dragging.el.style.top = lerp(y0, y1, e) - SQ / 2 - 6 * Math.sin(Math.PI * e) + "px";
-      dragging.el.style.zIndex = 5;
-      const pt = [origin[0] + lerp(x0, x1, e), origin[1] + lerp(y0, y1, e)];
-      const i = HALFMOVES.indexOf(HALFMOVES.find(([a, b]) => a === dragging.f && b === dragging.to));
-      if (i % 2) ghost = { pt, label: `Stockfish: ${MV.turns[(i - 1) / 2].black}`, i }; else kid = pt;
+    for (const [s, el] of Object.entries(board)) { const [x, y] = sqXY(s); el.style.left = x - SQ / 2 + "px"; el.style.top = y - SQ / 2 + "px"; }
+    // Sightgeist's cursor (the real overlay glide)
+    const g = ghostCursor(ov, t, gevents, { hideAt: T.oops + 1.4 });
+    // the child's mouse: to the mic, then a hand's drag for each White move
+    const keys = [[0, [W / 2 + 180, 470]], [.1, [W / 2 + 180, 470]], [T.mic, micAt], [T.ask + 1.2, micAt]];
+    HALF.forEach(([f, to], i) => {
+      if (i % 2) return;
+      keys.push([starts[i] - .05, gp(f)], [starts[i] + .1, gp(f)], [end(i) - .08, gp(to)], [end(i) + .15, gp(to)]);
+      if (i < 4) keys.push([end(i) + .9, [gp(to)[0] + 150, gp(to)[1] + 90]]);
+    });
+    keys.push([DUR, [gp("h5")[0] + 160, gp("h5")[1] + 70]]);
+    const mp = hand(t, keys, 21);
+    const down = clicking(t, [T.mic]) || (moving && moving.i % 2 === 0);
+    mouse.at(mp[0], mp[1], down);
+    if (moving) {
+      const [x0, y0] = sqXY(moving.f), [x1, y1] = sqXY(moving.to);
+      let x, y;
+      if (moving.i % 2 === 0) { x = mp[0] - origin[0]; y = mp[1] - origin[1]; }                  // in the child's hand
+      else if (t < starts[moving.i] + .25 + .35 + .45) { x = x0; y = y0; }                            // grabbed, waiting
+      else { x = g[0] - origin[0]; y = g[1] - origin[1]; }                                          // dragged with the ghost
+      moving.el.style.left = x - SQ / 2 + "px"; moving.el.style.top = y - SQ / 2 - 3 + "px"; moving.el.style.zIndex = 6;
     }
-    // the move list on the page (what chess_turn reads)
+    // highlight the last move's squares, as chess sites do
+    const last = done ? HALF[done - 1] : null;
+    for (const s of br.body.querySelectorAll(".sq")) s.style.boxShadow = last && last.includes(s.dataset.sq) ? "inset 0 0 0 64px rgba(255,214,64,.42)" : "none";
     const sans = MV.moves.slice(0, done);
     let ml = "";
-    for (let i = 0; i < sans.length; i += 2) ml += `<div style="display:flex;gap:16px;padding:4px 10px;${i / 2 % 2 ? "" : "background:#3a3835"}"><span style="color:#8b8987;width:22px">${i / 2 + 1}.</span><b style="width:60px">${sans[i]}</b><b>${sans[i + 1] || ""}</b></div>`;
-    const html = `<h2 style="margin:0 0 6px">New game</h2><p style="margin:4px 0">You: White</p><p style="margin:4px 0">Opponent: Black</p><p style="margin:10px 0 14px"><b>${done % 2 ? "Black" : "White"} to move</b></p>${ml}`;
+    for (let i = 0; i < sans.length; i += 2) ml += `<div style="display:flex;gap:16px;padding:5px 12px;border-radius:4px;${i / 2 % 2 ? "" : "background:#3a3835"}"><span style="color:#8b8987;width:22px">${i / 2 + 1}.</span><b style="width:64px">${sans[i]}</b><b>${sans[i + 1] || ""}</b></div>`;
+    const html = `<div style="font:700 22px ${WFONT};margin:0 0 8px">New game</div><div style="margin:4px 0;opacity:.8">You: White · Opponent: Black</div><div style="margin:12px 0 14px;font-weight:700">${done % 2 ? "Black" : "White"} to move</div>${ml}`;
     if (list.innerHTML !== html) list.innerHTML = html;
-    // the child's mouse; Sightgeist's ghost cursor for Black
-    let mp;
-    if (t < T.moves) mp = track(t, [[0, [800, 500]], [.2, [800, 500]], [T.mic - .05, micAt], [T.ask + 2, micAt], [T.moves - .3, gp("e2")]]);
-    else if (kid) mp = kid;
-    else {
-      const next = HALFMOVES.findIndex((_, i) => i % 2 === 0 && t < at(i));
-      const prev = HALFMOVES[Math.max(0, Math.min(done, 6) - 1)][1];
-      mp = next >= 0 ? track(t, [[at(next - 1) + .7, gp(prev)], [at(next) - .05, gp(HALFMOVES[next][0])]]) : track(t, [[at(4) + .7, gp("h5")], [DUR, [origin[0] + 760, origin[1] + 300]]]);
-    }
-    mouse.at(mp[0], mp[1], !!kid || on(t, T.mic - .05, T.mic + .12));
-    const gpos = ghost ? ghost.pt : (() => {
-      const next = HALFMOVES.findIndex((_, i) => i % 2 === 1 && t < at(i));
-      return next >= 0 ? gp(HALFMOVES[next][0]).map((v, k) => v + (k ? 26 : 30)) : gp("h5").map((v, k) => v + (k ? 26 : 30));
-    })();
-    ov.cursor({ x: gpos[0], y: gpos[1], label: ghost ? ghost.label : done % 2 === 1 && done < 6 ? `Stockfish: ${MV.turns[(done - 1) / 2].black}` : done >= 6 ? `Stockfish: ${MV.turns[2].black}` : "Waiting for the opponent",
-      visible: t > T.moves - .4, moving: !!ghost, press: !!ghost && ghost.pt && false });
     pillAsk(sg, t, { mic: T.mic, ask: T.ask, askDur: KV.dur, note: T.talk, talk: T.talk, talkEnd: T.talk + SAY, request: C.request, task: "Play chess game" });
     if (t > T.moves) sg.only({ thinking: done < 6 });
-    sg.look(...(ghost ? ghost.pt : [mouse.x, mouse.y]));
-    camera(cam, t, [[0, [1, W / 2, H / 2]], [T.moves - .5, [1, W / 2, H / 2]], [T.moves + .5, [1.28, origin[0] + BX + 330, origin[1] + BY + 250]], [DUR, [1.32, origin[0] + BX + 330, origin[1] + BY + 250]]]);
-    sub(t, [[T.talk, T.talk + SAY + .3, "Sure, I'd love to!"]]);
+    sg.look(...(t > T.moves ? g : [mouse.x, mouse.y]));
+    const bc = [origin[0] + BX + SQ * 4, origin[1] + BY + SQ * 4];
+    cam2(t, [[0, [1.08, W / 2, H - 230]], [T.talk, [1.0, W / 2, H / 2]], [T.moves + .4, [1.2, bc[0] + 80, bc[1]]], [T.oops, [1.32, bc[0] + 170, bc[1] - 40]], [DUR, [1.42, origin[0] + BX + SQ * 7.5, origin[1] + BY + SQ * 3]]], [[cam, 1]]);
+    cap(t, [said(KV, T.ask, .3), [T.talk, T.talk + SAY + .3, "Sure, I'd love to!", ""], said(KV2, T.oops, .3)]);
   },
 });
