@@ -1,0 +1,51 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+@font-face {font-family:Inter;src:url(/video/build/fonts/Inter-Variable.ttf)}
+body {margin:0; overflow:hidden; background:#0a090d; color:#fff9ee}
+#wall {position:absolute; inset:-16%; transform:rotate(-9deg); display:grid;
+ grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); gap:25px; filter:blur(2.4px)}
+#wall div {background-size:cover; background-position:center; border-radius:28px; box-shadow:0 0 0 2px #ffffff33}
+#shade {position:absolute; inset:0; background:radial-gradient(ellipse 74% 54% at 50% 50%,#08070b 10%,#09080ce8 50%,#09080c68 95%),linear-gradient(#05040980, transparent 25%,transparent 75%,#05040970)}
+#brand {position:absolute; top:66px; left:85px; display:flex; align-items:center; gap:14px;
+ font:800 48px Inter; letter-spacing:-2px; text-shadow:0 3px 20px #000}
+#brand svg {width:49px;height:57px}
+h1 {position:absolute; width:100%; top:263px; margin:0; font:400 191px/1.03 Georgia,serif;
+ letter-spacing:-9px; text-align:center; text-shadow:0 8px 42px #000}
+em {color:#ff964e}
+.phone #wall {grid-template-columns:repeat(2,1fr); grid-template-rows:repeat(5,1fr); inset:-8% -22%}
+.phone h1 {top:505px; font-size:188px; letter-spacing:-7px}
+.phone #brand {top:131px;left:69px}
+</style>
+<script src="lib.js"></script>
+<div id="wall"></div><div id="shade"></div><div id="brand"></div><h1></h1>
+<script>
+async function compose({w,h:hgt,peaks}) {
+  const phone = w<hgt;
+  if (phone) document.body.className="phone";
+  const names = phone ? ["code","keys","chess","notes","report","code","call","keys","notes","chess"]
+    : ["code","keys","chess","report","code","notes","chess","call","notes"];
+  for (const name of names) {
+    const tile = h("div");
+    tile.style.backgroundImage = `url(/video/build/trailer/covers/${name}.jpg)`;
+    if(name==="call") Object.assign(tile.style, {backgroundPosition:phone?"100% 53%":"100% 75%",backgroundSize:"165% auto",filter:"brightness(1.65)"});
+    $("#wall").append(tile);
+  }
+  await loadKit();
+  $("#brand").innerHTML=KIT.mark+"Sightgeist";
+  $("h1").innerHTML="What can"+(phone?"<br>":" ")+"<em>you</em> do?";
+  const pill = new Sightgeist(document.body,{x:w/2-220,y:(phone?1060:650)-31});
+  pill.only({listening:true});
+  Object.assign(pill.host.style,{transformOrigin:"center",transform:`scale(${phone?2.25:3.16})`});
+  const bar = pill.root.querySelector(".bar");
+  bar.style.cssText+=";background:#222127;box-shadow:0 0 0 1px #ffffff55,0 14px 30px #000b,0 0 50px #ff823720";
+  pill.input.style.visibility="hidden";
+  pill.root.querySelector("#speaker").style.visibility="hidden";
+  const wave = h("div",{style:{position:"absolute",inset:"0 62px 0 55px",display:"flex",alignItems:"center",justifyContent:"space-between"}});
+  for(const v of peaks) wave.append(h("i",{style:{width:"3px",height:3+v*25+"px",borderRadius:"4px",background:"#ff9b57"}}));
+  pill.root.append(wave);
+  await document.fonts.ready;
+  pill.look(w,hgt*.6);
+  syncAnims(0);
+}
+</script>

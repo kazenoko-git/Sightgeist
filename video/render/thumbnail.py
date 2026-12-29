@@ -1,0 +1,54 @@
+"""Typeset both covers from local footage. From video/:
+uv run --project ../core --with playwright python render/thumbnail.py
+"""
+import array
+import subprocess
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+VIDEO = Path(__file__).resolve().parents[1]
+BUILD = VIDEO / "build"
+FRAMES = BUILD / "trailer" / "covers"
+FRAMES.mkdir(parents=True, exist_ok=True)
+
+
+def prepare():
+    for name, scene, at in [("chess", "chess", 11.7), ("keys", "conduct", 12.5),
+                            ("notes", "student", 10), ("call", "ring", 5),
+                            ("code", "answers", 17), ("report", "answers", 10)]:
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", str(at), "-i",
+                        BUILD / "clips-nocap" / f"{scene}.mp4", "-frames:v", "1",
+                        "-q:v", "2", FRAMES / f"{name}.jpg"], check=True)
+    # The graphic in the pill follows Rohan's actual question.
+    samples = array.array("f", subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", VIDEO / "out/voices/rohan.wav",
+        "-ac", "1", "-ar", "8000", "-f", "f32le", "-"]))
+    step = len(samples) // 47
+    peaks = [max(map(abs, samples[i*step:(i+1)*step])) for i in range(47)]
+    return [(v / max(peaks)) ** .65 for v in peaks]
+
+
+def local(route):
+    path = (VIDEO.parent / route.request.url.split(".local/", 1)[1].split("?")[0]).resolve()
+    allowed = (VIDEO / "render", FRAMES, BUILD / "fonts", VIDEO.parent / "app")
+    if path.is_file() and any(path.is_relative_to(folder) for folder in allowed):
+        route.fulfill(path=path)
+    else:
+        route.abort()
+
+
+if __name__ == "__main__":
+    peaks = prepare()
+    with sync_playwright() as p:
+        browser = p.chromium.launch(channel="chrome", args=["--force-color-profile=srgb"])
+        for portrait in (False, True):
+            w, h = (1080, 1920) if portrait else (1920, 1080)
+            page = browser.new_page(viewport=dict(width=w, height=h))
+            page.route("**/*", local)
+            page.goto("http://cover.local/video/render/thumbnail.html")
+            page.evaluate("compose", dict(w=w, h=h, peaks=peaks))
+            suffix = "-vertical" if portrait else ""
+            page.screenshot(path=BUILD / f"sightgeist-thumbnail{suffix}.jpg", quality=96)
+            page.close()
+        browser.close()
