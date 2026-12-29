@@ -12,15 +12,17 @@ const DUR = 14.0;
 const AW = 560, AH = 372;
 const FONT = "'Inter', -apple-system, 'Kohinoor Devanagari', sans-serif";
 // stage 2: [kind, enters at]
-const KINDS = [["calm", 0], ["picker", 5.0], ["upgrade", 5.85], ["think", 6.7], ["reader", 7.5], ["limit", 8.3]];
+const KINDS = [["calm", 0], ["picker", 5.0], ["upgrade", 6.1], ["think", 6.85], ["reader", 7.5], ["limit", 8.3]];
 // [voice, at, pan, gain]: stages 1-2 react to one thing each; stage 3 overlaps
-const LINES = [["o-kn", 4.15, 0, -1], ["o-hi", 5.55, -.5, -1], ["o-en1", 6.35, .35, -1], ["o-hi2", 7.15, .55, -1], ["o-en6", 7.85, -.2, -1],
+const LINES = [["o-kn", 3.4, 0, -1], ["o-hi", 5.6, -.5, -1], ["o-en1", 6.5, .35, -1], ["o-hi2", 7.15, .55, -1], ["o-en6", 7.85, -.2, -1],
   ["o-ta", 8.55, -.55, -1], ["o-en3", 9.05, .6, 0],
   ["o-te", 9.75, -.7, 0], ["o-bn", 10.3, .7, 0], ["o-en2", 10.75, -.3, 1], ["o-mr", 11.2, .45, 1], ["o-en5", 11.6, -.6, 2], ["o-en7", 12.0, .25, 2],
   ["o-en4", 12.35, -.8, 3], ["o-kn", 12.7, .8, 3], ["o-en1", 12.95, -.1, 3], ["o-hi", 13.15, .5, 4], ["o-ta", 13.3, -.45, 4], ["o-en6", 13.45, .1, 5], ["o-hi2", 13.6, -.75, 5], ["o-en3", 13.7, .65, 5]];
 const STAGE3 = [9.6, 10.9, 11.9, 12.7, 13.25, 13.65];   // tile layouts: each a new, denser grid
 const GRIDS = [[3, 2], [4, 3], [6, 4], [8, 6], [11, 8], [15, 10]];
 let stage, wins = {}, grid, words = [], cap, scan;
+const NEAR = { "o-hi": 1, "o-en1": 2, "o-hi2": 2, "o-en6": 3, "o-ta": 4, "o-en3": 5 };   // stage 2: the app each voice reacts to
+const pos = {};
 
 function appWin(name, dark) {
   const w = h("div", { style: { position: "absolute", width: AW + "px", height: AH + "px", borderRadius: "14px", overflow: "hidden", font: `14px ${FONT}`,
@@ -86,8 +88,8 @@ scene({
   dur: DUR,
   cues: [
     { at: 0, file: "sfx/drone.wav", gain: -21, dur: DUR, fadein: 3 },
-    { at: .55, file: "sfx/type.wav", gain: -26, dur: .95, fadeout: .1 },
-    { at: 1.55, file: "sfx/key.wav", gain: -18 },
+    { at: .45, file: "sfx/type.wav", gain: -26, dur: .8, fadeout: .1 },
+    { at: 1.25, file: "sfx/key.wav", gain: -18 },
     ...KINDS.slice(1).map(([, at]) => ({ at: at, file: "sfx/swish.wav", gain: -26 })),   // the swish peaks at the slide's fastest (.22 s in)
     ...STAGE3.map((at, i) => ({ at: at - .02, file: `sfx/glitch${(i % 3) + 1}.wav`, gain: -27 + i * 1.5 })),
     ...LINES.map(([id, at, pan, gain]) => ({ at, file: VO[id].file, pan, gain: gain - 2, voice: true })),
@@ -99,12 +101,12 @@ scene({
     for (const [k] of KINDS) { wins[k] = makeApp(k); stage.append(wins[k]); }
     grid = h("div", { style: { position: "absolute", inset: 0, display: "none", background: "#050507" } });
     root.append(grid);
-    words = LINES.slice(7).map(([id, at, pan], i) => {
+    words = LINES.slice(1).map(([id, at, pan], i) => {
       const v = VO[id];
       const el = h("div", { style: { position: "absolute", zIndex: 9, color: "#fff", whiteSpace: "nowrap", textShadow: "0 2px 14px #000, 0 0 2px #000" } });
       el.innerHTML = `<div style="font:800 ${30 + (i % 3) * 6}px ${FONT}, 'Tamil Sangam MN', 'Kohinoor Bangla', 'Kohinoor Telugu', 'Kannada Sangam MN'">${esc(v.text)}</div>` +
         (v.english ? `<div style="font:600 14px ${FONT};opacity:.75">${esc(v.english)}</div>` : "");
-      el.at = at; el.pan = pan;
+      el.at = at; el.pan = pan; el.dur = v.dur; el.near = i < 6 ? NEAR[id] : null; el.k = i;
       root.append(el); return el;
     });
     scan = h("div", { style: { position: "absolute", inset: 0, zIndex: 8, pointerEvents: "none", background: "repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 1px, transparent 1px 3px)" } });
@@ -129,42 +131,46 @@ scene({
     // ---- stage 1: the calm app, centred and large ----
     const ci = wins.calm.querySelector(".in");
     const q = [..."मेरी स्क्रीन पर ये error क्या है?"];
-    ci.querySelector(".q").textContent = on(t, .55, 1.55) ? q.slice(0, Math.floor(p(t, .55, 1.5) * q.length)).join("") : "";
-    ci.querySelector(".cr").style.opacity = t < 1.55 && Math.floor(t * 2.4) % 2 === 0 ? 1 : 0;
-    ci.querySelector(".hello").style.opacity = 1 - p(t, 1.5, 1.7);
-    ci.querySelector(".user").style.opacity = p(t, 1.55, 1.75);
-    ci.querySelector(".wait").style.opacity = on(t, 1.75, 3.35) ? 1 : 0;
+    ci.querySelector(".q").textContent = on(t, .45, 1.25) ? q.slice(0, Math.floor(p(t, .45, 1.2) * q.length)).join("") : "";
+    ci.querySelector(".cr").style.opacity = t < 1.25 && Math.floor(t * 2.4) % 2 === 0 ? 1 : 0;
+    ci.querySelector(".hello").style.opacity = 1 - p(t, 1.2, 1.4);
+    ci.querySelector(".user").style.opacity = p(t, 1.25, 1.45);
+    ci.querySelector(".wait").style.opacity = on(t, 1.45, 3.0) ? 1 : 0;
     ci.querySelector(".spin").style.transform = `rotate(${t * 300}deg)`;
     const ans = "I'm not able to see your screen. Could you describe what you're looking at, or copy the error text here?";
-    ci.querySelector(".ans").textContent = t < 3.35 ? "" : ans.slice(0, Math.floor(p(t, 3.35, 4.3) * ans.length));
-    ci.querySelector(".ans").style.opacity = t >= 3.35 ? 1 : 0;
+    ci.querySelector(".ans").textContent = t < 3.0 ? "" : ans.slice(0, Math.floor(p(t, 3.0, 3.9) * ans.length));
+    ci.querySelector(".ans").style.opacity = t >= 3.0 ? 1 : 0;
     // ---- stage 2: the others slide in; the row tightens with each ----
     const n = KINDS.filter(([, a]) => t >= a).length;
-    const lay = (m) => ({ spread: Math.min(1, (m - 1) / 5), sc: lerp(1.6, .62, Math.min(1, (m - 1) / 4)) });
+    // a fanned row: each new app makes them all smaller and spreads them so each stays mostly visible
+    const SCS = [1.35, 1.0, .82, .7, .6, .52];
+    const lay = (m) => { const sc = SCS[m - 1], step = m > 1 ? Math.min(AW * sc * .92, (W - 100 - AW * sc) / (m - 1)) : 0;
+      return { sc, step, left: (W - (AW * sc + (m - 1) * step)) / 2, spread: Math.min(1, (m - 1) / 3) }; };
     const lastA = KINDS[n - 1][1], u = n > 1 ? SOFT(p(t, lastA, lastA + .45)) : 1;
-    const L0 = lay(Math.max(1, n - 1)), L1 = lay(n), m0 = Math.max(1, n - 1);
-    const sc = lerp(L0.sc, L1.sc, u), spread = lerp(L0.spread, L1.spread, u), cols = lerp(m0, n, u);
+    const L0 = lay(Math.max(1, n - 1)), L1 = lay(n);
+    const sc = lerp(L0.sc, L1.sc, u), step = lerp(L0.step, L1.step, u), left = lerp(L0.left, L1.left, u), spread = lerp(L0.spread, L1.spread, u);
     KINDS.forEach(([k, a], i) => {
       const w = wins[k];
-      const slotX = W / 2 + (i - (cols - 1) / 2) * 230 * spread - AW * sc / 2;
-      const slotY = H / 2 - AH * sc / 2 + (i % 2 ? 70 : -60) * spread - 20;
+      const slotX = left + i * step;
+      const slotY = H / 2 - AH * sc / 2 + (i % 2 ? 60 : -50) * spread - 10;
       const k0 = i === 0 ? 1 : SOFT(p(t, a, a + .45));
       const x = i === 0 ? slotX : lerp(W + 60, slotX, k0);
       w.style.display = t >= a ? "" : "none";
       w.style.zIndex = 1 + i;
       w.style.transformOrigin = "0 0"; w.style.left = "0px"; w.style.top = "0px";
-      w.style.transform = `translate(${x}px, ${slotY}px) scale(${sc}) rotate(${(i - 2.5) * spread * 1.6}deg)`;
+      w.style.transform = `translate(${x}px, ${slotY}px) scale(${sc}) rotate(${(i % 2 ? 1 : -1) * spread * 1.2}deg)`;
       w.style.opacity = i === 0 ? eo(p(t, 0, .8)) : Math.min(1, k0 * 2);
+      pos[i] = [x + AW * sc / 2, slotY, slotY + AH * sc];
       w.style.filter = i < n - 2 ? `brightness(${1 - .25 * (n - 2 - i) / 4})` : "none";
     });
     const pk = wins.picker.querySelector(".menu");
-    pk.style.opacity = p(t, 5.55, 5.75); pk.style.transform = `translateY(${(1 - eo(p(t, 5.55, 5.8))) * -8}px)`;
+    pk.style.opacity = p(t, 5.35, 5.55); pk.style.transform = `translateY(${(1 - eo(p(t, 5.35, 5.6))) * -8}px)`;
     const pr = wins.upgrade.querySelector(".price");
-    pr.style.opacity = p(t, 6.3, 6.5); pr.style.transform = `scale(${.94 + .06 * POP(p(t, 6.3, 6.55))})`;
+    pr.style.opacity = p(t, 6.4, 6.6); pr.style.transform = `scale(${.94 + .06 * POP(p(t, 6.4, 6.65))})`;
     const trace = ["Understanding the request…", "The user wants a form filled.", "I cannot interact with forms directly.", "Considering what the form might contain…",
       "Perhaps I should explain how forms work.", "Reconsidering the approach…", "Drafting general guidance on filling forms…", "Checking guidelines…", "Re-reading the question…", "Thinking about the best way to explain…"];
-    wins.think.querySelector(".trace").innerHTML = trace.slice(0, Math.max(0, Math.floor((t - 6.9) * 6))).map((s) => `<div>${s}</div>`).join("");
-    wins.think.querySelector(".tt").textContent = `Thinking · ${Math.max(0, Math.floor((t - 6.7) * 9))}s`;
+    wins.think.querySelector(".trace").innerHTML = trace.slice(0, Math.max(0, Math.floor((t - 7.05) * 6))).map((s) => `<div>${s}</div>`).join("");
+    wins.think.querySelector(".tt").textContent = `Thinking · ${Math.max(0, Math.floor((t - 6.85) * 9))}s`;
     wins.think.querySelector(".spin").style.transform = `rotate(${t * 300}deg)`;
     const r = wins.reader;
     r.querySelector(".drop").style.opacity = 1 - p(t, 7.85, 8.0);
@@ -196,11 +202,25 @@ scene({
     scan.style.opacity = g ? .4 + heat * .6 : .15;
     words.forEach((el, i) => {
       const life = t - el.at;
+      if (el.near != null) {
+        // stage 2: the reaction pops up by the app it's about, for as long as it's said
+        const end = Math.min(el.dur + .25, 9.6 - el.at);
+        el.style.opacity = life > 0 && life < end ? clamp(life * 8) * (1 - clamp((life - end + .2) * 5)) : 0;
+        if (life <= 0 || life > end) return;
+        const [cx, top, bot] = pos[el.near] || [W / 2, H / 2, H / 2];
+        const above = el.k % 2 === 0, wd = el.offsetWidth || 400;
+        el.style.left = clamp(cx - wd / 2, 30, W - wd - 30) + "px";
+        el.style.top = (above ? Math.max(40, top - 90) : Math.min(H - 120, bot + 22)) + "px";
+        el.style.transform = `scale(${.9 + .1 * POP(clamp(life * 4))})`;
+        return;
+      }
       el.style.opacity = life > 0 && life < 1.4 ? clamp(life * 6) * (1 - clamp((life - 1.0) * 3)) : 0;
       el.style.left = Math.max(30, Math.min(W - 620, W / 2 + el.pan * (W / 2 - 340) - 240)) + "px";
       el.style.top = 80 + rnd(i * 31 + 7) * (H - 260) + "px";
       el.style.transform = `scale(${1 + life * .08})`;
     });
-    cap(t, LINES.slice(0, 7).map(([id, at], i) => { const v = VO[id], nx = LINES[i + 1][1]; return [at, Math.min(at + v.dur + .25, i < 6 ? nx - .02 : 9.6), v.text, v.english]; }));
+    // stage 1's one reaction is a caption; the rest are drawn by what they react to
+    const kn = VO["o-kn"];
+    cap(t, [[LINES[0][1], LINES[0][1] + kn.dur + .25, kn.text, kn.english]]);
   },
 });
