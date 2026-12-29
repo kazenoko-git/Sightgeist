@@ -109,7 +109,7 @@ def build(edl, out: Path, music=None, vertical=False):
     j = json.loads(m[m.rindex("{"):m.rindex("}") + 1])
     ln = (f"loudnorm=I=-16:TP=-1.5:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}:"
           f"measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true")
-    run(["ffmpeg", "-v", "error", "-y", *vin, "-i", str(mixwav), "-filter_complex", ";".join(vf) + f";[{n}:a]{ln},aresample=48000[ao]",
+    run(["ffmpeg", "-v", "error", "-y", *vin, "-i", str(mixwav), "-filter_complex", ";".join(vf) + f";[{n}:a]{ln},aresample=48000,alimiter=limit=0.82:level=false:attack=2:release=60[ao]",
          "-map", "[vo]", "-map", "[ao]", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
          "-c:a", "aac", "-b:a", "192k", str(out)])
     print(f"wrote {out} ({total:.1f} s)")

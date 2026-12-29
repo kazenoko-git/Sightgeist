@@ -65,7 +65,7 @@ scene({
     sg = new Sightgeist(cam, { x: W / 2 - 220, y: H - 92 - 62 });
     ov = new Overlay(cam);
     mouse = new Mouse(cam);
-    sub = subtitles(root);
+    sub = subtitles(root, { bottom: 104 });
     card = nameCard(root, "Meena", "Chennai", "தமிழ்", { x: 300, y: 120 });
     const m = sg.root.querySelector("#mic").getBoundingClientRect();
     micAt = [m.left + m.width / 2, m.top + m.height / 2];

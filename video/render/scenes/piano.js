@@ -42,7 +42,7 @@ scene({
     ov = new Overlay(cam);
     mouse = new Mouse(cam);
     sub = subtitles(root);
-    card = nameCard(root, "Kavya, 8", "Bengaluru", "English", { dark: false, x: 40, y: 400 });
+    card = nameCard(root, "Anika, 8", "Bengaluru", "English", { dark: false, x: 40, y: 400 });
     const m = sg.root.querySelector("#mic").getBoundingClientRect();
     micAt = [m.left + m.width / 2, m.top + m.height / 2];
   },
