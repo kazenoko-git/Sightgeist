@@ -4,20 +4,18 @@ const width = portrait ? 864 : W, height = portrait ? 1536 : H;
 window.scene = source => {
   SCENE = {
     ...source,
-    cues: portrait ? source.cues : [
+    cues: [
       ...source.cues.filter(c => c.file !== "sfx/swish.wav"),
       ...P.slice(1).map(x => ({at:x.at,file:"sfx/swish.wav",gain:-22})),
       {at:9.77,file:"sfx/whoosh.wav",gain:-21}
     ],
     build(root) {
       source.build(root);
-      if (!portrait) {
-        fl = () => {}; // replace the full cut's white flashes
-        root.style.background = "#101114";
-        this.reveal = h("img", {src:"/video/build/trailer/wall-start.jpg",
-          style:{position:"absolute",inset:0,width:"100%",zIndex:200}});
-        root.append(this.reveal);
-      }
+      fl = () => {}; // replace the full cut's white flashes
+      root.style.background = "#101114";
+      this.reveal = h("img", {src:`/video/build/trailer/wall-start${portrait ? "-v" : ""}.jpg`,
+        style:{position:"absolute",inset:0,width:"100%",zIndex:200}});
+      root.append(this.reveal);
       for (const el of [document.documentElement, document.body, root])
         Object.assign(el.style, {width: width+"px", height: height+"px"});
       for (const {L, sg} of Object.values(S)) {
@@ -41,28 +39,30 @@ window.scene = source => {
         L.style.transform = `translate(${width/2-W*z/2}px,${height-H*z}px) scale(${z})`;
         L.style.filter = "brightness(.68) blur(2px)";
         sg.host.style.transform = `scale(${(portrait ? 1.72 : 2.76) * (1+.05*u)})`;
-        if (portrait) continue;
         // Hand the same pill from one desktop to the next. Slide the two
         // backgrounds together so no seam or flash passes over the controls.
         if (!i) {
           const k = 1-SOFT(p(t,.8,1.27));
-          L.style.clipPath = `inset(${390*k}px ${220*k}px ${250*k}px round ${90*k}px)`;
+          L.style.clipPath = portrait
+            ? `inset(${460*k}px ${558*k}px ${346*k}px round ${30*k}px)`
+            : `inset(${390*k}px ${220*k}px ${250*k}px round ${90*k}px)`;
           sg.host.style.opacity = eo(p(t,.79,.94));
         } else {
           const slide = SOFT(p(t,x.at,x.at+.36));
           const last = S[P[i-1].who].L;
           if (slide < 1) {
             last.style.display = "";
-            last.style.translate = -slide*W+"px 0";
+            last.style.translate = -slide*width+"px 0";
           }
-          L.style.translate = (1-slide)*W+"px 0";
+          // The phone sees only the middle strip of a much wider desktop.
+          if (portrait) L.style.clipPath = `inset(0 0 0 ${W/2-width/(2*z)}px)`;
+          L.style.translate = (1-slide)*width+"px 0";
         }
       }
-      if (!portrait) {
-        // Open the actual first frame of the answer out of the microphone.
-        const k = SOFT(p(t,9.83,10.17));
-        this.reveal.style.clipPath = `circle(${k*1490}px at 1304px 484px)`;
-      }
+      // Open the actual first frame of the answer out of the microphone.
+      const k = SOFT(p(t,9.83,10.17));
+      const mic = portrait ? "766px 860px" : "1304px 484px";
+      this.reveal.style.clipPath = `circle(${k*1490}px at ${mic})`;
     }
   };
 };
