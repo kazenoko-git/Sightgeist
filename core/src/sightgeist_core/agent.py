@@ -681,13 +681,22 @@ class Agent:
         self.marks[note["id"]] = note
         await emit({"type": "draw", "mark": note})
 
-    async def title(self, text: str) -> str:
-        """A 2-5 word name for the task, shown in the pill while it runs ("Play 2048 autonomously")."""
+    async def title(self, text: str, language: str | None = None) -> str:
+        """A 2-5 word name for the task, shown in the pill while it runs ("Play 2048 autonomously").
+        It must be in the request's own language and script: the model is told which one, and a
+        name that comes back in another script is replaced by the request's first words."""
+        lang = language or detect(text)
+        if lang == "en-IN":
+            how = "in English letters, in the same language as the task (English, or Hinglish if the task is Hinglish)"
+        else:
+            how = f"in {NAMES.get(lang, 'the task’s language')}, in its own script"
+        short = " ".join(text.split()[:5])[:40]
         try:
             msg = await asyncio.wait_for(self.sarvam.chat([{"role": "user", "content":
-                f"Name this computer task in 2 to 5 words, like a to-do item, in the request's language. "
+                f"Name this computer task in 2 to 5 words, like a to-do item, {how}. Do not translate it. "
                 f"Only the name, no quotes.\nTask: {text[:300]}"}], reasoning_effort="none", max_tokens=20), 3)
-            return (msg.get("content") or "").strip().strip('"').split("\n")[0][:40]
+            name = (msg.get("content") or "").strip().strip('"').split("\n")[0][:40]
+            return name if name and detect(name) == lang else short
         except Exception:
             return ""
 
@@ -952,7 +961,7 @@ class Agent:
                            if m.get("role") == "assistant" and m.get("content")), "")
         asyncio.create_task(self.watchers.update_goal(text, last_reply))
         async def name() -> None:
-            t = await self.title(text)
+            t = await self.title(text, language)
             if t and self.task == text:
                 await emit({"type": "task", "title": t})
         if re.fullmatch(r"\s*(what (else )?can (you|u) do|what do (you|u) do|help|what are (you|u) able to do|"
