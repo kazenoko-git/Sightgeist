@@ -11,33 +11,28 @@
 <meta property="og:description" content="Sees your screen. Does the work. Speaks your language. Built on Sarvam AI.">
 <meta property="og:image" content="https://sightgeist.wingit.tech/poster.jpg">
 <meta name="theme-color" content="#121214">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <style>
   :root {
-    --bg: #121214; --bg2: #18181b; --line: rgba(255,255,255,.08); --text: #ecebe8; --dim: #9b9a96; --faint: #5f5e5b;
-    --orange: #ff8a3d; --blue: #6f8dff;
-    --serif: "Instrument Serif", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+    --bg: #1c1d22; --bg2: #24262d; --line: rgba(255,255,255,.08); --text: #eceef3; --dim: #a3a8b4; --faint: #6d7280;
+    --orange: #ff8a3d; --blue: #7c9cff;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", "Noto Sans Devanagari", system-ui, sans-serif;
+    --serif: var(--sans);
     --ease: cubic-bezier(.22,.8,.24,1);
   }
   * { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
   body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
-  /* soft film grain over everything */
-  body::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 100; opacity: .05;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
   a { color: inherit; }
-  .serif { font-family: var(--serif); font-weight: 400; letter-spacing: -.01em; }
+  .serif { font-family: var(--sans); font-weight: 750; letter-spacing: -.035em; }
+  em { font-style: normal; color: var(--orange); }
   .wrap { width: min(1120px, calc(100vw - 40px)); margin: 0 auto; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
   /* ---------- top bar ---------- */
   .top { position: absolute; top: 0; left: 0; right: 0; z-index: 10; }
   .top .wrap { display: flex; align-items: center; justify-content: space-between; height: 72px; }
-  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-size: 15px; letter-spacing: .02em; }
-  .brand svg { width: 24px; height: 24px; }
+  .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-size: 16px; font-weight: 650; }
+  .brand img { width: 34px; height: 34px; }
   .nav { display: flex; gap: 26px; font-size: 14px; color: var(--dim); }
   .nav a { text-decoration: none; transition: color .2s; }
   .nav a:hover { color: var(--text); }
@@ -49,7 +44,7 @@
   .headline { position: relative; height: 1.15em; font-size: clamp(40px, 6.4vw, 84px); line-height: 1.05; margin: 0 0 14px; text-align: center; width: 100%; }
   .headline span { position: absolute; inset: 0; transition: opacity 1.1s var(--ease), transform 1.1s var(--ease); }
   .headline span.off { opacity: 0; transform: translateY(10px); }
-  .headline em { font-style: italic; color: #fff; }
+  .headline em { color: var(--orange); }
   .lede { color: var(--dim); font-size: clamp(15px, 1.6vw, 18px); margin: 0 0 28px; text-align: center; max-width: 560px; padding: 0 12px; }
 
   /* the desktop: everything inside is sized in container units, so it scales as one picture */
@@ -61,41 +56,41 @@
     radial-gradient(calc(50 * var(--u)) calc(35 * var(--u)) at 15% 85%, rgba(111,141,255,.07), transparent 70%); }
   .menubar { position: absolute; top: 0; left: 0; right: 0; height: calc(3.2 * var(--u)); display: flex; align-items: center; gap: calc(2 * var(--u)); padding: 0 calc(1.8 * var(--u));
     font-size: calc(1.15 * var(--u)); color: rgba(255,255,255,.55); background: rgba(0,0,0,.22); backdrop-filter: blur(8px); }
-  .menubar .g { width: calc(1.6 * var(--u)); height: calc(1.6 * var(--u)); }
+  .menubar .g { width: calc(2 * var(--u)); height: calc(2 * var(--u)); }
   .menubar .clock { margin-left: auto; }
 
-  .win { position: absolute; border-radius: calc(1 * var(--u)); background: #f4f2ee; color: #26262b; overflow: hidden;
+  .win { position: absolute; border-radius: calc(1 * var(--u)); background: #26282f; color: #e6e8ee; border: 1px solid rgba(255,255,255,.08); overflow: hidden;
     box-shadow: 0 calc(2.4 * var(--u)) calc(6 * var(--u)) rgba(0,0,0,.45); opacity: 0; transform: translateY(calc(1.5 * var(--u))) scale(.985);
     transition: opacity .9s var(--ease), transform .9s var(--ease); }
   .win.on { opacity: 1; transform: none; }
-  .win .bar { height: calc(3 * var(--u)); display: flex; align-items: center; gap: calc(.7 * var(--u)); padding: 0 calc(1.2 * var(--u)); background: #e9e6e0; border-bottom: 1px solid #dcd8d1; }
-  .win .bar i { width: calc(.9 * var(--u)); height: calc(.9 * var(--u)); border-radius: 50%; background: #d3cec6; }
-  .win .url { margin-left: calc(1.4 * var(--u)); flex: 1; height: calc(1.9 * var(--u)); border-radius: calc(1 * var(--u)); background: #fbfaf8; font-size: calc(1.05 * var(--u)); color: #77736c;
+  .win .bar { height: calc(3 * var(--u)); display: flex; align-items: center; gap: calc(.7 * var(--u)); padding: 0 calc(1.2 * var(--u)); background: #2f3139; border-bottom: 1px solid rgba(255,255,255,.06); }
+  .win .bar i { width: calc(.9 * var(--u)); height: calc(.9 * var(--u)); border-radius: 50%; background: #ff5f57; } .win .bar i + i { background: #febc2e; } .win .bar i + i + i { background: #28c840; }
+  .win .url { margin-left: calc(1.4 * var(--u)); flex: 1; height: calc(1.9 * var(--u)); border-radius: calc(1 * var(--u)); background: #1f2026; font-size: calc(1.05 * var(--u)); color: #9298a6;
     display: flex; align-items: center; padding: 0 calc(1 * var(--u)); white-space: nowrap; overflow: hidden; }
   #browser { left: 6%; top: 10%; width: 56%; height: 72%; }
   .page { position: absolute; inset: calc(3 * var(--u)) 0 0 0; padding: calc(2.2 * var(--u)) calc(2.6 * var(--u)); transition: opacity .5s; }
   .page.hidden { opacity: 0; pointer-events: none; }
   .res { margin-bottom: calc(2 * var(--u)); }
-  .res b { display: block; font-size: calc(1.35 * var(--u)); font-weight: 600; color: #2d3a8c; margin-bottom: calc(.5 * var(--u)); }
-  .res .ln { height: calc(.8 * var(--u)); border-radius: calc(.4 * var(--u)); background: #dedad3; margin-bottom: calc(.5 * var(--u)); }
-  .art h4 { margin: 0 0 calc(1.2 * var(--u)); font: 400 calc(2.2 * var(--u))/1.15 var(--serif); }
-  .art .ln { position: relative; height: calc(.85 * var(--u)); border-radius: calc(.4 * var(--u)); background: #e0dcd5; margin-bottom: calc(.75 * var(--u)); overflow: hidden; }
-  .art .ln::after { content: ""; position: absolute; inset: 0; background: rgba(255,138,61,.28); transform: scaleX(0); transform-origin: left; transition: transform .7s var(--ease); }
+  .res b { display: block; font-size: calc(1.35 * var(--u)); font-weight: 600; color: #9db4ff; margin-bottom: calc(.5 * var(--u)); }
+  .res .ln { height: calc(.8 * var(--u)); border-radius: calc(.4 * var(--u)); background: #3a3d47; margin-bottom: calc(.5 * var(--u)); }
+  .art h4 { margin: 0 0 calc(1.2 * var(--u)); font: 700 calc(2 * var(--u))/1.15 var(--sans); letter-spacing: -.02em; }
+  .art .ln { position: relative; height: calc(.85 * var(--u)); border-radius: calc(.4 * var(--u)); background: #3a3d47; margin-bottom: calc(.75 * var(--u)); overflow: hidden; }
+  .art .ln::after { content: ""; position: absolute; inset: 0; background: rgba(255,138,61,.6); transform: scaleX(0); transform-origin: left; transition: transform .7s var(--ease); }
   .art .ln.read::after { transform: scaleX(1); }
 
-  #report { left: 41%; top: 16%; width: 52%; height: 68%; background: #fbfaf7; }
+  #report { left: 41%; top: 16%; width: 52%; height: 68%; background: #2a2c33; }
   #report .body { padding: calc(2.4 * var(--u)) calc(2.8 * var(--u)); }
-  #report .kicker { font-size: calc(1 * var(--u)); letter-spacing: .14em; text-transform: uppercase; color: #a29d95; margin-bottom: calc(.6 * var(--u)); }
-  #report h3 { margin: 0 0 calc(.4 * var(--u)); font: 400 calc(2.8 * var(--u))/1.05 var(--serif); }
-  #report .sub { font-size: calc(1.1 * var(--u)); color: #8a857d; margin-bottom: calc(1.8 * var(--u)); }
-  .row { display: grid; grid-template-columns: calc(9 * var(--u)) 1fr auto; gap: calc(1.2 * var(--u)); padding: calc(.95 * var(--u)) 0; border-top: 1px solid #e7e3dc; font-size: calc(1.2 * var(--u));
+  #report .kicker { font-size: calc(1 * var(--u)); letter-spacing: .14em; text-transform: uppercase; color: var(--orange); font-weight: 600; margin-bottom: calc(.6 * var(--u)); }
+  #report h3 { margin: 0 0 calc(.4 * var(--u)); font: 750 calc(2.5 * var(--u))/1.05 var(--sans); letter-spacing: -.03em; }
+  #report .sub { font-size: calc(1.1 * var(--u)); color: #9298a6; margin-bottom: calc(1.8 * var(--u)); }
+  .row { display: grid; grid-template-columns: calc(9 * var(--u)) 1fr auto; gap: calc(1.2 * var(--u)); padding: calc(.95 * var(--u)) 0; border-top: 1px solid rgba(255,255,255,.08); font-size: calc(1.2 * var(--u));
     opacity: 0; transform: translateY(calc(.5 * var(--u))); transition: opacity .6s var(--ease), transform .6s var(--ease); }
   .row.on { opacity: 1; transform: none; }
-  .row .k { color: #8a857d; }
+  .row .k { color: #9298a6; }
   .row .p { font-variant-numeric: tabular-nums; }
-  .verdict { margin-top: calc(1.6 * var(--u)); font: italic 400 calc(1.7 * var(--u))/1.3 var(--serif); color: #3a3833; opacity: 0; transition: opacity .8s; }
+  .verdict { margin-top: calc(1.6 * var(--u)); font: 500 calc(1.35 * var(--u))/1.4 var(--sans); color: #e6e8ee; opacity: 0; transition: opacity .8s; }
   .verdict.on { opacity: 1; }
-  .verdict b { font-style: normal; color: #c25a14; font-weight: 400; }
+  .verdict b { color: var(--orange); font-weight: 700; }
 
   /* the pill */
   .pill { position: absolute; left: 50%; bottom: 5%; transform: translateX(-50%) translateY(calc(2 * var(--u))); width: 48%; height: calc(4.6 * var(--u));
@@ -104,7 +99,7 @@
     color: #e9e8e4; font-size: calc(1.45 * var(--u)); opacity: 0; transition: opacity .8s var(--ease), transform .8s var(--ease), box-shadow .6s; }
   .pill.on { opacity: 1; transform: translateX(-50%); }
   .pill.busy { box-shadow: 0 0 0 calc(.18 * var(--u)) rgba(255,138,61,.55), 0 calc(1.6 * var(--u)) calc(4 * var(--u)) rgba(0,0,0,.5); }
-  .pill .g { width: calc(2.4 * var(--u)); height: calc(2.4 * var(--u)); flex: none; }
+  .pill .g { width: calc(3 * var(--u)); height: calc(3 * var(--u)); flex: none; }
   .pill .t { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .pill .t.ph { color: #85848a; }
   .pill .caret { display: inline-block; width: calc(.12 * var(--u)); height: calc(1.6 * var(--u)); background: var(--orange); vertical-align: middle; margin-left: calc(.1 * var(--u)); animation: blink 1s steps(1) infinite; }
@@ -120,7 +115,7 @@
     transition: left 1.3s var(--ease), top 1.3s var(--ease), opacity .5s; filter: drop-shadow(0 calc(.3 * var(--u)) calc(.6 * var(--u)) rgba(0,0,0,.5)); }
   .cursor.on { opacity: 1; }
   .cursor svg { width: 100%; height: 100%; }
-  .cursor .tag { position: absolute; left: calc(1.9 * var(--u)); top: calc(1.7 * var(--u)); width: calc(2 * var(--u)); height: calc(2 * var(--u)); }
+  .cursor .tag { position: absolute; left: calc(1.9 * var(--u)); top: calc(1.7 * var(--u)); width: calc(2.6 * var(--u)); height: calc(2.6 * var(--u)); }
   .ripple { position: absolute; width: calc(3 * var(--u)); height: calc(3 * var(--u)); margin: -calc(1.1 * var(--u)) 0 0 -calc(1.1 * var(--u)); border-radius: 50%; border: calc(.2 * var(--u)) solid var(--orange);
     animation: rip .7s var(--ease) forwards; pointer-events: none; z-index: 4; }
   @keyframes rip { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
@@ -133,22 +128,22 @@
   .btn { display: inline-flex; align-items: center; gap: 8px; height: 48px; padding: 0 22px; border-radius: 24px; text-decoration: none;
     font-size: 15px; border: 1px solid var(--line); background: rgba(255,255,255,.03); color: var(--text); transition: background .2s, border-color .2s, transform .2s; }
   .btn:hover { border-color: rgba(255,255,255,.22); transform: translateY(-1px); }
-  .btn.primary { background: var(--text); color: #141416; border-color: var(--text); }
-  .btn.primary:hover { background: #fff; }
+  .btn { font-weight: 600; }
+  .btn.primary { background: var(--orange); color: #1c1d22; border-color: var(--orange); }
+  .btn.primary:hover { background: #ff9a55; }
   .small { font-size: 13px; color: var(--faint); text-align: center; margin-top: 14px; }
   .small a { color: var(--dim); }
 
   /* ---------- sections ---------- */
   section.s { padding: 120px 0; border-top: 1px solid var(--line); }
-  .eyebrow { font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--faint); margin: 0 0 18px; }
-  h2.serif { font-size: clamp(34px, 4.6vw, 58px); line-height: 1.05; margin: 0 0 20px; }
-  h2 em { font-style: italic; }
+  .eyebrow { display: inline-block; font-size: 13px; color: var(--dim); margin: 0 0 18px; padding: 5px 13px; border-radius: 999px; background: var(--bg2); border: 1px solid var(--line); }
+  h2.serif { font-size: clamp(30px, 4vw, 50px); line-height: 1.05; margin: 0 0 20px; }
   .muted { color: var(--dim); max-width: 560px; margin: 0; }
 
   .stats { display: grid; grid-template-columns: repeat(4, 1fr); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-top: 56px; }
   .stat { padding: 34px 24px 30px; border-left: 1px solid var(--line); }
   .stat:first-child { border-left: 0; padding-left: 0; }
-  .stat .n { font: 400 clamp(44px, 5vw, 64px)/1 var(--serif); }
+  .stat .n { font: 750 clamp(40px, 4.6vw, 58px)/1 var(--sans); letter-spacing: -.04em; color: var(--orange); }
   .stat .n small { font-size: .45em; color: var(--dim); margin-left: 4px; }
   .stat p { margin: 12px 0 0; color: var(--dim); font-size: 14px; }
   @media (max-width: 760px) {
@@ -158,9 +153,9 @@
   }
 
   .modes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; margin-top: 56px; }
-  .mode { background: var(--bg); padding: 36px 30px 34px; display: flex; flex-direction: column; }
-  .mode .no { font: italic 400 22px/1 var(--serif); color: var(--faint); }
-  .mode h3 { font: 400 32px/1.1 var(--serif); margin: 26px 0 12px; }
+  .mode { background: var(--bg2); padding: 36px 30px 34px; display: flex; flex-direction: column; }
+  .mode .no { font-size: 30px; line-height: 1; }
+  .mode h3 { font: 750 26px/1.1 var(--sans); letter-spacing: -.03em; margin: 20px 0 10px; }
   .mode p { margin: 0; color: var(--dim); font-size: 15px; }
   .mode .eyes { display: flex; gap: 6px; margin-top: auto; padding-top: 26px; }
   .mode .eyes i { width: 10px; height: 10px; border-radius: 50%; background: var(--orange); }
@@ -171,13 +166,13 @@
   .film video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #000; }
 
   .langs { text-align: center; }
-  .says { position: relative; height: 1.4em; font-size: clamp(30px, 4.4vw, 56px); margin: 44px 0 10px; }
+  .says { position: relative; height: 1.5em; font-size: clamp(26px, 3.8vw, 48px); margin: 44px 0 10px; }
   .says span { position: absolute; inset: 0; transition: opacity .9s var(--ease), transform .9s var(--ease); white-space: nowrap; }
   .says span.off { opacity: 0; transform: translateY(8px); }
-  .lname { font-size: 13px; letter-spacing: .18em; text-transform: uppercase; color: var(--faint); height: 20px; transition: opacity .5s; }
+  .lname { font-size: 14px; font-weight: 600; color: var(--orange); height: 20px; transition: opacity .5s; }
   .chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 36px; }
-  .chips span { font-size: 13px; color: var(--dim); padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; transition: color .4s, border-color .4s; }
-  .chips span.now { color: var(--text); border-color: rgba(255,138,61,.55); }
+  .chips span { font-size: 14px; color: var(--dim); background: var(--bg2); padding: 7px 14px; border: 1px solid var(--line); border-radius: 999px; transition: color .4s, border-color .4s; }
+  .chips span.now { color: #fff; border-color: var(--orange); }
 
   .end { text-align: center; padding: 140px 0 120px; }
   .end h2 { margin-bottom: 14px; }
@@ -215,16 +210,11 @@
 <body>
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
-  <symbol id="ghost" viewBox="0 0 64 64">
-    <path d="M32 5C19 5 10.5 14.5 10.5 27.5V56c2.6 0 4.3-3.2 7.1-3.2S21.9 56 24.7 56s4.4-3.2 7.3-3.2S36.5 56 39.3 56s4.4-3.2 7.2-3.2S50.9 56 53.5 56V27.5C53.5 14.5 45 5 32 5z" fill="#f2f1ee"/>
-    <circle cx="24.5" cy="27" r="6.4" fill="#fff" stroke="#d9d7d2" stroke-width=".8"/><circle cx="25.2" cy="27.6" r="4.2" fill="#ff8a3d"/><circle cx="25.6" cy="28" r="2.1" fill="#16161a"/><circle cx="26.6" cy="26.2" r=".9" fill="#fff"/>
-    <circle cx="40" cy="27" r="6.4" fill="#fff" stroke="#d9d7d2" stroke-width=".8"/><circle cx="40.7" cy="27.6" r="4.2" fill="#6f8dff"/><circle cx="41.1" cy="28" r="2.1" fill="#16161a"/><circle cx="42.1" cy="26.2" r=".9" fill="#fff"/>
-  </symbol>
 </defs></svg>
 
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="/"><svg><use href="#ghost"/></svg>Sightgeist</a>
+    <a class="brand" href="/"><img src="/logo.png" alt="">Sightgeist</a>
     <nav class="nav">
       <a href="#how" class="hide-s">How it works</a>
       <a href="#film" class="hide-s">Film</a>
@@ -237,13 +227,13 @@
 <main>
 <section class="hero">
   <h1 class="headline serif" aria-live="polite">
-    <span id="h1a">It sees what <em>you</em> see.</span>
-    <span id="h1b" class="off">It does what <em>you'd</em> do.</span>
+    <span id="h1a">it sees what <em>you</em> see.</span>
+    <span id="h1b" class="off">it does what <em>you'd</em> do.</span>
   </h1>
-  <p class="lede">An assistant that uses your computer for you, in your language. Free, open source, and built on Sarvam AI.</p>
+  <p class="lede">the AI that uses your computer for you, in your language. free, open source, built on Sarvam AI, and only slightly haunted 👻</p>
 
   <div class="stage" id="stage" aria-hidden="true">
-    <div class="menubar"><svg class="g"><use href="#ghost"/></svg><span>Sightgeist</span><span>File</span><span>View</span><span class="clock" id="clock">Tue 11:04 PM</span></div>
+    <div class="menubar"><img class="g" src="/logo.png" alt=""><span>Sightgeist</span><span>File</span><span>View</span><span class="clock" id="clock">Tue 11:04 PM</span></div>
 
     <div class="win" id="browser">
       <div class="bar"><i></i><i></i><i></i><div class="url" id="url">search</div></div>
@@ -276,10 +266,10 @@
     </div>
 
     <div class="status" id="status"></div>
-    <div class="pill" id="pill"><svg class="g"><use href="#ghost"/></svg><span class="t ph" id="typed">Control computer</span></div>
+    <div class="pill" id="pill"><img class="g" src="/logo.png" alt=""><span class="t ph" id="typed">Control computer</span></div>
     <div class="cursor" id="cursor">
       <svg viewBox="0 0 24 24"><path d="M4 2.5l15.5 8.8-6.8 1.9-3.1 6.6z" fill="#fff" stroke="#16161a" stroke-width="1.3" stroke-linejoin="round"/></svg>
-      <svg class="tag"><use href="#ghost"/></svg>
+      <img class="tag" src="/logo.png" alt="">
     </div>
   </div>
   <p class="sr">A short animation: Sightgeist is asked for a report on laptops under ₹80,000. It searches, reads two reviews and writes the report on its own.</p>
@@ -294,8 +284,8 @@
 
 <section class="s" id="how">
   <div class="wrap">
-    <p class="eyebrow rv">What it is</p>
-    <h2 class="serif rv">Tell it what you want.<br><em>Watch it happen.</em></h2>
+    <p class="eyebrow rv">👀 what it is</p>
+    <h2 class="serif rv">tell it what you want.<br><em>watch it happen.</em></h2>
     <p class="muted rv">Sightgeist reads your screen, plans the steps, and clicks, types and scrolls like you would. A ghost cursor shows you every move, and you can stop or steer it at any time.</p>
 
     <div class="stats rv">
@@ -306,26 +296,26 @@
     </div>
 
     <div class="modes rv">
-      <div class="mode"><div class="no">i.</div><h3>Computer</h3><p>Say it, and Sightgeist does it on your screen: forms, research, settings, even a game of chess.</p><div class="eyes"><i></i><i></i></div></div>
-      <div class="mode"><div class="no">ii.</div><h3>Chat</h3><p>One conversation on your phone, the web and your computer. It remembers what matters and checks in when it's useful.</p><div class="eyes"><i></i><i></i></div></div>
-      <div class="mode"><div class="no">iii.</div><h3>Calls</h3><p>Call it and talk. Or let it call you, when a reminder is due or a meeting is about to start.</p><div class="eyes"><i></i><i></i></div></div>
+      <div class="mode"><div class="no">🖱️</div><h3>Computer</h3><p>Say it, and Sightgeist does it on your screen: forms, research, settings, even a game of chess.</p><div class="eyes"><i></i><i></i></div></div>
+      <div class="mode"><div class="no">💬</div><h3>Chat</h3><p>One conversation on your phone, the web and your computer. It remembers what matters and checks in when it's useful.</p><div class="eyes"><i></i><i></i></div></div>
+      <div class="mode"><div class="no">📞</div><h3>Calls</h3><p>Call it and talk. Or let it call you, when a reminder is due or a meeting is about to start.</p><div class="eyes"><i></i><i></i></div></div>
     </div>
   </div>
 </section>
 
 <section class="s" id="film">
   <div class="wrap">
-    <p class="eyebrow rv">The film</p>
-    <h2 class="serif rv">Two minutes and forty seconds.</h2>
-    <p class="muted rv">A day of everyday problems, and the assistant that sorts them out.</p>
+    <p class="eyebrow rv">🎬 the film</p>
+    <h2 class="serif rv">two minutes and forty seconds.</h2>
+    <p class="muted rv">a day of everyday problems, and the ghost that sorts them out.</p>
     <div class="film rv"><video src="/demo.mp4" poster="/film-poster.jpg" controls preload="none" playsinline></video></div>
   </div>
 </section>
 
 <section class="s langs" id="languages">
   <div class="wrap">
-    <p class="eyebrow rv">Your language</p>
-    <h2 class="serif rv">Ask the way you'd <em>ask a friend</em>.</h2>
+    <p class="eyebrow rv">🗣️ your language</p>
+    <h2 class="serif rv">ask the way you'd <em>ask a friend</em>.</h2>
     <div class="says serif rv" id="says" lang="hi"></div>
     <div class="lname" id="lname"></div>
     <div class="chips rv" id="chips"></div>
@@ -334,8 +324,8 @@
 
 <section class="end">
   <div class="wrap">
-    <h2 class="serif rv">Say hi to <em>Sightgeist</em>.</h2>
-    <p class="muted rv">Sign in with Google and start chatting in a few seconds. The apps are free.</p>
+    <h2 class="serif rv">say hi to <em>Sightgeist</em> 👋</h2>
+    <p class="muted rv">Sign in with Google and start chatting in a few seconds. The apps are free. No, really.</p>
     <div class="cta rv">
       <a class="btn primary" href="/app">Try it in your browser →</a>
       <a class="btn" id="download2" href="https://github.com/kazenoko-git/Sightgeist/releases/tag/v1.0" target="_blank" rel="noopener">Download</a>
