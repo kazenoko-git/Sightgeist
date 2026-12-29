@@ -4,7 +4,9 @@
  * the way into the calls. */
 const R3 = SG.rohan3.turns[2];
 const NUDGE = R3.extra.find((e) => e.type === "nudge"), LINE = R3.extra.find((e) => e.type === "answered").line;
-const SAYC = R3.clips[2];
+// its line, re-said through the core's own speak() in hi-IN: the app's en-IN reading of the fired
+// reminder (R3.clips[2]) dropped "बजे" inside the brackets; out/ring6 says every word of LINE
+const SAYC = { file: "out/ring6/hi-IN-1.wav", dur: 2.72 };
 const CX = W - 500, CY = 96, CW = 420, CH = 600;
 const T = { lapse: .2, lapseEnd: 2.2, ring: 2.5 };
 T.answer = T.ring + 2.6; T.say = T.answer + .6; T.sayEnd = T.say + SAYC.dur;
