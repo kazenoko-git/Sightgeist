@@ -65,6 +65,9 @@ SCENES = {
                           # "याद दिला देना" got no reminder tool in the first take, out/rohan3-take1)
                           ("4 बजे मुझे client को call करने का remind करा देना।", "cv", False)],
                    on_click={"Q3 Regional Sales Review": "rohan-doc.html"}, ring=True),
+    # the piano, on a child's screen: everything real up to the key presses; the plan is kept
+    "piano3": dict(page="blank.html", app="chrome", lang="en-IN", piano=True,
+                   turns=[("Can you play the piano?", "cv", False), ("Vivaldi's Winter, please!", "cv", False)]),
     "ananya": dict(page="mail-bn.html", app="chrome", lang="bn-IN", turns=[("তুমি কী কী করতে পারো?", "cv", False)]),
     "aditya": dict(page="sheet-mr.html", app="chrome", lang="mr-IN", turns=[("तू काय काय करू शकतोस?", "cv", False)]),
     "student": dict(page="notes.html", app="chrome", lang="en-IN",
@@ -148,6 +151,17 @@ async def run(name: str, browser) -> None:
     agent.screen = screen
     agent.screen_size = (VIEW["width"], VIEW["height"])
 
+    played: dict = {}
+    if sc.get("piano"):
+        from sightgeist_core import burst
+        async def yes(*a, **k): return "front"
+        async def front(*a, **k): return True
+        agent._open_tab, agent._front_is = yes, front
+        def keep(timeline, act, stop):
+            played["timeline"] = timeline
+            return f"played {sum(1 for e in timeline if e[3])} presses in {timeline[-1][0]:.1f} s (finished 0 ms late)"
+        burst.play = keep
+
     events: list = []
     n = 0
     t0 = time.time()
@@ -180,6 +194,8 @@ async def run(name: str, browser) -> None:
                 events.append({"type": "answered", "line": line})
                 await agent.speak(line[:600], "en-IN", emit)
 
+    if played:
+        (out / "timeline.json").write_text(json.dumps(played["timeline"]))
     (out / "events.json").write_text(json.dumps({"requests": [t[0] for t in sc["turns"]], "language": sc["lang"], "events": events,
                                                  "blocked_actions": log, "screens": seen_pages}, ensure_ascii=False, indent=1))
     print(f"== {name}: {n} clips, {len(log)} blocked actions, screens {seen_pages}")

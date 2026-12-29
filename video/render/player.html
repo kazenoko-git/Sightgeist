@@ -5,7 +5,11 @@
   #screen { position: absolute; inset: 0; overflow: hidden; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans", sans-serif; }
   * { box-sizing: border-box; }
 </style>
+<link rel="stylesheet" href="/app/node_modules/katex/dist/katex.min.css">
+<style>@font-face { font-family: "Inter"; src: url("/video/build/fonts/Inter-Variable.ttf") format("truetype"); font-weight: 100 900; }</style>
+<script src="/app/node_modules/katex/dist/katex.min.js"></script>
 <script src="lib.js"></script>
+<script src="lib2.js"></script>
 <script src="/video/build/data.js"></script>
 <script>document.write(`<script src="scenes/${new URLSearchParams(location.search).get("scene")}.js"><\/script>`);</script>
 </head><body><div id="screen"></div></body></html>
