@@ -28,6 +28,17 @@ header h1 { font-size:18px; margin:0; flex:1; display:flex; align-items:center; 
 .msg code { background:rgba(255,255,255,.08); border-radius:5px; padding:1px 5px; font-size:.9em; }
 .msg .dev { font-size:11px; color:var(--dim); margin-top:4px; }
 .typing { color:var(--dim); font-size:14px; align-self:flex-start; }
+.msg .pics { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; margin:0 0 6px; }
+.msg .pics img { max-width:220px; max-height:220px; border-radius:12px; object-fit:cover; display:block; }
+.msg .pics:only-child { margin:0; }
+.msg.user:has(.pics) { background:none; padding:0; }
+.msg.user:has(.pics) .txt { background:var(--me); padding:10px 14px; border-radius:16px; border-bottom-right-radius:4px; display:inline-block; }
+.msg.user:has(.pics) { display:flex; flex-direction:column; align-items:flex-end; }
+#tray { display:flex; gap:8px; padding:8px 12px 0; }
+#tray[hidden] { display:none; }
+#tray .t { position:relative; }
+#tray img { width:56px; height:56px; object-fit:cover; border-radius:10px; display:block; border:1px solid var(--line); }
+#tray button { position:absolute; top:-6px; right:-6px; width:20px; height:20px; border-radius:50%; border:0; background:#000c; color:#fff; font-size:12px; line-height:20px; padding:0; cursor:pointer; }
 label.pic { cursor:pointer; display:flex; align-items:center; justify-content:center; background:var(--card); border:1px solid var(--line); }
 label.pic.has { outline:2px solid currentColor; }
 form#send { display:flex; gap:8px; padding:10px 12px calc(env(safe-area-inset-bottom) + 10px); border-top:1px solid var(--line); }
@@ -72,6 +83,7 @@ form#send { display:flex; gap:8px; padding:10px 12px calc(env(safe-area-inset-bo
     <button class="icon" id="open-settings" title="Settings" aria-label="Settings">⚙︎</button>
   </header>
   <div id="log"></div>
+  <div id="tray" hidden></div>
   <form id="send">
     <label class="go pic" aria-label="Add a picture" title="Add a picture">📎<input type="file" id="pic" accept="image/*" multiple hidden></label>
     <textarea id="text" rows="1" placeholder="Message Sightgeist" autocomplete="off"></textarea>
@@ -196,7 +208,8 @@ function add(m) {
   const el = document.createElement("div");
   el.className = `msg ${m.role}${m.kind === "nudge" ? " nudge" : ""}`;
   const meta = m.meta || {};
-  el.innerHTML = (meta.title ? `<div class="t">${esc(meta.title)}</div>` : "") + md(m.text || "");
+  if (m.role === "user") userBubble(el, userText(m.text || "", meta.pics || []), meta.pics || []);
+  else el.innerHTML = (meta.title ? `<div class="t">${esc(meta.title)}</div>` : "") + md(m.text || "");
   if (meta.actions?.length) {
     const acts = document.createElement("div");
     acts.className = "acts";
@@ -250,13 +263,63 @@ function shrink(file) {
     img.src = URL.createObjectURL(file);
   });
 }
+// A small copy of each picture travels with the message, so every device shows it above it.
+function thumb(url) {
+  return new Promise((done) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 320 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      done(c.toDataURL("image/jpeg", 0.7));
+    };
+    img.onerror = () => done("");
+    img.src = url;
+  });
+}
+// What Sarvam Vision saw is kept in the message for the model; the chat shows the picture instead.
+const SEEN = /\n*\[The user attached (\d+) picture\(s\)\. Sarvam's vision model read them:[\s\S]*\]\s*$/;
+function userText(text, pics) {
+  const n = (text.match(SEEN) || [])[1];
+  text = text.replace(SEEN, "");
+  const old = text.match(/^🖼 ×(\d+) /);
+  text = text.replace(/^🖼 ×\d+ /, "");
+  return !pics.length && (n || old) ? `🖼 ×${n || old[1]} ${text}` : text;
+}
+function picsEl(pics) {
+  const box = document.createElement("div");
+  box.className = "pics";
+  for (const u of pics) {
+    if (!/^data:image\//.test(u)) continue;
+    const i = document.createElement("img");
+    i.src = u; i.alt = "Picture you sent"; i.loading = "lazy";
+    box.append(i);
+  }
+  return box;
+}
+function userBubble(el, text, pics) {
+  el.replaceChildren();
+  if (pics.length) el.append(picsEl(pics));
+  const t = document.createElement("div");
+  t.className = "txt"; t.innerHTML = md(text);
+  if (text) el.append(t);
+}
 async function addPictures(files) {
   for (const f of [...files].filter((f) => f.type.startsWith("image/")).slice(0, 4 - pictures.length)) {
     try { pictures.push(await shrink(f)); } catch {}
   }
   const l = document.querySelector("label.pic");
   l.classList.toggle("has", pictures.length > 0);
-  l.firstChild.textContent = pictures.length ? `🖼${pictures.length}` : "📎";
+  const tray = $("tray");
+  tray.replaceChildren(...pictures.map((u, i) => {
+    const d = document.createElement("div"); d.className = "t";
+    const img = document.createElement("img"); img.src = u; img.alt = "Picture to send";
+    const x = document.createElement("button"); x.type = "button"; x.textContent = "✕"; x.ariaLabel = "Remove this picture";
+    x.onclick = () => { pictures.splice(i, 1); addPictures([]); };
+    d.append(img, x); return d;
+  }));
+  tray.hidden = !pictures.length;
 }
 $("pic").onchange = (e) => { addPictures(e.target.files); e.target.value = ""; };
 $("text").addEventListener("paste", (e) => {
@@ -272,14 +335,15 @@ async function send(text) {
   busy = true;
   const tmp = document.createElement("div");
   tmp.className = "msg user";
-  tmp.textContent = (images.length ? `🖼 ×${images.length} ` : "") + (text || "What is this?");
+  userBubble(tmp, text || (images.length ? "" : "What is this?"), images);
   const dots = document.createElement("div");
   dots.className = "typing";
   dots.textContent = "Sightgeist is thinking…";
   $("log").append(tmp, dots);
   toBottom();
   try {
-    const r = await api("/api/chat", { method: "POST", body: JSON.stringify({ text, images }) });
+    const pics = (await Promise.all(images.map(thumb))).filter(Boolean);
+    const r = await api("/api/chat", { method: "POST", body: JSON.stringify({ text, images, pics }) });
     tmp.remove(); dots.remove();
     if (r.messages) r.messages.forEach(add);
     else add({ id: last + 0.001, role: "assistant", text: r.error || "Something went wrong.", meta: {} });
