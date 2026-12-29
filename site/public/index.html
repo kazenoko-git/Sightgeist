@@ -32,7 +32,10 @@
   .top { position: absolute; top: 0; left: 0; right: 0; z-index: 10; }
   .top .wrap { display: flex; align-items: center; justify-content: space-between; height: 72px; }
   .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; font-size: 16px; font-weight: 650; }
-  .brand img { width: 34px; height: 34px; }
+  .brand img { height: 28px; width: auto; display: block; }
+  .brand { transition: opacity .35s; } body.top .brand { opacity: 0; pointer-events: none; }
+  .hero-mark { display: block; width: min(300px, 62vw); height: auto; margin: 0 auto 22px; }
+  footer .fm { height: 20px; width: auto; vertical-align: -5px; margin-right: 10px; }
   .nav { display: flex; gap: 26px; font-size: 14px; color: var(--dim); }
   .nav a { text-decoration: none; transition: color .2s; }
   .nav a:hover { color: var(--text); }
@@ -214,7 +217,7 @@
 
 <header class="top">
   <div class="wrap">
-    <a class="brand" href="/"><img src="/logo.png" alt="">Sightgeist</a>
+    <a class="brand" href="/"><img src="/wordmark.png" alt="Sightgeist"></a>
     <nav class="nav">
       <a href="#how" class="hide-s">How it works</a>
       <a href="#film" class="hide-s">Film</a>
@@ -226,6 +229,7 @@
 
 <main>
 <section class="hero">
+  <img class="hero-mark" src="/wordmark.png" alt="" width="720" height="171">
   <h1 class="headline serif" aria-live="polite">
     <span id="h1a">it sees what <em>you</em> see.</span>
     <span id="h1b" class="off">it does what <em>you'd</em> do.</span>
@@ -336,7 +340,7 @@
 
 <footer>
   <div class="wrap">
-    <span>Built on Sarvam AI by Wing It · Open source</span>
+    <span><img class="fm" src="/wordmark.png" alt="Sightgeist">Built on Sarvam AI by Wing It · Open source</span>
     <nav>
       <a href="https://github.com/kazenoko-git/Sightgeist" target="_blank" rel="noopener">GitHub</a>
       <a href="/benchmarks">Benchmarks</a>
@@ -505,6 +509,12 @@
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .15 });
   document.querySelectorAll(".rv").forEach((el) => io.observe(el));
 }
+</script>
+<script>
+  // The big wordmark is the logo at the top; the small one in the header shows once it's scrolled away.
+  (() => { const m = document.querySelector(".hero-mark"); if (!m || !("IntersectionObserver" in window)) return;
+    document.body.classList.add("top");
+    new IntersectionObserver(([e]) => document.body.classList.toggle("top", e.isIntersecting)).observe(m); })();
 </script>
 </body>
 </html>
