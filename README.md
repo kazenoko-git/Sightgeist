@@ -21,7 +21,7 @@ Built for the [Sarvam Year-End Hackathon 2026](https://www.sarvam.ai/year-end-ha
 | 🤖 **Android** | `Sightgeist_0.4.0_android.apk` (on the [v0.4 release](https://github.com/kazenoko-git/Sightgeist/releases/tag/v0.4)) | Open it on your phone and allow installing from your browser. Sign in with the same Google account as on your computer to share chats and memory. |
 | 🍎 **macOS (Apple silicon)** | `Sightgeist_0.4.0_aarch64.dmg` | Drag Sightgeist to Applications and open it. It isn't notarised yet, so macOS says it "can't be opened": press **Done**, then go to **System Settings → Privacy & Security**, scroll down and press **Open Anyway** (once). |
 
-On first launch a **Get started** screen walks you through it: paste your Sarvam API key ([free at dashboard.sarvam.ai](https://dashboard.sarvam.ai); stored only on your computer, in `~/.sightgeist/.env`), then on macOS turn on **Accessibility** and **Screen Recording** (each button opens the right Settings page and ticks itself off). No Python or anything else to install: the core ships inside the app. On Windows it works straight away.
+On first launch a **Get started** screen walks you through it: paste your Sarvam API key ([free at dashboard.sarvam.ai](https://dashboard.sarvam.ai); stored on your computer in `~/.sightgeist/.env`, and encrypted on your Sightgeist account if you sign in, so your other devices don't ask for it), then on macOS turn on **Accessibility** and **Screen Recording** (each button opens the right Settings page and ticks itself off). No Python or anything else to install: the core ships inside the app. On Windows it works straight away.
 
 Sightgeist is an AI assistant at the edge of your screen. Ask it something and it answers with notes, highlights, arrows, LaTeX and diagrams drawn directly over your screen. Ask it to do something and it clicks, types and switches apps for you, with a visible cursor so you can follow along. It remembers what matters about you between sessions, and replies in the language you write in.
 
@@ -90,16 +90,16 @@ Speech is checked with a round trip: Bulbul speaks a sentence in each language a
 
 | Sarvam product | Role | Where in the code |
 |---|---|---|
-| **Sarvam 105B** | The **planner** in Computer mode, the agent in Persistent mode, and memory extraction | [`sarvam.py` chat()](core/src/sightgeist_core/sarvam.py#L62), used by [`agent.py`](core/src/sightgeist_core/agent.py) |
+| **Sarvam 105B** | The agent in Persistent mode, and memory extraction | [`sarvam.py` chat()](core/src/sightgeist_core/sarvam.py#L62), used by [`agent.py`](core/src/sightgeist_core/agent.py) |
 | **Sarvam Prism** | One call per turn routes everything: speak or write? draw? needs to see pixels? needs reasoning? multi-step? It also guards against replies that claim actions never taken | [`sarvam.py` (/v2/systemone)](core/src/sightgeist_core/sarvam.py#L85), `plan()` in [`agent.py`](core/src/sightgeist_core/agent.py) |
-| **Token Factory** (DeepSeek V4.1 Flash) | Computer mode's step-by-step actions: picks each click, keystroke and batch of steps, thinking only when a step gets stuck | [`sarvam.py` ACT_MODEL](core/src/sightgeist_core/sarvam.py#L30), used by [`agent.py`](core/src/sightgeist_core/agent.py) |
+| **Token Factory** (DeepSeek V4.1 Flash) | Computer mode's step-by-step actions (picks each click, keystroke and batch of steps, thinking only when a step gets stuck) and its **planner** | [`sarvam.py` ACT_MODEL](core/src/sightgeist_core/sarvam.py#L30), used by [`agent.py`](core/src/sightgeist_core/agent.py) |
 | **Token Factory** (GLM-5.3 Flash) | Vision, only when the Accessibility tree isn't enough | [`vision.py`](core/src/sightgeist_core/vision.py#L75) |
 | **Saaras v4** | Speech to text, with language detection: tap the mic and speak in any of 11 languages | [`sarvam.py` stt()](core/src/sightgeist_core/sarvam.py#L95), mic in [`voice.ts`](app/src/voice.ts) |
 | **Bulbul v4** | Text to speech: spoken replies in the language you used | [`sarvam.py` tts()](core/src/sightgeist_core/sarvam.py#L104) |
 
 ### big.LITTLE agents
 
-For multi-step tasks, Prism starts a **planner** (Sarvam 105B *with* reasoning) **in parallel** with the **executor** (Sarvam 105B *without* reasoning). The executor starts acting immediately. The plan is slipped in when it's ready, and the planner runs again if the executor gets stuck. You pay for thinking once per task, not once per step, so simple turns stay at about 0.3–0.5 s.
+For multi-step tasks, Prism starts a **planner** (DeepSeek V4.1 Flash) **in parallel** with the **executor** (DeepSeek V4.1 Flash, thinking only on the first step, after a failure and when the plan arrives). The executor starts acting immediately. The plan is slipped in when it's ready, and the planner runs again if the executor gets stuck. You pay for thinking once per task, not once per step, so simple turns stay at about 0.3–0.5 s.
 
 ### Elephant + goldfish memory
 
