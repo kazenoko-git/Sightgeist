@@ -72,11 +72,22 @@ def _norm(t: str) -> str:
     return re.sub(r"[^a-z0-9]+", "", re.sub(r"\.midi?$", "", t.lower()))
 
 
+_FILLER = {"by", "the", "a", "an", "of", "s", "on", "piano", "song", "music", "play", "midi", "mid", "version", "full"}
+
+
+def _words(t: str) -> set[str]:
+    """The words that name a piece: "Vivaldi's Winter" and "Winter by Vivaldi" -> {vivaldi, winter}."""
+    t = re.sub(r"\.midi?$", "", t.lower()).replace("'s", " ").replace("’s", " ")
+    return {w for w in re.split(r"[^a-z0-9]+", t) if w and w not in _FILLER}
+
+
 def local(name: str) -> Path | None:
-    """A .mid file on this computer whose name matches (Downloads, Desktop, Documents)."""
+    """A .mid file on this computer whose name matches (Downloads, Desktop, Documents): the same
+    letters, or every word of the request in the file's name, in any order."""
     want = _norm(Path(os.path.expanduser(name)).name)
     if not want:
         return None
+    words = _words(Path(os.path.expanduser(name)).name)
     best = None
     for folder in ("Downloads", "Desktop", "Documents"):
         root = Path.home() / folder
@@ -86,7 +97,7 @@ def local(name: str) -> Path | None:
                     n = _norm(f.name)
                     if n == want:
                         return f
-                    if want in n and best is None:
+                    if best is None and (want in n or (words and words <= _words(f.name))):
                         best = f
     return best
 
