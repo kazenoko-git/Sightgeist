@@ -34,6 +34,9 @@ def remember(text: str, share: bool = True) -> int:
     text = text.strip()
     if not text:
         return 0
+    from . import safety
+    if safety.has_secret(text) or safety.HIDDEN in text:  # a key or password is never kept
+        return 0
     with _lock:
         # skip exact duplicates
         if _con.execute("SELECT rowid FROM facts WHERE text = ?", (text,)).fetchone():

@@ -15,6 +15,8 @@ from typing import Any
 
 import re
 
+from . import safety
+
 import asyncio
 
 import httpx
@@ -108,6 +110,7 @@ class Sarvam:
         model: str = CHAT_MODEL,
     ) -> dict:
         """Return choices[0].message: {content, reasoning_content, tool_calls}."""
+        messages = safety.redact_messages(messages)  # no key or password ever reaches a model
         body: dict[str, Any] = {"model": model, "messages": messages, "max_tokens": max_tokens}
         if tools:
             body["tools"] = tools
@@ -181,6 +184,7 @@ class Sarvam:
         """Translate with Mayura (12 languages, styles, scripts; 1000 characters a call) or
         Sarvam-Translate (all 22 scheduled languages, formal only; 2000 a call). Longer text
         goes in pieces. Returns (translation, detected source language)."""
+        text = safety.redact(text)
         size = 1900 if model == "sarvam-translate:v1" else 950
         if model == "sarvam-translate:v1" and source == "auto":  # it needs the source named
             source = await self.identify(text[:1000]) or "en-IN"
@@ -257,6 +261,7 @@ class Sarvam:
 
     async def tts(self, text: str, language: str = "en-IN", speaker: str | None = None) -> str:
         """Return base64 WAV audio."""
+        text = safety.redact(text)  # never read a secret aloud
         lang = language if language in TTS_LANGUAGES else "en-IN"
         data = await self._post(
             "/text-to-speech",
