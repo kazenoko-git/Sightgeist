@@ -38,6 +38,7 @@ MAX_WAIT = 8 * 60
 OUT = Path.home() / "Downloads" / "Sightgeist"
 
 _agent_ids: dict[str, str] = {}  # per key: one agent per Sarvam account
+_running: set[asyncio.Task] = set()
 
 
 def _client(key: str):
@@ -137,8 +138,9 @@ def _run_any(keys, task: str) -> tuple[str, list[Path]]:
 # Where a job runs (Settings → Background tasks): "auto", "servers" or "cowork".
 # Cowork has a sandbox (files, code) but costs far more credit; Sightgeist's servers run the same
 # research-and-write job with DeepSeek for the price of the chat tokens, text answers only.
-NEEDS_SANDBOX = re.compile(r"\b(pdf|xlsx|excel|spreadsheet|csv|docx|word file|pptx|slides?|chart|graph|plot|"
-                           r"diagram|code|script|python|calculat\w*|simulat\w*|crunch|dataset|file)\b", re.I)
+NEEDS_SANDBOX = re.compile(r"\b(pdfs?|xlsx|excel|spreadsheets?|csv|docx|word file|pptx|slides?|charts?|graphs?|plot|"
+                           r"diagrams?|(?<!pin )(?<!zip )(?<!postal )(?<!dress )(?<!promo )(?<!discount )(?<!coupon )(?<!qr )code|"
+                           r"scripts?|python|calculat\w*|simulat\w*|crunch|dataset|files?(?! (?:my |an? )?(?:itr|taxes|complaint|returns?))(?<!to file))\b", re.I)
 
 
 def route(task: str) -> str:
@@ -154,14 +156,24 @@ def route(task: str) -> str:
 
 def _save_table(text: str, title: str) -> list[Path]:
     """The first markdown table in a server answer, saved as a CSV (the servers can't make files)."""
-    rows = [l.strip() for l in text.splitlines() if l.strip().startswith("|")]
+    rows: list[str] = []
+    for line in (l.strip() for l in text.splitlines()):
+        if line.startswith("|"):
+            rows.append(line)
+        elif len(rows) > 2:  # the first table ended: a second one has other columns
+            break
+        else:
+            rows = []
     rows = [r for r in rows if not re.fullmatch(r"\|[\s:|-]+\|", r)]
     if len(rows) < 2:
         return []
     import csv
     OUT.mkdir(parents=True, exist_ok=True)
-    path = OUT / ((re.sub(r"[^\w -]+", "", title).strip()[:60] or "table") + ".csv")
-    with path.open("w", newline="", encoding="utf-8") as f:
+    name = re.sub(r'[\\/:*?"<>|\x00-\x1f]+', "", title).strip(" .")[:60] or "table"  # Hindi vowel signs stay
+    path = OUT / f"{name}.csv"
+    if path.exists():
+        path = OUT / f"{name} {time.strftime('%H%M%S')}.csv"
+    with path.open("w", newline="", encoding="utf-8-sig") as f:  # the BOM: Excel reads ₹ and Hindi right
         w = csv.writer(f)
         for r in rows:
             w.writerow([re.sub(r"\*\*|\[([^\]]*)\]\([^)]*\)", r"\1", c).strip() for c in r.strip("|").split("|")])
@@ -174,10 +186,19 @@ async def _run_server(task: str, title: str) -> tuple[str, list[Path]]:
     job = await account._call("POST", "/api/jobs", json={"task": task, "title": title})
     if not job or "id" not in job:
         raise RuntimeError("the server didn't take the job (signed out?)")
-    t = time.time()
+    t, misses = time.time(), 0
     while time.time() - t < MAX_WAIT + 120:
         await asyncio.sleep(5)
-        j = await account._call("GET", f"/api/jobs/{job['id']}") or {}
+        try:
+            j = await account._call("GET", f"/api/jobs/{job['id']}")
+        except Exception:
+            misses += 1  # one dropped request isn't a failed job (Auto would pay for it again on Cowork)
+            if misses >= 6:
+                raise
+            continue
+        if j is None:
+            raise RuntimeError("signed out while the job was running")
+        misses = 0
         if j.get("state") == "done":
             text = j.get("result") or ""
             return text, (_save_table(text, title) if NEEDS_SANDBOX.search(task) else [])
@@ -232,7 +253,9 @@ async def start(keys, task: str, title: str, emit: Emit, mode: str) -> str:
     task, title = safety.redact(task), safety.redact(title)  # the job goes to a model elsewhere
     where = route(task)
     log.info("background job on %s: %s", where, title)
-    asyncio.create_task(job())
+    running = asyncio.create_task(job())
+    _running.add(running)  # asyncio only keeps a weak reference: don't lose a job halfway
+    running.add_done_callback(_running.discard)
     on = "Sightgeist's servers" if where == "servers" else "Sarvam Managed Agents"
     return (f"started in the background on {on} (\"{title}\"). The result will arrive as its "
             "own message in a minute or two. Tell the user in one short line that you're on it and they can "
