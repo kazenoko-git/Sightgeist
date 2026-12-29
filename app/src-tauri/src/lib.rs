@@ -297,6 +297,46 @@ fn allow_microphone(win: &tauri::WebviewWindow) {
     });
 }
 
+/// Bring the pill back (after ✕ hid it) and give it the keyboard.
+#[cfg(windows)]
+fn show_bar(app: &tauri::AppHandle) {
+    if let Some(bar) = app.get_webview_window("bar") {
+        let _ = bar.unminimize();
+        let _ = bar.show();
+        let _ = bar.set_focus();
+    }
+}
+
+/// Windows has no Dock and both windows skip the taskbar, so a tray icon is the way back:
+/// clicking it shows the pill, its menu has Show and Quit.
+#[cfg(windows)]
+fn tray(app: &tauri::App) -> tauri::Result<()> {
+    use tauri::menu::{Menu, MenuItem};
+    use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+    let show = MenuItem::with_id(app, "show", "Show Sightgeist", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "Quit Sightgeist", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&show, &quit])?;
+    let mut tray = TrayIconBuilder::with_id("sightgeist")
+        .tooltip("Sightgeist")
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(|app, e| match e.id.as_ref() {
+            "show" => show_bar(app),
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(|tray, e| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+                show_bar(tray.app_handle());
+            }
+        });
+    if let Some(icon) = app.default_window_icon() {
+        tray = tray.icon(icon.clone());
+    }
+    tray.build(app)?;
+    Ok(())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -316,6 +356,10 @@ pub fn run() {
             let Some(bar) = app.get_webview_window("bar") else { return Ok(()) };
             #[cfg(windows)]
             allow_microphone(&bar);
+            #[cfg(windows)]
+            if let Err(err) = tray(app) {
+                eprintln!("tray icon unavailable: {err}");
+            }
             // Start at bottom-middle.
             if let Some((_, p)) = anchors(&bar)?.get(3).copied() {
                 bar.set_position(p)?;

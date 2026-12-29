@@ -26,6 +26,8 @@ serde_json = "1"
 [target.'cfg(windows)'.dependencies]
 # same version Tauri uses: lets the bar answer WebView2's microphone permission request
 webview2-com = "0.39"
+# Windows has no Dock: a tray icon brings the pill back after ✕ hides it
+tauri = { version = "2", features = ["macos-private-api", "tray-icon"] }
 
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-global-shortcut = "2"
