@@ -18,6 +18,7 @@ Built for the [Sarvam Year-End Hackathon 2026](https://www.sarvam.ai/year-end-ha
 | | File | |
 |---|---|---|
 | 🪟 **Windows 10/11** | `Sightgeist_0.3.0_x64-setup.exe` (or the `.msi`) | Run it; Sightgeist appears in the Start menu. |
+| 🤖 **Android** | `Sightgeist_0.4.0_android.apk` (on the [v0.4 release](https://github.com/kazenoko-git/Sightgeist/releases/tag/v0.4)) | Open it on your phone and allow installing from your browser. Sign in with the same Google account as on your computer to share chats and memory. |
 | 🍎 **macOS (Apple silicon)** | `Sightgeist_0.4.0_aarch64.dmg` | Drag Sightgeist to Applications and open it. It isn't notarised yet, so macOS says it "can't be opened": press **Done**, then go to **System Settings → Privacy & Security**, scroll down and press **Open Anyway** (once). |
 
 On first launch a **Get started** screen walks you through it: paste your Sarvam API key ([free at dashboard.sarvam.ai](https://dashboard.sarvam.ai); stored only on your computer, in `~/.sightgeist/.env`), then on macOS turn on **Accessibility** and **Screen Recording** (each button opens the right Settings page and ticks itself off). No Python or anything else to install: the core ships inside the app. On Windows it works straight away.
@@ -125,7 +126,7 @@ The executor (goldfish) only sees the current task, the screen and recent turns.
 
 ## Running it
 
-Requirements: macOS, [Node](https://nodejs.org), [Rust](https://rustup.rs), [uv](https://docs.astral.sh/uv/).
+Requirements: macOS or Windows 10/11, [Node](https://nodejs.org), [Rust](https://rustup.rs), [uv](https://docs.astral.sh/uv/).
 
 ```bash
 git clone https://github.com/kazenoko-git/Sightgeist && cd Sightgeist
