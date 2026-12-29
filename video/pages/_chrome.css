@@ -1,0 +1,6 @@
+body{margin:0;font:14px "Segoe UI",system-ui,sans-serif}
+.strip{height:40px;background:#202124;display:flex;align-items:flex-end;padding:0 10px;gap:2px}
+.strip [role=tab]{height:32px;width:230px;padding:0 12px;display:flex;align-items:center;color:#9aa0a6;border-radius:9px 9px 0 0;font-size:12.5px;white-space:nowrap;overflow:hidden}
+.strip [aria-selected=true]{background:#35363a;color:#e8eaed}
+.tool{height:40px;background:#35363a;display:flex;align-items:center;gap:12px;padding:0 12px;color:#e8eaed}
+.tool input{flex:1;height:30px;border-radius:15px;border:0;background:#202124;color:#e8eaed;padding:0 14px;font:14px "Segoe UI",sans-serif}
