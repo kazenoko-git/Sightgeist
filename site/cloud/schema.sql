@@ -47,3 +47,9 @@ CREATE TABLE IF NOT EXISTS watches (
   active INTEGER DEFAULT 1, pending TEXT, pending_ts INTEGER, last TEXT, last_ts INTEGER, ts INTEGER
 );
 CREATE INDEX IF NOT EXISTS watches_user ON watches(user_id, active);
+CREATE TABLE IF NOT EXISTS jobs (  -- background jobs run on these servers instead of Sarvam Cowork
+  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, title TEXT, task TEXT NOT NULL,
+  state TEXT NOT NULL,            -- queued / running / done / failed
+  result TEXT, ts INTEGER, done_ts INTEGER
+);
+CREATE INDEX IF NOT EXISTS jobs_state ON jobs(state, id);
