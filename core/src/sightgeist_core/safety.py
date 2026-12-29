@@ -108,6 +108,15 @@ def has_secret(text: str) -> bool:
     return bool(text) and isinstance(text, str) and redact(text) != text
 
 
+def redact_data(value):
+    """redact() on every string inside a dict or list (what Prism is asked about)."""
+    if isinstance(value, dict):
+        return {k: redact_data(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [redact_data(v) for v in value]
+    return redact(value)
+
+
 def redact_messages(messages: list[dict]) -> list[dict]:
     """A copy of chat messages with secrets hidden in every text part (images are left alone:
     the screenshot guard keeps secret windows out of them)."""

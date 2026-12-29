@@ -153,7 +153,8 @@ def share_turn(user_text: str, reply: str) -> None:
     if not signed_in():
         return
     async def go() -> None:
-        for role, text in (("user", user_text), ("assistant", reply)):
+        from . import safety
+        for role, text in (("user", safety.redact(user_text)), ("assistant", safety.redact(reply))):
             r = await _call("POST", "/api/messages", json={"role": role, "text": text})
             if r and r.get("message"):
                 d = _load()
@@ -164,6 +165,8 @@ def share_turn(user_text: str, reply: str) -> None:
 
 def share_nudge(title: str, text: str, actions: list | None = None) -> None:
     if signed_in():
+        from . import safety
+        title, text = safety.redact(title), safety.redact(text)
         _bg(_call("POST", "/api/messages", json={"role": "assistant", "kind": "nudge", "text": text or title,
                                                   "meta": {"title": title, "actions": actions or []}}))
 

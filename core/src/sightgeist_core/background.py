@@ -228,6 +228,8 @@ async def start(keys, task: str, title: str, emit: Emit, mode: str) -> str:
             import sys
             if sys.platform == "darwin":
                 subprocess.run(["open", "-R", str(files[0])])  # show it in Finder
+    from . import safety
+    task, title = safety.redact(task), safety.redact(title)  # the job goes to a model elsewhere
     where = route(task)
     log.info("background job on %s: %s", where, title)
     asyncio.create_task(job())

@@ -144,7 +144,7 @@ class Sarvam:
         """Ask Prism; returns its `answers` map keyed by question id."""
         data = await self._post(
             "/v2/systemone",
-            json={"model": PRISM_MODEL, "state": state, "questions": questions},
+            json={"model": PRISM_MODEL, "state": safety.redact_data(state), "questions": questions},
         )
         return data["answers"]
 
@@ -212,6 +212,7 @@ class Sarvam:
     async def transliterate(self, text: str, target: str, source: str = "auto",
                             spoken: bool = False) -> str:
         """Same words, another script: 'kal milte hain' -> 'कल मिलते हैं' (or back to English letters)."""
+        text = safety.redact(text)
         out = []
         for i in range(0, len(text), 900):
             d = await self._post("/transliterate", json={
@@ -223,7 +224,7 @@ class Sarvam:
     async def identify(self, text: str) -> str | None:
         """Sarvam's text language identification: a code like 'mr-IN', or None."""
         try:
-            d = await self._post("/text-lid", json={"input": text[:1000]})
+            d = await self._post("/text-lid", json={"input": safety.redact(text)[:1000]})
             return d.get("language_code")
         except Exception as e:
             log.warning("text-lid failed: %s", e)

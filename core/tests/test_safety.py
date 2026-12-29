@@ -82,3 +82,8 @@ def test_secret_window_titles():
                   "id_rsa.pub"]:
         assert S.secret_window("Chrome", title) is None, title
     assert S.secret_window("Keynote", "Pitch deck.key") is None
+
+
+def test_redact_data_reaches_nested_strings():
+    out = S.redact_data({"request": "TOKEN=abcdefgh", "steps": ["ghp_" + "a" * 36], "n": 3})
+    assert out == {"request": f"TOKEN={H}", "steps": [H], "n": 3}
