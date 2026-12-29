@@ -16,10 +16,10 @@ B = V / "build"
 # (scene, in, out) in each scene's own seconds; None = its start / end
 FULL = [
     ("open", None, None),
-    ("silence", None, None),
+    ("silence", 0.3, None),
     ("home", None, None),
-    ("discover", None, None),
-    ("asks", None, None),
+    ("discover", None, 9.65),
+    ("asks", 0.35, None),
     ("answers", None, None),
     ("cards", None, None),
     ("piano", None, None),
@@ -37,15 +37,15 @@ W1, W2 = "music/w1-allegro-non-molto.wav", "music/w2-largo.wav"
 MUSIC = {"full": [
     # the overwhelm: the 1st movement's quiet solo stretch, then its crescendo to the tutti at 70.4 s;
     # the hard cut to silence lands on the peak
-    dict(file=W1, src=55.45, at=("open", 0), to=("open", "end"), gain=-7, fadein=1.2, fadeout=.02, duck=False),
+    dict(file=W1, src=56.45, at=("open", 0), to=("open", "end"), gain=-7, fadein=1.2, fadeout=.02, duck=False),
     # home, the discovery and every answer: the Largo
-    dict(file=W2, src=0.0, at=("home", 0.3), to=("answers", "end"), gain=-15, fadein=3.0, fadeout=1.4),
+    dict(file=W2, src=0.0, at=("home", 0.3), to=("answers", "end"), gain=-10, fadein=3.0, fadeout=1.4),
     # the piano's Winter hands over to the quartet's (the same opening), which carries the chess game
     dict(file=W1, src=3.0, at=("piano", "piano+3.0"), to=("chess", "end"), gain=-12, fadein=2.6, fadeout=.6),
     # the night before the exam: the Largo again, low
-    dict(file=W2, src=62.0, at=("student", 0.0), to=("student", "end"), gain=-19, fadein=2.0, fadeout=.8),
-    # the ending: the 1st movement's last drive (from the accent at 189.1 s) to its final chord on the end card
-    dict(file=W1, src=189.1, at=("outro", 0.0), to=("end", "end"), gain=-8, fadein=.05, fadeout=1.5, duck=False),
+    dict(file=W2, src=62.0, at=("student", 0.0), to=("student", "end"), gain=-14, fadein=2.0, fadeout=.8),
+    # the ending: the 1st movement's last drive (from its phrase start at 192.25 s) to its final chord on the end card
+    dict(file=W1, src=192.25, at=("outro", 0.0), to=("end", "end"), gain=-8, fadein=.05, fadeout=1.2, duck=False),
 ]}
 
 
@@ -61,7 +61,34 @@ def dur_of(f: Path) -> float:
     return float(subprocess.check_output(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(f)]))
 
 
-def build(edl, out: Path, music=None, vertical=False):
+def srt_time(x: float) -> str:
+    ms = int(round(x * 1000))
+    return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
+
+
+def captions(segs, out: Path):
+    """Two .srt files from the scenes' own caption timelines: the lines as said (in their own
+    script) and their English. Timed to the cut, so they fit both the captioned and clean videos."""
+    said, english = [], []
+    for scene, a, b, at in segs:
+        f = B / "clips" / f"{scene}.caps.json"
+        if not f.exists():
+            continue
+        for c in json.loads(f.read_text()):
+            s, e = max(c["a"], a), min(c["b"], b)
+            if e - s < .2:
+                continue
+            s, e = at + s - a, at + e - a
+            said.append((s, e, c["text"]))
+            english.append((s, e, c["en"] or c["text"]))   # a line said in English is its own translation
+    for name, rows in (("", said), (".en", english)):
+        rows.sort()
+        p = out.with_name(out.stem + name + ".srt")
+        p.write_text("".join(f"{i}\n{srt_time(s)} --> {srt_time(e)}\n{t}\n\n" for i, (s, e, t) in enumerate(rows, 1)), encoding="utf-8")
+        print(f"wrote {p} ({len(rows)} captions)")
+
+
+def build(edl, out: Path, music=None, vertical=False, clean: Path | None = None):
     starts, t = {}, 0.0
     segs = []
     for scene, a, b in edl:
@@ -147,6 +174,12 @@ def build(edl, out: Path, music=None, vertical=False):
          "-map", "[vo]", "-map", "[ao]", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
          "-c:a", "aac", "-b:a", "192k", str(out)])
     print(f"wrote {out} ({total:.1f} s)")
+    if clean:  # the same cut and sound, from the clips rendered without captions
+        vin2 = [x.replace(f"{B}/clips/", f"{B}/clips-nocap/") if x.endswith(".mp4") else x for x in vin]
+        run(["ffmpeg", "-v", "error", "-y", *vin2, "-i", str(out), "-filter_complex", ";".join(vf), "-map", "[vo]", "-map", f"{n}:a",
+             "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-c:a", "copy", str(clean)])
+        print(f"wrote {clean}")
+        captions(segs, clean)
     for scene, a, b, at in segs:
         print(f"  {at:7.2f}  {scene} [{a:.1f}-{b:.1f}]")
 
@@ -164,7 +197,7 @@ def run(cmd):
 if __name__ == "__main__":
     which = sys.argv[1] if len(sys.argv) > 1 else "full"
     if which == "full":
-        build(FULL, B / "sightgeist-demo.mp4", MUSIC["full"])
+        build(FULL, B / "sightgeist-demo.mp4", MUSIC["full"], clean=B / "sightgeist-demo-youtube.mp4")
     elif which == "test":
         build([(s, None, None) for s in sys.argv[2:]], B / "test.mp4")
     elif which in ("short", "vertical"):
