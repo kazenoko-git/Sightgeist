@@ -142,18 +142,35 @@ const hash = new URLSearchParams(location.hash.slice(1));
 if (hash.get("token")) { token = hash.get("token"); localStorage.setItem("sg-token", token); }
 if (hash.size) history.replaceState(null, "", location.pathname);
 
+let signingIn = 0;  // bumped by each tap, so an older wait stops when Sign in is tapped again
 $("signin").onclick = async () => {
   if (!IN_APP) { location.href = `${API}/auth/google`; return; }
-  const { code, url } = await fetch(`${API}/auth/login`, { method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ device: "android" }) }).then((r) => r.json());
+  const mine = ++signingIn;
+  let start_;
+  try {
+    start_ = await fetch(`${API}/auth/login`, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ device: "android" }) }).then((r) => r.json());
+  } catch {
+    $("login-msg").textContent = "Couldn't reach Sightgeist. Check your internet and tap Sign in again.";
+    return;
+  }
+  const { code, url } = start_;
   openOutside(url);
+  $("signin").textContent = "Open the sign-in again";
   $("login-msg").textContent = "Finish signing in in your browser, then come back here.";
-  for (let i = 0; i < 200; i++) {
+  for (let i = 0; i < 200 && mine === signingIn; i++) {
     await new Promise((r) => setTimeout(r, 2000));
     const r = await fetch(`${API}/auth/login/poll?code=${code}`).then((r) => r.json()).catch(() => ({}));
-    if (r.token) { token = r.token; localStorage.setItem("sg-token", token); $("login-msg").textContent = ""; return start(); }
+    if (mine !== signingIn) return;
+    if (r.token) {
+      token = r.token; localStorage.setItem("sg-token", token);
+      $("login-msg").textContent = ""; $("signin").textContent = "Sign in with Google";
+      return start();
+    }
     if (r.error) break;
   }
+  if (mine !== signingIn) return;
+  $("signin").textContent = "Sign in with Google";
   $("login-msg").textContent = "That took too long. Tap Sign in to try again.";
 };
 
