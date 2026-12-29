@@ -253,6 +253,11 @@ async def ws(socket: WebSocket) -> None:
                     agent.prefs["offers"] = bool(msg.get("on"))
                     _prefs.save(agent.prefs)
                     await emit(_settings())
+                elif msg["type"] == "set_background":  # where background jobs run
+                    from . import prefs as _prefs
+                    agent.prefs["background"] = msg.get("where") if msg.get("where") in ("auto", "servers", "cowork") else "auto"
+                    _prefs.save(agent.prefs)
+                    await emit(_settings())
                 elif msg["type"] == "set_proactive":
                     from . import proactive
                     proactive.set_enabled(bool(msg.get("on")))
@@ -413,6 +418,11 @@ async def _use_account_key() -> None:
         log.warning("couldn't sync the Sarvam key with the account: %s", type(e).__name__)
 
 
+def _prefs_background() -> str:
+    from . import prefs as _prefs
+    return _prefs.load().get("background", "auto")
+
+
 def _settings() -> dict:
     """What the Settings page shows: key in use (masked), memory, permissions."""
     from . import memory
@@ -437,7 +447,7 @@ def _settings() -> dict:
     key_info["ok"] = sarvam.keys.has_any()
     from . import account
     return {"type": "settings", "key": key_info, "account": account.status(), "offers": offers_on, "facts": memory.listed(), "proactive": proactive.enabled(),
-            "perms": perms, "platform": sys.platform}
+            "background": _prefs_background(), "perms": perms, "platform": sys.platform}
 
 
 def _exit_with_parent() -> None:
