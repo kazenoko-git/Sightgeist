@@ -43,7 +43,10 @@ def _load() -> dict:
 
 
 def _save(d: dict) -> None:
-    _FILE.write_text(json.dumps(d))
+    # Write a copy and swap it in, so a read never sees a half-written file (and loses the token).
+    tmp = _FILE.with_suffix(".tmp")
+    tmp.write_text(json.dumps(d))
+    os.replace(tmp, _FILE)
     try:
         _FILE.chmod(0o600)
     except OSError:
@@ -142,7 +145,7 @@ def _bg(coro) -> None:
         try:
             await coro
         except Exception as e:
-            log.warning("account sync failed: %s", e)
+            log.warning("account sync failed: %r", e)
     try:
         asyncio.get_running_loop().create_task(run())
     except RuntimeError:
@@ -162,7 +165,16 @@ def share_turn(user_text: str, reply: str) -> None:
         from . import safety
         for role, text in (("user", safety.redact(user_text)), ("assistant", safety.redact(reply))):
             body = {"role": role, "text": text, **({"meta": {"pics": pics}} if role == "user" and pics else {})}
-            r = await _call("POST", "/api/messages", json=body)
+            r = None
+            for wait in (1, 3, 8, 0):  # a dropped connection shouldn't lose a reply: try again
+                try:
+                    r = await _call("POST", "/api/messages", json=body)
+                    break
+                except Exception as e:
+                    if not wait:
+                        raise
+                    log.info("posting the %s message failed (%r), retrying in %ss", role, e, wait)
+                    await asyncio.sleep(wait)
             if r and r.get("message"):
                 d = _load()
                 d["last"] = max(d.get("last", 0), r["message"]["id"])  # our own: don't show it twice
