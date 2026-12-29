@@ -15,13 +15,46 @@ export async function sarvamKey(env, user) {
   return (await open(env, user.sarvam_key)) || env.SARVAM_KEY || null;
 }
 
-async function chat(key, messages, tools, maxTokens = 1200) {
-  const body = { model: MODEL, messages, max_tokens: maxTokens, reasoning_effort: "none" };
-  if (tools) Object.assign(body, { tools, tool_choice: "auto" });
-  const r = await fetch(SARVAM, { method: "POST", body: JSON.stringify(body),
-    headers: { "content-type": "application/json", "api-subscription-key": key } });
-  if (!r.ok) throw new Error(`Sarvam ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  return (await r.json()).choices[0].message;
+// Backup brains on Google AI Studio (env.AI_STUDIO_KEY), tried in order when Sarvam fails
+// (out of credit, down, too slow), each with its own time limit. Gemma is the last resort.
+const AI_STUDIO = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
+const BACKUPS = [
+  { model: "gemini-3.5-flash", extra: { reasoning_effort: "low" }, ms: 30000 },
+  { model: "gemma-4-31b-it", extra: {}, ms: 30000 },
+];
+
+async function complete(url, headers, body, ms, name) {
+  const r = await fetch(url, { method: "POST", body: JSON.stringify(body), signal: AbortSignal.timeout(ms),
+    headers: { "content-type": "application/json", ...headers } });
+  if (!r.ok) throw new Error(`${name} ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  const m = (await r.json()).choices?.[0]?.message;
+  if (!m || (!m.content && !m.tool_calls?.length)) throw new Error(`${name}: empty reply`);
+  return m;
+}
+
+/** One model call. `state` is shared across a turn: once a backup answered, the rest of the
+ * turn stays on it (its tool calls carry signatures only it understands). */
+async function chat(env, key, messages, tools, maxTokens = 1200, state = {}) {
+  const extra = tools ? { tools, tool_choice: "auto" } : {};
+  let error;
+  if (key && state.backup === undefined) {
+    try {
+      return await complete(SARVAM, { "api-subscription-key": key },
+        { model: MODEL, messages, max_tokens: maxTokens, reasoning_effort: "none", ...extra }, 45000, "Sarvam");
+    } catch (e) { error = e; }
+  }
+  if (!env.AI_STUDIO_KEY) throw error || new Error("no Sarvam key");
+  for (let i = state.backup ?? 0; i < BACKUPS.length; i++) {
+    const b = BACKUPS[i];
+    try {
+      const m = await complete(AI_STUDIO, { authorization: `Bearer ${env.AI_STUDIO_KEY}` },
+        { model: b.model, messages, max_tokens: Math.max(maxTokens, 2000), ...b.extra, ...extra }, b.ms, b.model);
+      if (state.backup === undefined) console.log(`backup: ${b.model} answered (${error?.message || "no Sarvam key"})`);
+      state.backup = i;
+      return m;
+    } catch (e) { error = e; if (state.backup !== undefined) break; }
+  }
+  throw error;
 }
 
 function prefs(user) {
@@ -146,29 +179,37 @@ ${known.length ? "What you know about the user:\n- " + known.map((f) => f.text).
 
 // One user turn: store it, think (with tools), store and return the reply.
 // Pictures go to Sarvam's vision model first; the chat model gets what it read.
-async function readPictures(key, images, request) {
+async function readPictures(env, key, images, request) {
   const content = [{ type: "text", text: `The user attached ${images.length > 1 ? "these pictures" : "this picture"} to the message: "${request}"\n` +
     "Describe what's relevant to it precisely: all readable text, numbers, names, errors, and what the picture is. " +
     "Name an app only from what the picture shows (its title bar, logo or name), never from a word in its text. A screen with a white ghost logo or the word \"Sightgeist\" is Sightgeist itself (this assistant), even when it mentions other products such as Sarvam Cowork. " +
     "If the message asks a question about it, answer it. Under 250 words." },
     ...images.map((url) => ({ type: "image_url", image_url: { url } }))];
-  const r = await fetch(SARVAM, { method: "POST", headers: { "content-type": "application/json", "api-subscription-key": key },
-    body: JSON.stringify({ model: VISION, messages: [{ role: "user", content }], max_tokens: 3000 }) });
-  if (!r.ok) return "(the vision model couldn't read it)";
-  const m = (await r.json()).choices[0].message;
-  return (m.content || m.reasoning_content || "").trim() || "(the vision model couldn't read it)";
+  const messages = [{ role: "user", content }];
+  const tries = [];
+  if (key) tries.push(() => complete(SARVAM, { "api-subscription-key": key }, { model: VISION, messages, max_tokens: 3000 }, 45000, "Sarvam vision"));
+  if (env.AI_STUDIO_KEY) tries.push(() => complete(AI_STUDIO, { authorization: `Bearer ${env.AI_STUDIO_KEY}` },
+    { model: BACKUPS[0].model, messages, max_tokens: 3000, ...BACKUPS[0].extra }, BACKUPS[0].ms, BACKUPS[0].model));
+  for (const t of tries) {
+    try {
+      const m = await t();
+      const seen = (m.content || m.reasoning_content || "").trim();
+      if (seen) return seen;
+    } catch (e) { console.log(`vision: ${e.message}`); }
+  }
+  return "(the vision model couldn't read it)";
 }
 
 export async function turn(env, user, text, device, images = [], pics = []) {
   const key = await sarvamKey(env, user);
   // What the vision model saw stays in the stored text (every device's model needs it as
   // context); the chats hide it and show the thumbnails instead.
-  if (key && images.length) {
-    text = `${text}\n\n[The user attached ${images.length} picture(s). Sarvam's vision model read them: ${await readPictures(key, images, text)}]`;
+  if ((key || env.AI_STUDIO_KEY) && images.length) {
+    text = `${text}\n\n[The user attached ${images.length} picture(s). Sarvam's vision model read them: ${await readPictures(env, key, images, text)}]`;
   }
   const meta = { device, ...(thumbs(pics).length ? { pics: thumbs(pics) } : {}) };
   const mine = await addMessage(env, user.id, "user", text, "chat", meta);
-  if (!key) {
+  if (!key && !env.AI_STUDIO_KEY) {
     const r = await addMessage(env, user.id, "assistant", "Add your Sarvam API key in Settings first, then ask again.");
     return [mine, r];
   }
@@ -177,8 +218,9 @@ export async function turn(env, user, text, device, images = [], pics = []) {
   const messages = [{ role: "system", content: system(user, await facts(env, user.id)) },
     ...hist.map((m) => ({ role: m.role, content: m.kind === "nudge" ? `(You messaged them first) ${m.text}` : m.text }))];
   let reply = "";
+  const state = {};
   for (let i = 0; i < 5; i++) {
-    const msg = await chat(key, messages, TOOLS);
+    const msg = await chat(env, key, messages, TOOLS, 1200, state);
     if (!msg.tool_calls?.length) { reply = (msg.content || "").trim(); break; }
     messages.push({ role: "assistant", content: msg.content || "", tool_calls: msg.tool_calls });
     for (const c of msg.tool_calls) {
@@ -351,7 +393,7 @@ async function proactive(env, user, now) {
       const day = (t) => new Date(t).toLocaleDateString("en-IN", { timeZone: tz, weekday: "long", day: "numeric", month: "long", year: "numeric" });
       parts.unshift(`Today is ${day(now)}. Tomorrow is ${day(now + 86400000)}. Only say "today" or "tomorrow" for something dated exactly then; ` +
         "for any other date, say the date (\"on 7 January\"). If you're not sure when something is, don't put a day on it.");
-      const msg = await chat(key, [{ role: "user", content:
+      const msg = await chat(env, key, [{ role: "user", content:
         `You are Sightgeist, the user's assistant, starting a conversation on your own (${slot[0]}, ${z.clock}). ${(busy ? ASK : ASK_FREE)[slot[0]]} ` +
         "Talk like a friend who has their back: 2 or 3 sentences, under 50 words, plain text, no headings, don't state the time or date, " +
         (news.length ? "don't repeat the watch news (it was just sent on its own), " : "") +
