@@ -134,13 +134,75 @@ def _run_any(keys, task: str) -> tuple[str, list[Path]]:
     return f"The background job couldn't run: {last}.", []
 
 
+# Where a job runs (Settings → Background tasks): "auto", "servers" or "cowork".
+# Cowork has a sandbox (files, code) but costs far more credit; Sightgeist's servers run the same
+# research-and-write job with DeepSeek for the price of the chat tokens, text answers only.
+NEEDS_SANDBOX = re.compile(r"\b(pdf|xlsx|excel|spreadsheet|csv|docx|word file|pptx|slides?|chart|graph|plot|"
+                           r"diagram|code|script|python|calculat\w*|simulat\w*|crunch|dataset|file)\b", re.I)
+
+
+def route(task: str) -> str:
+    """'servers' or 'cowork' for this job, from the setting (signed out: always Cowork)."""
+    from . import account, prefs
+    choice = prefs.load().get("background", "auto")
+    if not account.signed_in() or choice == "cowork":
+        return "cowork"
+    if choice == "servers":
+        return "servers"
+    return "cowork" if NEEDS_SANDBOX.search(task) else "servers"
+
+
+def _save_table(text: str, title: str) -> list[Path]:
+    """The first markdown table in a server answer, saved as a CSV (the servers can't make files)."""
+    rows = [l.strip() for l in text.splitlines() if l.strip().startswith("|")]
+    rows = [r for r in rows if not re.fullmatch(r"\|[\s:|-]+\|", r)]
+    if len(rows) < 2:
+        return []
+    import csv
+    OUT.mkdir(parents=True, exist_ok=True)
+    path = OUT / ((re.sub(r"[^\w -]+", "", title).strip()[:60] or "table") + ".csv")
+    with path.open("w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        for r in rows:
+            w.writerow([re.sub(r"\*\*|\[([^\]]*)\]\([^)]*\)", r"\1", c).strip() for c in r.strip("|").split("|")])
+    return [path]
+
+
+async def _run_server(task: str, title: str) -> tuple[str, list[Path]]:
+    """Hand the job to Sightgeist's servers and wait for the answer."""
+    from . import account
+    job = await account._call("POST", "/api/jobs", json={"task": task, "title": title})
+    if not job or "id" not in job:
+        raise RuntimeError("the server didn't take the job (signed out?)")
+    t = time.time()
+    while time.time() - t < MAX_WAIT + 120:
+        await asyncio.sleep(5)
+        j = await account._call("GET", f"/api/jobs/{job['id']}") or {}
+        if j.get("state") == "done":
+            text = j.get("result") or ""
+            return text, (_save_table(text, title) if NEEDS_SANDBOX.search(task) else [])
+        if j.get("state") == "failed":
+            raise RuntimeError(j.get("result") or "the server job failed")
+    raise RuntimeError("the server job took too long")
+
+
 async def start(keys, task: str, title: str, emit: Emit, mode: str) -> str:
     """Hand the job off and return at once; the result arrives as its own message later."""
     async def job() -> None:
         t = time.time()
         await emit({"type": "background", "state": "running", "title": title})
         try:
-            text, files = await asyncio.to_thread(_run_any, keys, task)
+            if where == "servers":
+                try:
+                    text, files = await _run_server(task, title)
+                except Exception as e:
+                    from . import prefs
+                    if prefs.load().get("background", "auto") == "servers":
+                        raise  # the user chose never to spend Cowork credit
+                    log.warning("server job failed (%s), running it on Cowork", e)  # Auto: Cowork still gets it done
+                    text, files = await asyncio.to_thread(_run_any, keys, task)
+            else:
+                text, files = await asyncio.to_thread(_run_any, keys, task)
         except Exception as e:
             log.exception("background job failed")
             text, files = f"⚠️ The background job \"{title}\" failed: {str(e)[:160]}", []
@@ -166,8 +228,11 @@ async def start(keys, task: str, title: str, emit: Emit, mode: str) -> str:
             import sys
             if sys.platform == "darwin":
                 subprocess.run(["open", "-R", str(files[0])])  # show it in Finder
+    where = route(task)
+    log.info("background job on %s: %s", where, title)
     asyncio.create_task(job())
-    return (f"started in the background on Sarvam Managed Agents (\"{title}\"). The result will arrive as its "
+    on = "Sightgeist's servers" if where == "servers" else "Sarvam Managed Agents"
+    return (f"started in the background on {on} (\"{title}\"). The result will arrive as its "
             "own message in a minute or two. Tell the user in one short line that you're on it and they can "
             "carry on; don't wait for it and don't do the job yourself.")
 
