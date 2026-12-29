@@ -68,6 +68,11 @@ SCENES = {
     # the piano, on a child's screen: everything real up to the key presses; the plan is kept
     "piano3": dict(page="blank.html", app="chrome", lang="en-IN", piano=True,
                    turns=[("Can you play the piano?", "cv", False), ("Vivaldi's Winter, please!", "cv", False)]),
+    # the trailer's own opening: Sightgeist is asked to run it (third cut); the MIDI is the owner's file
+    "piano4": dict(page="blank.html", app="chrome", lang="en-IN", piano=True,
+                   # the file plays fast at its own tempo; the owner's own fix was asking for 0.6x
+                   turns=[("Check lights, camera, then play Vivaldi's Winter on the piano.", "cv", False),
+                          ("That's a bit fast. Play it again at 0.6x speed.", "cv", False)]),
     "ananya": dict(page="mail-bn.html", app="chrome", lang="bn-IN", turns=[("তুমি কী কী করতে পারো?", "cv", False)]),
     "aditya": dict(page="sheet-mr.html", app="chrome", lang="mr-IN", turns=[("तू काय काय करू शकतोस?", "cv", False)]),
     "student": dict(page="notes.html", app="chrome", lang="en-IN",
@@ -159,8 +164,16 @@ async def run(name: str, browser) -> None:
         agent._open_tab, agent._front_is = yes, front
         def keep(timeline, act, stop):
             played["timeline"] = timeline
+            played.setdefault("runs", []).append(round(timeline[-1][0], 2))
             return f"played {sum(1 for e in timeline if e[3])} presses in {timeline[-1][0]:.1f} s (finished 0 ms late)"
         burst.play = keep
+        from sightgeist_core import midi
+        _local = midi.local
+        def local(name):  # which file the plan came from, for the record
+            f = _local(name)
+            played.setdefault("sources", []).append([name, str(f) if f else None])
+            return f
+        midi.local = local
 
     events: list = []
     n = 0
@@ -195,7 +208,8 @@ async def run(name: str, browser) -> None:
                 await agent.speak(line[:600], "en-IN", emit)
 
     if played:
-        (out / "timeline.json").write_text(json.dumps(played["timeline"]))
+        (out / "timeline.json").write_text(json.dumps(played.get("timeline", [])))
+        (out / "sources.json").write_text(json.dumps({"files": played.get("sources", []), "run_lengths_s": played.get("runs", [])}, indent=1))
     (out / "events.json").write_text(json.dumps({"requests": [t[0] for t in sc["turns"]], "language": sc["lang"], "events": events,
                                                  "blocked_actions": log, "screens": seen_pages}, ensure_ascii=False, indent=1))
     print(f"== {name}: {n} clips, {len(log)} blocked actions, screens {seen_pages}")
