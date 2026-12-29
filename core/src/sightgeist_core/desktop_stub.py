@@ -6,7 +6,6 @@ crashing the core. Windows versions replace these one at a time.
 """
 from __future__ import annotations
 
-import os
 import re
 import subprocess
 import sys

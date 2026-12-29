@@ -399,7 +399,6 @@ class Agent:
     def _secret_on_screen(self) -> str | None:
         """The screenshot guard. It reads what is in front now: the watcher takes pictures between
         turns, when the agent's last snapshot can be of another window."""
-        from . import safety
         try:
             w, h = self.screen_size
             now = type(self.screen)()  # its own reading: the agent's element ids must not move
@@ -481,7 +480,7 @@ class Agent:
         shared = words(request) & words(m.group(1))
         last_part = re.split(r"\b(?:and|then)\b|,", request)[-1]  # the click must finish the LAST thing asked
         return bool(shared & named & words(last_part)) and all(
-            f"open_url" in st or "click" in st for st in self._done_log)
+            "open_url" in st or "click" in st for st in self._done_log)
 
     async def is_done(self, request: str, turn: list, screen: str) -> bool:
         """After an action: does the screen now show the whole request done? Strict, so a
