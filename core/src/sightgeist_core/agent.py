@@ -669,8 +669,10 @@ class Agent:
         """Accessibility off: don't leave it to the model (it tends to say "I can't click" and stop
         there). Show the fix on screen, every time, before it starts."""
         import sys as _sys
+        if _sys.platform != "darwin":  # Accessibility is a Mac setting; the Mac-only module can't load elsewhere
+            return
         from .perception import trusted
-        if _sys.platform != "darwin" or await asyncio.to_thread(trusted):
+        if await asyncio.to_thread(trusted):
             return
         who = "Sightgeist" if getattr(_sys, "frozen", False) else "the app that started Sightgeist"
         note = {"kind": "note", "id": "no-access", "text":
