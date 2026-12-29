@@ -42,6 +42,7 @@ def local(route):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--actions", action="store_true", help="Render the chess, study and reminder covers")
     mode.add_argument("--hello", action="store_true", help="Render the hi, sightgeist. title covers")
     mode.add_argument("--bold", action="store_true", help="Render the cursor covers separately")
     args = parser.parse_args()
@@ -53,9 +54,12 @@ if __name__ == "__main__":
             w, h = (1080, 1920) if portrait else (1920, 1080)
             page = browser.new_page(viewport=dict(width=w, height=h))
             page.route("**/*", local)
-            page.goto(f"http://cover.local/video/render/thumbnail{variant}.html")
-            page.evaluate("compose", dict(w=w, h=h, peaks=peaks))
             suffix = "-vertical" if portrait else ""
-            page.screenshot(path=BUILD / f"sightgeist-thumbnail{variant}{suffix}.jpg", quality=96)
+            template = "-actions" if args.actions else variant
+            for design in ("chess", "study", "reminder") if args.actions else ("",):
+                page.goto(f"http://cover.local/video/render/thumbnail{template}.html")
+                page.evaluate("compose", dict(w=w, h=h, peaks=peaks, design=design))
+                label = f"-{design}" if design else variant
+                page.screenshot(path=BUILD / f"sightgeist-thumbnail{label}{suffix}.jpg", quality=96)
             page.close()
         browser.close()

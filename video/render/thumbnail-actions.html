@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>hi, sightgeist. — in action</title>
+<style>
+@font-face {font-family:Inter;src:url(/video/build/fonts/Inter-Variable.ttf)}
+* {margin:0;box-sizing:border-box}
+body {overflow:hidden;font-family:Inter;color:#fff}
+section {display:none}
+.chess #chess,.study #study,.reminder #reminder {display:block}
+div,h1,svg,figure {position:absolute}
+#brand {left:94px;top:70px;font:400 74px Georgia;letter-spacing:-3px;z-index:20}
+#brand i {color:#ffa169}
+h1 {font-size:166px;line-height:.97;letter-spacing:-6px;font-weight:860}
+.chess {background:radial-gradient(ellipse at 90% 30%,#585781,transparent 62%),#141126}
+#board {width:1130px;height:1130px;left:1135px;top:5px;transform:rotate(10deg);border-radius:36px;
+ background:url(/video/build/trailer/covers/chess.jpg) -375px -244px / 2590px auto;
+ box-shadow:0 0 0 16px #262433,0 0 0 19px #ffffff55,0 18px 84px #08061099}
+#chess h1 {top:235px;left:84px;text-shadow:0 8px 30px #09091a66}
+#chess b {color:#ff9c5f}
+#pointer {width:176px;left:1590px;top:595px;transform:rotate(-13deg);filter:drop-shadow(0 16px 14px #14112480)}
+#pointer svg {width:100%;overflow:visible}
+#pointer .body {fill:#1c1b28;stroke:white;stroke-width:.9}
+#trail {width:430px;left:1245px;top:610px}
+.phone #brand {left:63px;top:118px}
+.phone #board {left:60px;top:930px;width:1100px;height:1100px;transform:rotate(-7deg);background-size:3420px auto;background-position:-496px -323px}
+.phone #chess h1 {left:60px;top:263px;font-size:144px}
+.phone #pointer {left:612px;top:1505px}
+.phone #trail {left:250px;top:1510px}
+.study {background:#ffba73;color:#1f1827}
+.study #brand i {color:#792b21}
+#study h1 {top:245px;left:88px;font:italic 400 174px/.96 Georgia;letter-spacing:-7px}
+#study h1 strong {font:850 150px/.96 Inter;letter-spacing:-6px}
+#paper {width:885px;height:1160px;left:1100px;top:-50px;transform:rotate(8deg);background:white url(/video/build/trailer/covers/notes.jpg) -290px 96px / 2160px auto no-repeat;
+ box-shadow:0 20px 84px #742d194d}
+#solution {width:834px;height:282px;left:1039px;top:563px;transform:rotate(-5deg);border-radius:40px;
+ background:white url(/video/build/trailer/covers/notes.jpg) -2042px -362px / 2912px auto no-repeat;
+ box-shadow:0 0 0 9px #1f1827,0 24px 0 #1f1827,0 48px 65px #391f3377}
+#study svg {left:834px;top:403px;width:330px}
+.phone #study h1 {top:252px;left:60px;font-size:150px}
+.phone #paper {left:119px;top:1010px;transform:rotate(6deg)}
+.phone #solution {left:113px;top:1400px}
+.phone #study svg {left:16px;top:1150px;transform:rotate(72deg)}
+.reminder {background:radial-gradient(ellipse at 80% 60%,#32cd87,#124a45 42%,transparent 70%),#071918}
+#ring {width:640px;height:916px;left:1120px;top:80px;border-radius:28px;transform:rotate(6deg);
+ background:url(/video/build/trailer/covers/call.jpg) -1012px -42px / 1776px auto;
+ box-shadow:0 0 0 3px #99ffda77,0 40px 80px #021a17aa}
+#reminder h1 {top:270px;left:88px;font-size:202px;line-height:1.01}
+#reminder em {font:italic 400 201px/.95 Georgia;color:#73f6b1}
+#reminder svg {left:1677px;top:90px;width:175px;transform:rotate(20deg)}
+.phone #reminder h1 {top:266px;left:56px;font-size:170px}
+.phone #reminder em {font-size:170px}
+.phone #ring {left:219px;top:904px;transform:rotate(-4deg)}
+.phone #reminder svg {left:845px;top:886px;transform:none}
+</style>
+<script src="lib.js"></script>
+<div id="brand"><i>hi,</i> sightgeist.</div>
+<section id="chess">
+<figure id="board"></figure>
+<h1>Your voice.<br><b>AI moves<br>the pieces.</b></h1>
+<svg id="trail" viewBox="0 0 440 265"><path d="M12 205C261 355 268 87 131 127S185 335 396 18" fill="none" stroke="#131326" stroke-width="12" stroke-linecap="round" stroke-dasharray="17 26"/></svg>
+<div id="pointer"></div>
+</section>
+<section id="study">
+<figure id="paper"></figure>
+<h1><strong>AI notes.</strong><br>Right on<br>your screen.</h1>
+<figure id="solution"></figure>
+<svg viewBox="0 0 340 222" fill="none" stroke="#8438dd" stroke-width="19" stroke-linecap="round" stroke-linejoin="round"><path d="M22 26 Q200 0 303 194 M225 169L305 194 312 113"/></svg>
+</section>
+<section id="reminder">
+<figure id="ring"></figure>
+<h1>Your AI<br>is <em>calling.</em></h1>
+<svg viewBox="0 0 200 180" fill="none" stroke="#a7ffcf" stroke-width="14" stroke-linecap="round"><path d="M20 74Q68 87 75 137M29 40Q103 62 110 136M40 8Q140 34 148 134"/></svg>
+</section>
+<script>
+async function compose({w,h:height,design}){
+  const phone=w<height;
+  document.body.className=design+(phone?" phone":"");
+  await loadKit();
+  const pointer=document.querySelector("#pointer");
+  pointer.innerHTML=KIT.cursor;
+  pointer.firstElementChild.hidden=false;
+  pointer.firstElementChild.style.width="100%";
+  {
+    const size=phone?954:1000;
+    const center=phone?540:586;
+    const y=design==="reminder"?(phone?762:851):(phone?860:911);
+    const pill=new Sightgeist(document.body,{x:center-186,y:y-31,w:372});
+    Object.assign(pill.host.style,{transformOrigin:"center",transform:`scale(${size/372})`});
+    pill.only({listening:true});
+    pill.text(design==="chess"?"Can you play chess with me?":design==="reminder"?"Remind me at 4 to call the client.":"Can you explain it?");
+    pill.input.style.fontSize=design==="chess"?"16px":design==="reminder"?"15px":"21px";
+    pill.root.querySelector("#speaker").style.display="none";
+    pill.root.querySelector(".bar").style.cssText+=";background:#23232b;box-shadow:0 0 0 1px #ffffff60,0 10px 24px #12061444";
+    pill.look(w,0);
+    syncAnims(0);
+  }
+  await document.fonts.ready;
+}
+</script>
