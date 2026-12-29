@@ -31,6 +31,14 @@ if sys.platform == "darwin":
     from Quartz import CGPreflightScreenCaptureAccess, CGRequestScreenCaptureAccess
 
 
+class SecretOnScreen(RuntimeError):
+    """The front window shows a password or key: no screenshot of it leaves the computer."""
+
+
+# Set by the agent: returns why the screen must not be captured now, or None.
+guard = None
+
+
 class NoScreenRecording(RuntimeError):
     pass
 
@@ -44,6 +52,9 @@ _POINT = re.compile(r"\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*\)")
 def capture(region: tuple[float, float, float, float] | None,
             screen_size: tuple[float, float]) -> tuple[str, tuple[float, float, float]]:
     """Screenshot (region in points, or the whole main screen) → (base64 JPEG, (origin_x, origin_y, points per pixel))."""
+    why = guard() if guard else None
+    if why:
+        raise SecretOnScreen(why)
     if sys.platform == "win32":
         img = _grab_windows(region, screen_size)
     else:

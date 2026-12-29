@@ -64,4 +64,12 @@ async def _look(*_a, **_k) -> str:
     return NOT_YET
 
 
-vision = SimpleNamespace(look=_look, _POINT=re.compile(r"\((\d+(?:\.\d+)?),\s*(\d+(?:\.\d+)?)\)"))
+class _NoScreenRecording(RuntimeError):
+    pass
+
+
+class _SecretOnScreen(RuntimeError):
+    pass
+
+
+vision = SimpleNamespace(look=_look, NoScreenRecording=_NoScreenRecording, SecretOnScreen=_SecretOnScreen, guard=None, _POINT=re.compile(r"\((\d+(?:\.\d+)?),\s*(\d+(?:\.\d+)?)\)"))

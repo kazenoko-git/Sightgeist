@@ -17,7 +17,7 @@ import re
 
 import sys
 
-from . import memory, prefs, search
+from . import memory, prefs, safety, search
 from . import burst, connectors, documents, media, meetings, midi, proactive
 
 if sys.platform == "darwin":
@@ -373,6 +373,10 @@ class Agent:
         self._seq = 0
         self.marks: dict[str, dict] = {}  # what is on screen right now, by id
         self.screen = Screen()
+        self._last_screen = ""  # the element list last shown to the model, for the screenshot guard
+        from . import safety
+        vision.guard = lambda: safety.secret_window(self.screen.app_name or "",
+                                                    getattr(self.screen, "window_title", "") or "", self._last_screen)
         self._opened_this_turn: dict[str, bool] = {}
         from .watchers import Watchers
         self.watchers = Watchers(sarvam, lambda: self.screen_size)  # helpers that only watch and understand
@@ -1002,6 +1006,7 @@ class Agent:
             if mode == "cv":
                 w, h = self.screen_size
                 seen = await asyncio.to_thread(self.screen.snapshot, w, h)
+                self._last_screen = seen
             return {"role": "system", "content": self._system(mode, language, seen, live=False),
                     "_live": self._live(seen)}
 
@@ -1040,6 +1045,9 @@ class Agent:
             except vision.NoScreenRecording:
                 await emit({"type": "draw", "mark": {"kind": "note", "id": "perm-screen", "text":
                     _perm_note()}})
+            except vision.SecretOnScreen as e:
+                turn.append({"role": "user", "content": f"(system) No screenshot was taken: {e}. Never look at "
+                             "or read out secrets; tell the user in one line you won't look at this window."})
             except Exception as e:
                 log.warning("pre-look failed: %s", e)
 
@@ -1445,6 +1453,8 @@ class Agent:
                 self._remember_points(seen)
                 log.info("look_closer: %s", seen[:300].replace("\n", " "))
                 return seen
+            except vision.SecretOnScreen as e:
+                return f"blocked: no screenshot, {e}. Never look at secrets; tell the user you won't look at this window."
             except vision.NoScreenRecording:
                 # Tell the user directly: the model tends to retry instead of explaining.
                 await emit({"type": "draw", "mark": {"kind": "note", "id": "perm-screen", "text":
@@ -1701,6 +1711,10 @@ class Agent:
     def _blocked(self, name: str, args: dict) -> str | None:
         """Refuse risky input: changing settings or password apps, quitting things."""
         app = self.screen.app_name or ""
+        text = args.get("text", "") if name == "type_text" else ""
+        if text and (safety.has_secret(text) or safety.HIDDEN in text):
+            return ("blocked: that text is or contains a key, token or password. Sightgeist never types secrets; "
+                    "tell the user to paste it themselves.")
         if name == "type_text" and self._ID_NUMBER.search(args.get("text", "")) and not self._YES.match(self._request.strip()):
             return ("blocked: that looks like an ID number (Aadhaar or PAN). Tell the user which number you're about "
                     "to type and where, and type it only after they say yes.")
