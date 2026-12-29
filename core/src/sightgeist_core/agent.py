@@ -800,7 +800,10 @@ class Agent:
             tools = tools + [_dub.TOOL]
         if has(r"translat|transliterat|document|pdf|scan|\bid\b|aadhaar|pan card|passport|letter|form|read (this|the|it)|what does .* say|meaning"):
             tools = tools + documents.TOOLS
-        if has(r"remind|reminder|later|tomorrow|tonight|in \d+ ?(min|hour|sec)|at \d|o'?clock|schedule|cancel"):
+        # Reminders asked in Indian languages too ("4 बजे याद दिला देना", "நாளை நினைவூட்டு")
+        if has(r"remind|reminder|later|tomorrow|tonight|in \d+ ?(min|hour|sec)|at \d|o'?clock|schedule|cancel"
+               r"|याद|रिमाइंड|बजे|आठवण|वाजता|நினைவூட்ட|மணிக்கு|মনে কর|টায়|గుర్తు|గంటలకు|ನೆನಪಿಸ|ಗಂಟೆಗೆ"
+               r"|ഓർമ്മിപ്പി|മണിക്ക്|યાદ|વાગ્યે|ਯਾਦ|ਵਜੇ|ମନେ ପକା"):
             tools = tools + proactive.TOOLS
         if has(r"meeting|call notes|minutes|transcri|summari[sz]e (the|this) (call|meeting)"):
             tools = tools + [meetings.TOOL]
