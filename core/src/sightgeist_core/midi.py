@@ -88,7 +88,7 @@ def local(name: str) -> Path | None:
     if not want:
         return None
     words = _words(Path(os.path.expanduser(name)).name)
-    best = None
+    close: list[tuple[int, int, Path]] = []  # (words the request didn't say, order found, file)
     for folder in ("Downloads", "Desktop", "Documents"):
         root = Path.home() / folder
         for depth in ("*", "*/*", "*/*/*"):
@@ -97,9 +97,9 @@ def local(name: str) -> Path | None:
                     n = _norm(f.name)
                     if n == want:
                         return f
-                    if best is None and (want in n or (words and words <= _words(f.name))):
-                        best = f
-    return best
+                    if want in n or (words and words <= _words(f.name)):
+                        close.append((len(_words(f.name) - words), len(close), f))
+    return min(close)[2] if close else None
 
 
 async def find(piece: str) -> tuple[bytes, str]:
