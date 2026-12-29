@@ -11,10 +11,10 @@ const P = SG.piano5.turns[0];
 const C = P.cursor;
 const T = { pill: .1, ask: .3, askDur: 2.6 };
 T.lights = T.ask + T.askDur + .4; T.cam = T.lights + 1.2; T.get = T.cam + 1.1; T.play = T.get + .6;
-// the hand-off: the plan's bar 4 downbeat (24 eighths of .357 s, where the fourth voice comes in);
-// cut.py starts the quartet there, at the same bar of its recording (10.05 s), matched to the piano's tempo
-const HAND = 8.571;
-const DUR = T.play + HAND + 4.2;
+// the hand-off: the plan's bar 3 downbeat (16 eighths of .357 s, where the third voice comes in);
+// cut.py's one take of the quartet starts there, at the same bar of its recording (6.655 s), at the piano's tempo
+const HAND = 5.714;
+const DUR = T.play + HAND + 1.9;
 let stage, glow, sg, ov, win, frame, w, timeline, idx = 0, flashEl, blurEl, black;
 const KEY = (k) => k === "left" ? "ArrowLeft" : k === "right" ? "ArrowRight" : k;
 
@@ -82,6 +82,6 @@ scene({
     stage.style.transformOrigin = "50% 45%";
     stage.style.transform = focusing ? `scale(${1 + .03 * Math.sin(Math.PI * fp)})` : `scale(${1 + .05 * p(t, T.play, DUR)})`;
     sg.host.style.opacity = Math.min(1, pv * 2) * (1 - .6 * p(t, T.play + 1, T.play + 2));
-    black.style.opacity = SOFT(p(t, DUR - 1.1, DUR - .1));
+    black.style.opacity = SOFT(p(t, DUR - .75, DUR - .05));
   },
 });
