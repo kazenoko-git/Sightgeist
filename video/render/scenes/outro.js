@@ -41,7 +41,7 @@ scene({
       cta.append(el); return el;
     });
     url = h("div", { text: "sightgeist.wingit.tech", style: { position: "absolute", left: 0, right: 0, top: "612px", textAlign: "center", font: "600 28px 'Inter', sans-serif", color: "#ff8a3d" } });
-    small = h("div", { text: "Free during the beta", style: { position: "absolute", left: 0, right: 0, top: "656px", textAlign: "center", font: "500 18px 'Inter', sans-serif", color: "#8a8a96" } });
+    small = h("div", { text: "Free and open source", style: { position: "absolute", left: 0, right: 0, top: "656px", textAlign: "center", font: "500 18px 'Inter', sans-serif", color: "#8a8a96" } });
     cta.append(title, url, small);
     root.append(cta);
     ghost = h("div", { style: { position: "absolute", left: 0, top: 0, width: "150px", height: "172px", zIndex: 30, filter: "drop-shadow(0 22px 40px rgba(0,0,0,.5)) drop-shadow(0 0 34px rgba(124,156,255,.35))" } });
