@@ -17,12 +17,11 @@ B = V / "build"
 FULL = [
     ("open", None, None),
     ("silence", 0.3, None),
+    ("conduct", None, None),
     ("home", None, None),
     ("discover", None, 9.65),
     ("asks", 0.35, None),
     ("answers", None, None),
-    ("cards", None, None),
-    ("piano", None, None),
     ("chess", None, None),
     ("ring", None, None),
     ("student", None, None),
@@ -36,12 +35,14 @@ FULL = [
 W1, W2 = "music/w1-allegro-non-molto.wav", "music/w2-largo.wav"
 MUSIC = {"full": [
     # the overwhelm: the 1st movement's quiet solo stretch, then its crescendo to the tutti at 70.4 s;
-    # the hard cut to silence lands on the peak
-    dict(file=W1, src=56.45, at=("open", 0), to=("open", "end"), gain=-7, fadein=1.2, fadeout=.02, duck=False),
-    # home, the discovery and every answer: the Largo
-    dict(file=W2, src=0.0, at=("home", 0.3), to=("answers", "end"), gain=-10, fadein=3.0, fadeout=1.4),
-    # the piano's Winter hands over to the quartet's (the same opening), which carries the chess game
-    dict(file=W1, src=3.0, at=("piano", "piano+3.0"), to=("chess", "end"), gain=-12, fadein=2.6, fadeout=.6),
+    # the hard cut to silence lands on the peak. In at once: the hook is the first frame
+    dict(file=W1, src=56.45, at=("open", 0), to=("open", "end"), gain=-7, fadein=.25, fadeout=.02, duck=False),
+    # Sightgeist's own piano plays Winter; the quartet takes over from it, then the cut to black
+    dict(file=W1, src=0.0, at=("conduct", "piano+3.2"), to=("conduct", "end"), gain=-11, fadein=2.6, fadeout=.5, duck=False),
+    # Rohan, the discovery and every answer: the Largo
+    dict(file=W2, src=0.0, at=("home", 2.7), to=("answers", "end"), gain=-10, fadein=3.0, fadeout=1.4),
+    # chess: the 1st movement's opening again, low
+    dict(file=W1, src=3.0, at=("chess", 0.0), to=("chess", "end"), gain=-14, fadein=1.0, fadeout=.6),
     # the night before the exam: the Largo again, low
     dict(file=W2, src=62.0, at=("student", 0.0), to=("student", "end"), gain=-14, fadein=2.0, fadeout=.8),
     # the ending: the 1st movement's last drive (from its phrase start at 192.25 s) to its final chord on the end card
