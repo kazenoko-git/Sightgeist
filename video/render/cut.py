@@ -66,10 +66,9 @@ def srt_time(x: float) -> str:
     return f"{ms // 3600000:02d}:{ms // 60000 % 60:02d}:{ms // 1000 % 60:02d},{ms % 1000:03d}"
 
 
-def captions(segs, out: Path):
-    """Two .srt files from the scenes' own caption timelines: the lines as said (in their own
-    script) and their English. Timed to the cut, so they fit both the captioned and clean videos."""
-    said, english = [], []
+def caption_rows(segs):
+    """Every caption in the cut, from the scenes' own caption timelines: (start, end, line, english, is Sightgeist)."""
+    rows = []
     for scene, a, b, at in segs:
         f = B / "clips" / f"{scene}.caps.json"
         if not f.exists():
@@ -78,9 +77,16 @@ def captions(segs, out: Path):
             s, e = max(c["a"], a), min(c["b"], b)
             if e - s < .2:
                 continue
-            s, e = at + s - a, at + e - a
-            said.append((s, e, c["text"]))
-            english.append((s, e, c["en"] or c["text"]))   # a line said in English is its own translation
+            rows.append((at + s - a, at + e - a, c["text"], c["en"], c.get("sg", False)))
+    return sorted(rows)
+
+
+def captions(segs, out: Path):
+    """Two .srt files: the lines as said (in their own script) and their English. Timed to the cut,
+    so they fit both the captioned and the clean video."""
+    rows0 = caption_rows(segs)
+    said = [(s, e, t) for s, e, t, en, sg in rows0]
+    english = [(s, e, en or t) for s, e, t, en, sg in rows0]   # a line said in English is its own translation
     for name, rows in (("", said), (".en", english)):
         rows.sort()
         p = out.with_name(out.stem + name + ".srt")
@@ -101,13 +107,25 @@ def build(edl, out: Path, music=None, vertical=False, clean: Path | None = None)
     total = t
     # ---- picture ----
     vin, vf = [], []
+    src = "clips-nocap" if vertical else "clips"   # the vertical cut draws its own, larger captions
     for k, (scene, a, b, _) in enumerate(segs):
-        vin += ["-i", str(B / "clips" / f"{scene}.mp4")]
+        vin += ["-i", str(B / src / f"{scene}.mp4")]
         vf.append(f"[{k}:v]trim=start={a:.3f}:end={b:.3f},setpts=PTS-STARTPTS,fps=30[v{k}]")
     vf.append("".join(f"[v{k}]" for k in range(len(segs))) + f"concat=n={len(segs)}:v=1:a=0[vc]")
     if vertical:  # 1080x1350: the picture centred, a soft blurred fill above and below
-        vf.append("[vc]split[a][b];[a]scale=1080:-2,boxblur=30:3,scale=1080:1350:force_original_aspect_ratio=increase,crop=1080:1350[bg];"
-                  "[b]scale=1080:-2[fg];[bg][fg]overlay=0:(H-h)/2[vo]")
+        vf.append("[vc]split[a][b];[a]scale=1080:-2,boxblur=30:3,eq=brightness=-0.22:saturation=0.8,scale=1080:1350:force_original_aspect_ratio=increase,crop=1080:1350[bg];"
+                  "[b]scale=1080:-2[fg];[bg][fg]overlay=0:(H-h)/2[vv0]")
+        # captions under the picture, 8% from the bottom edge: one transparent picture per line (capimg.py)
+        from capimg import render_caps
+        rows = caption_rows(segs)
+        pngs = render_caps(rows, B / "caps-vertical")
+        last = "vv0"
+        for i, ((s, e, *_), png) in enumerate(zip(rows, pngs)):
+            vin += ["-i", str(png)]
+            nxt = f"vv{i + 1}"
+            vf.append(f"[{last}][{len(segs) + i}:v]overlay=x=(W-w)/2:y=H-h-108:enable='between(t,{s:.3f},{e:.3f})'[{nxt}]")
+            last = nxt
+        vf.append(f"[{last}]null[vo]")
     else:
         vf.append("[vc]null[vo]")
     # ---- sound ----
@@ -170,7 +188,7 @@ def build(edl, out: Path, music=None, vertical=False, clean: Path | None = None)
     j = json.loads(m[m.rindex("{"):m.rindex("}") + 1])
     ln = (f"loudnorm=I=-16:TP=-1.5:LRA=11:measured_I={j['input_i']}:measured_TP={j['input_tp']}:measured_LRA={j['input_lra']}:"
           f"measured_thresh={j['input_thresh']}:offset={j['target_offset']}:linear=true")
-    run(["ffmpeg", "-v", "error", "-y", *vin, "-i", str(mixwav), "-filter_complex", ";".join(vf) + f";[{n}:a]{ln},aresample=48000,alimiter=limit=0.82:level=false:attack=2:release=60[ao]",
+    run(["ffmpeg", "-v", "error", "-y", *vin, "-i", str(mixwav), "-filter_complex", ";".join(vf) + f";[{len(vin) // 2}:a]{ln},aresample=48000,alimiter=limit=0.82:level=false:attack=2:release=60[ao]",
          "-map", "[vo]", "-map", "[ao]", "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart",
          "-c:a", "aac", "-b:a", "192k", str(out)])
     print(f"wrote {out} ({total:.1f} s)")
