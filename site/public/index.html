@@ -134,7 +134,7 @@
         <svg viewBox="0 0 16 16"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
       </a>
       <a class="download" id="download" href="https://github.com/kazenoko-git/Sightgeist/releases/tag/v0.4" target="_blank"
-         title="Sightgeist v0.4 for macOS (Windows: v0.3)">Download</a>
+         title="Sightgeist v0.4">Download</a>
       <a class="icon" href="https://x.com/ivan_kazenoko" target="_blank" title="Follow on X" aria-label="X">
         <svg viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
       </a>
@@ -186,7 +186,7 @@ const SCRIPT = [
             `<p><b>GLM-5.3 Flash</b> gives me eyes when the screen's text isn't enough. <b>Saaras</b> hears you and <b>Bulbul</b> speaks. My memory lives on your computer, and on your account if you sign in.</p>`] },
   { id: "install", chip: "⬇️ How do I install it?", keys: ["install", "download", "get", "setup", "set up", "run", "try"],
     cursor: { to: "#notes", label: "Open setup" },
-    notes: [`<p><b>Download</b> Sightgeist for <a href="${REPO}/releases/tag/v0.4" target="_blank">Mac (v0.4)</a> or <a href="${REPO}/releases/tag/v0.3" target="_blank">Windows (v0.3)</a>. Nothing else to install: everything ships inside the app.</p>
+    notes: [`<p><b>Download</b> Sightgeist for <a href="${REPO}/releases/download/v0.4/Sightgeist_0.4.0_aarch64.dmg">Mac</a>, <a href="${REPO}/releases/download/v0.4/Sightgeist_0.4.0_x64-setup.exe">Windows</a> or <a href="${REPO}/releases/download/v0.4/Sightgeist_0.4.0_android.apk">Android</a>. Nothing else to install: everything ships inside the app.</p>
 <p>On a Mac, drag it to Applications and open it. It isn't notarised yet, so macOS says it "can't be opened": press <b>Done</b>, then in <b>System Settings → Privacy & Security</b> press <b>Open Anyway</b> (once).</p>`,
             `<p>On first launch a short tutorial walks you through it: sign in with Google, paste a free <a href="https://dashboard.sarvam.ai" target="_blank">Sarvam API key</a>, and on a Mac switch on <b>Accessibility</b> and <b>Screen Recording</b>.</p><p>Then I'm the pill at the bottom of your screen. On your phone? Open <a href="/app">sightgeist.wingit.tech/app</a>.</p><div class="btns"><a href="${REPO}/releases" target="_blank">All downloads</a><a class="ghost" href="${REPO}#readme" target="_blank">Build it yourself</a></div>`] },
   { id: "clear", keys: ["clear", "remove", "close", "delete"],
@@ -351,11 +351,14 @@ input.focus();
     const phone = /iPhone|iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
     d.textContent = /Android/.test(ua) ? "Get the Android app" : phone ? "Open the web app"
       : /Windows/.test(ua) ? "Download for Windows" : /Mac/.test(ua) ? "Download for Mac" : "Download";
-    // v0.4 is Mac-only for now: Windows still gets v0.3. The Android app is on the v0.4 release;
-    // an iPhone has no app, so it gets the web chat.
-    if (/Windows/.test(ua)) d.href = "https://github.com/kazenoko-git/Sightgeist/releases/tag/v0.3";
+    // The button downloads the installer itself (no GitHub page in between); an iPhone has
+    // no app, so it gets the web chat. Anything else gets the release page.
+    const file = (n) => { d.href = `https://github.com/kazenoko-git/Sightgeist/releases/download/v0.4/${n}`; d.removeAttribute("target"); };
+    if (/Windows/.test(ua)) file("Sightgeist_0.4.0_x64-setup.exe");
+    else if (/Android/.test(ua)) file("Sightgeist_0.4.0_android.apk");
+    else if (/Mac/.test(ua) && !phone) file("Sightgeist_0.4.0_aarch64.dmg");
     if (phone && !/Android/.test(ua)) { d.href = "/app"; d.removeAttribute("target"); d.title = "Sightgeist's chat in your browser"; }
-    if (/Android/.test(ua)) d.title = "Sightgeist_0.4.0_android.apk on the v0.4 release"; }
+    if (d.href.includes("/download/")) d.title = d.href.split("/").pop(); }
 </script>
 <p style="text-align:center;font-size:13px;opacity:.5;margin:32px 0"><a href="/privacy" style="color:inherit">Privacy</a> · <a href="/terms" style="color:inherit">Terms</a></p>
 </body>
