@@ -41,10 +41,12 @@ def local(route):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--bold", action="store_true", help="Render the cursor covers separately")
-    bold = parser.parse_args().bold
-    variant = "-bold" if bold else ""
-    peaks = prepare()
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--hello", action="store_true", help="Render the hi, sightgeist. title covers")
+    mode.add_argument("--bold", action="store_true", help="Render the cursor covers separately")
+    args = parser.parse_args()
+    variant = "-hello" if args.hello else "-bold" if args.bold else ""
+    peaks = [] if args.hello else prepare()
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--force-color-profile=srgb"])
         for portrait in (False, True):

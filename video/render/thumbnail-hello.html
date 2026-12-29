@@ -1,0 +1,61 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>hi, sightgeist.</title>
+<style>
+* {margin:0}
+body {overflow:hidden;background:#100e19}
+#sky {position:absolute;inset:0;background:
+ radial-gradient(ellipse 54% 38% at 82% 112%,#ffdaaa 5%,#ff9161 44%,transparent 92%),
+ radial-gradient(ellipse 65% 78% at 84% 90%,#ff9564 5%,#b25457 34%,#613b65 59%,transparent 97%),
+ radial-gradient(ellipse 58% 83% at 70% 44%,#605394,#272345 63%,transparent 100%),
+ linear-gradient(115deg,#0c0c19,#241931)}
+#grain {position:absolute;inset:0;width:100%;height:100%;opacity:.105;mix-blend-mode:screen}
+h1 {position:absolute;left:122px;top:212px;font:400 220px/.99 Georgia,serif;
+ color:#fff7e9;letter-spacing:-9px;text-shadow:0 8px 45px #120c2038}
+em {display:block;font-size:277px;letter-spacing:-15px;color:#ffab75;margin:0 0 28px 4px}
+#ghost {position:absolute;left:1115px;top:182px;width:930px;transform:rotate(-13deg);
+ filter:drop-shadow(0 0 52px #d3d4ff3b)}
+#ghost svg {display:block;overflow:visible}
+#ghost path {fill:url(#silk);stroke:url(#edge);stroke-width:.62}
+#ghost circle[stroke] {stroke:#d9d9eb;stroke-width:.76}
+#hello {position:absolute;left:1114px;top:139px;width:196px;transform:rotate(-10deg)}
+.phone #sky {background:
+ radial-gradient(ellipse 86% 36% at 60% 105%,#ffd59f 6%,#ff8b5e 47%,transparent 91%),
+ radial-gradient(ellipse 95% 56% at 63% 85%,#f09572,#964f67 47%,transparent 94%),
+ radial-gradient(ellipse 95% 47% at 67% 54%,#665695,#282345 68%,transparent),
+ linear-gradient(140deg,#0c0c19,#23192d)}
+.phone h1 {top:252px;left:0;width:100%;text-align:center;font-size:196px}
+.phone em {font-size:266px;margin:0 0 16px -34px}
+.phone #ghost {left:26px;top:839px;width:1110px;transform:rotate(-10deg)}
+.phone #hello {left:96px;top:834px;width:187px}
+</style>
+<script src="lib.js"></script>
+<div id="sky"></div>
+<svg id="grain"><filter id="paper"><feTurbulence type="fractalNoise" baseFrequency=".83" numOctaves="3" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/></filter><rect width="100%" height="100%" filter="url(#paper)"/></svg>
+<h1><em>hi,</em>sightgeist.</h1>
+<div id="ghost"></div>
+<svg id="hello" viewBox="0 0 200 164" fill="none" stroke="#ffb27d" stroke-linecap="round" stroke-width="17">
+  <path d="M31 88 Q60 98 94 128 M92 23 Q118 53 136 94 M175 20 Q180 45 177 73"/>
+</svg>
+<script>
+async function compose({w,h}) {
+  const phone = w<h;
+  document.body.classList.toggle("phone",phone);
+  await loadKit();
+  const host = document.querySelector("#ghost");
+  host.innerHTML = KIT.mark;
+  host.querySelector("svg").insertAdjacentHTML("afterbegin",`<defs>
+    <radialGradient id="silk" cx=".38" cy=".27" r=".8">
+      <stop stop-color="#fffefa"/><stop offset=".48" stop-color="#f6f5ff"/>
+      <stop offset=".79" stop-color="#d1ceef"/><stop offset="1" stop-color="#ffc8ac"/>
+    </radialGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#fff"/><stop offset=".64" stop-color="#ffeadc"/><stop offset="1" stop-color="#ffa475"/>
+    </linearGradient>
+  </defs>`);
+  host.querySelectorAll("circle").forEach((c,i)=>{
+    if(i%4) c.setAttribute("transform",phone?"translate(-4 -5)":"translate(-6 -3)");
+  });
+  await document.fonts.ready;
+}
+</script>
