@@ -106,13 +106,13 @@ const CALL_HTML = (mark) =>
   `<div class="orb"><span class="ring"></span><span class="ring two"></span>${mark}</div>` +
   `<div class="state">Connecting…</div><div class="caption"></div><div class="controls">` +
   `<label><button type="button" class="c-mute" aria-label="Mute"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="slash" d="M4 4l16 16"/></svg></button><span>Mute</span></label>` +
-  `<label><button type="button" class="c-end" aria-label="End call"><svg viewBox="0 0 24 24"><path d="M3 15.5c5-4.7 13-4.7 18 0l-2.3 2.3a1 1 0 0 1-1.3.1l-2.6-1.9a1 1 0 0 1-.4-.9l.2-1.9a11 11 0 0 0-5.2 0l.2 1.9a1 1 0 0 1-.4.9l-2.6 1.9a1 1 0 0 1-1.3-.1z"/></svg></button><span>End</span></label>` +
+  `<label><button type="button" class="c-end" aria-label="End call"><svg viewBox="0 0 24 24"><path transform="translate(0 -3)" d="M3 15.5c5-4.7 13-4.7 18 0l-2.3 2.3a1 1 0 0 1-1.3.1l-2.6-1.9a1 1 0 0 1-.4-.9l.2-1.9a11 11 0 0 0-5.2 0l.2 1.9a1 1 0 0 1-.4.9l-2.6 1.9a1 1 0 0 1-1.3-.1z"/></svg></button><span>End</span></label>` +
   `<label><button type="button" class="c-log" aria-label="Show transcript"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button><span>Transcript</span></label></div></div>`;
 const RING_HTML = (mark) =>
   `<div class="incoming"><div class="who"><span class="name">Sightgeist</span><span class="time">is calling you</span></div>` +
   `<div class="orb"><span class="ring"></span><span class="ring two"></span>${mark}</div><div class="what"></div><div class="controls">` +
-  `<label><button type="button" class="c-decline" aria-label="Decline"><svg viewBox="0 0 24 24"><path d="M3 15.5c5-4.7 13-4.7 18 0l-2.3 2.3a1 1 0 0 1-1.3.1l-2.6-1.9a1 1 0 0 1-.4-.9l.2-1.9a11 11 0 0 0-5.2 0l.2 1.9a1 1 0 0 1-.4.9l-2.6 1.9a1 1 0 0 1-1.3-.1z"/></svg></button><span>Decline</span></label>` +
-  `<label><button type="button" class="c-answer" aria-label="Answer"><svg viewBox="0 0 24 24"><path d="M3 15.5c5-4.7 13-4.7 18 0l-2.3 2.3a1 1 0 0 1-1.3.1l-2.6-1.9a1 1 0 0 1-.4-.9l.2-1.9a11 11 0 0 0-5.2 0l.2 1.9a1 1 0 0 1-.4.9l-2.6 1.9a1 1 0 0 1-1.3-.1z"/></svg></button><span>Answer</span></label></div></div>`;
+  `<label><button type="button" class="c-decline" aria-label="Decline"><svg viewBox="0 0 24 24"><path transform="translate(0 -3)" d="M3 15.5c5-4.7 13-4.7 18 0l-2.3 2.3a1 1 0 0 1-1.3.1l-2.6-1.9a1 1 0 0 1-.4-.9l.2-1.9a11 11 0 0 0-5.2 0l.2 1.9a1 1 0 0 1-.4.9l-2.6 1.9a1 1 0 0 1-1.3-.1z"/></svg></button><span>Decline</span></label>` +
+  `<label><button type="button" class="c-answer" aria-label="Answer"><svg viewBox="0 0 24 24"><path transform="translate(0 -3)" d="M3 15.5c5-4.7 13-4.7 18 0l-2.3 2.3a1 1 0 0 1-1.3.1l-2.6-1.9a1 1 0 0 1-.4-.9l.2-1.9a11 11 0 0 0-5.2 0l.2 1.9a1 1 0 0 1-.4.9l-2.6 1.9a1 1 0 0 1-1.3-.1z"/></svg></button><span>Answer</span></label></div></div>`;
 const GHOST_HTML = (mark) =>
   `<div class="voice-ghost"><div class="spirit">${mark}<span class="shadow"></span></div>` +
   `<div class="status"><span class="dot"></span><span class="what">Say something</span>` +
@@ -129,7 +129,13 @@ class Sightgeist {
     animRoots.push(this.root);
     this.root.innerHTML = `<style>${KIT.css}
       :host { display:block; overflow: visible !important; } .stage { overflow: visible; } .bar { box-shadow: 0 10px 30px rgba(0,0,0,.35); }
-      .chat { box-shadow: 0 24px 60px rgba(0,0,0,.45); }</style>${KIT.stage}`;
+      .chat { box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+      /* the call buttons: every label the same width, so the buttons sit evenly spaced and the row centred
+         in the window whatever their words ("Transcript" is wider than "Mute") */
+      .callscreen .controls, .incoming .controls { justify-content: center; align-self: center; }
+      .callscreen .controls label { width: 80px; } .callscreen .controls { gap: 30px; }
+      :host([data-calllog]) .callscreen .controls { gap: 22px; }
+      .incoming .controls label { width: 80px; } .incoming .controls { gap: 42px; }</style>${KIT.stage}`;
     const chat = this.root.querySelector("#chat");
     chat.insertAdjacentHTML("beforeend", CALL_HTML(KIT.mark) + RING_HTML(KIT.mark));
     this.root.querySelector(".stage").insertAdjacentHTML("beforeend", GHOST_HTML(KIT.mark));
