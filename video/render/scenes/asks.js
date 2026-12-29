@@ -39,9 +39,9 @@ scene({
       pillAsk(s.sg, t, { mic: i ? x.at : .82, ask: x.ask, askDur: x.v.dur, note: 99, talk: 99, talkEnd: 99, request: x.req, task: x.task, keepText: 3 });
       // every cut is a push toward the pill, from a slightly different angle each time
       const k = p(t, x.at, end);
-      const s0 = [1.0, 1.32, 1.42, 1.36][i], s1 = [1.22, 1.5, 1.58, 1.55][i];
+      const s0 = [1.5, 1.32, 1.42, 1.36][i], s1 = [1.2, 1.5, 1.58, 1.55][i];   // Rohan's shot carries on from the discovery's push into the pill, then eases back
       const dx = [0, -120, 140, -60][i];
-      cam2(t, [[x.at, [s0, W / 2 + dx, H - 200]], [end, [s1, W / 2 + dx * .3, H - 160]]], [[s.L, 1]], (u) => u);
+      cam2(t, [[x.at, [s0, W / 2 + dx, H - 200]], [end, [s1, W / 2 + dx * .3, i ? H - 160 : H - 200]]], [[s.L, 1]], i ? (u) => u : SOFT);
       s.L.style.filter = `brightness(${1 - .15 * (1 - eo(p(t, x.at, x.at + .25)))})`;
     });
     // Rohan's mouse: from his page to the mic
