@@ -133,7 +133,7 @@ widenTitle();
 const expanded = () => "expanded" in body.dataset;
 const mode = () => (expanded() ? "persistent" : "cv");
 /** What the message box says while nothing is going on. */
-const restingHint = () => (expanded() ? "Message Sightgeist" : "Control computer");
+const restingHint = () => (needKey ? "Paste your Sarvam API key" : expanded() ? "Message Sightgeist" : "Control computer");
 
 /* ---------- window shape ---------- */
 
@@ -155,7 +155,7 @@ async function expand() {
   body.dataset.jump = "";
   await frames(1);
   body.dataset.expanded = "";
-  input.placeholder = needKey ? "Paste your Sarvam API key" : "Message Sightgeist";  // until a key is in, what's typed is the key
+  input.placeholder = restingHint();  // until a key is in, it asks for the key: what's typed is the key
   modeTitle();
   // The tutorial isn't finished: always come back to it, however narrow the window.
   const touring = localStorage.getItem("tour") !== "done" && body.dataset.page === "tour";
@@ -189,7 +189,7 @@ async function collapse() {
   stage.getAnimations().forEach((a) => a.cancel());
   delete body.dataset.leaving;
   delete body.dataset.expanded;
-  input.placeholder = needKey ? "Paste your Sarvam API key" : "Control computer";
+  input.placeholder = restingHint();
   modeTitle();
   await win.setMinSize(null);
   await win.setResizable(false);
