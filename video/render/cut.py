@@ -35,6 +35,9 @@ FULL = [
 # music's own phrase ends (render/energy and fine onset scans, see the comments).
 W1, W2 = "music/w1-allegro-non-molto.wav", "music/w2-largo.wav"
 BED = -21.0   # the music's level where nobody speaks, short-term LUFS in the finished video
+LOW = -26.5   # ... lower where Rohan's lines come thick and fast (home, discover, asks, answers)
+DIP = dict(db=6.0, down=.6, up=1.2, hold=1.5)   # under voices: 6 dB, 600 ms down, 1.2 s back, held across gaps under 1.5 s
+EQ = "highpass=f=120:poles=2,lowshelf=f=200:g=-5:t=q:w=0.7"   # the take's low end: the bass drums sit back
 MUSIC = {"full": [
     # the overwhelm: the 1st movement's quiet solo stretch, then its crescendo to the tutti at 70.4 s;
     # the hard cut to silence lands on the peak. In at once: the hook is the first frame. Left as it is
@@ -44,10 +47,11 @@ MUSIC = {"full": [
     # scenes/conduct.js HAND) the quartet takes the same bar of its recording (6.655 s; chroma and onset
     # matched), at the piano's tempo (1.15x, pitch kept) and its loudness. In the black before the boot it
     # eases to its own tempo and down to the bed level, and plays on under Rohan, the asks, the answers,
-    # chess, the reminder and the night before the exam; voices only dip it
-    dict(file=W1, src=6.655 - .6 * 1.15, at=("conduct", "piano+5.114"), to=("student", "end"), fadein=.6, fadeout=1.0,
+    # chess, the reminder and the night before the exam; voices only dip it. It stays low (LOW) through
+    # Rohan's scenes and rises to BED over chess's first seconds; its bass is cut (EQ)
+    dict(file=W1, src=6.655 - .6 * 1.15, at=("conduct", "piano+5.114"), to=("student", "end"), fadein=.6, fadeout=1.0, eq=EQ,
          tempo=[(("home", 0.0), 1.15), (("home", 3.0), 1.0)],
-         level=[(("home", 0.0), "piano"), (("home", 1.6), BED)]),
+         level=[(("home", 0.0), "piano"), (("home", 1.6), LOW), (("chess", 0.0), LOW), (("chess", 3.0), BED)]),
     # the ending: the 1st movement's last drive (from its phrase start at 192.25 s) to its final chord on the end card
     dict(file=W1, src=192.25, at=("outro", 0.0), to=("outro", "end"), fadein=.05, fadeout=1.2, level=[(("outro", 0.0), BED + 1)]),
 ]}
@@ -174,7 +178,7 @@ def build(edl, out: Path, music=None, vertical=False, clean: Path | None = None,
         if isinstance(tempo, list):  # a tempo that changes along the take: (place in the edit, tempo) knots
             tempo = [(when(*w) - fa, x) for w, x in tempo]
         cues.append({"file": path(m["file"]), "start": fa, "off": m["src"], "len": fb - fa, "gain": m.get("gain", 0), "fadein": m.get("fadein", .5),
-                     "fadeout": m.get("fadeout", 1.0), "music": True, "duck": m.get("duck", True), "tempo": tempo,
+                     "fadeout": m.get("fadeout", 1.0), "music": True, "duck": m.get("duck", True), "tempo": tempo, "eq": m.get("eq"),
                      "level": [(when(*w), x) for w, x in m["level"]] if m.get("level") else None})
     def chain(c, i, k):
         pan = c.get("pan", 0)
@@ -193,7 +197,7 @@ def build(edl, out: Path, music=None, vertical=False, clean: Path | None = None,
         else:
             speed, srclen = (f"asetpts=PTS-STARTPTS,atempo={tp:.4f}," if tp != 1.0 else ""), c["len"] * tp
         ch = (f"[{i}:a]aformat=sample_rates=48000:channel_layouts=stereo,atrim=start={c['off']:.3f}:duration={srclen:.3f}," + speed +
-              f"asetpts=PTS-STARTPTS,volume={c.get('gain', 0)}dB,pan=stereo|c0={l:.2f}*c0|c1={r:.2f}*c1")
+              f"asetpts=PTS-STARTPTS,volume={c.get('gain', 0)}dB,pan=stereo|c0={l:.2f}*c0|c1={r:.2f}*c1" + (f",{c['eq']}" if c.get("eq") else ""))
         if c.get("fadein"): ch += f",afade=t=in:d={c['fadein']}"
         fo = c.get("fadeout", 0.015)
         ch += f",afade=t=out:st={max(0, c['len'] - fo):.3f}:d={fo}"
@@ -279,8 +283,8 @@ def integrated(wav: Path) -> float:
 def bed_mix(cues, af, ain, n, total, chain, bus, vox, oth, pad, segs, out, mixwav):
     """The music bed at one loudness. The levelled music cues are mixed alone and measured; a gain curve
     brings their short-term loudness to each cue's level knots (BED, or "piano": the piano cue's own
-    loudness as the strings take over from it), and dips them 12 dB under every spoken line (150 ms down,
-    450 ms back up; never muted). The whole mix then takes one gain to -16 LUFS, which the knots allow
+    loudness as the strings take over from it), and dips them under every spoken line (DIP: gently,
+    held across short gaps; never muted). The whole mix then takes one gain to -16 LUFS, which the knots allow
     for, so they hold in the finished video. Writes the mix, and the bed alone as heard (.bed.wav, before
     that gain), prints the bed's level per scene, and returns the gain."""
     lev = [k for k, c in enumerate(cues) if c.get("level")]
@@ -311,13 +315,14 @@ def bed_mix(cues, af, ain, n, total, chain, bus, vox, oth, pad, segs, out, mixwa
     iv = sorted((cues[k]["start"], cues[k]["start"] + cues[k]["len"]) for k in vox)
     merged = []
     for a0, b0 in iv:
-        if merged and a0 - merged[-1][1] < .6: merged[-1][1] = max(merged[-1][1], b0)
+        if merged and a0 - merged[-1][1] < DIP["hold"]: merged[-1][1] = max(merged[-1][1], b0)
         else: merged.append([a0, b0])
     def dip(t):  # 0 to 1: how far the bed is down under a voice (raised-cosine ramps)
         w = 0.0
         for a0, b0 in merged:
-            if a0 - .15 <= t <= b0 + .45:
-                x = 1.0 if a0 <= t <= b0 else (t - a0 + .15) / .15 if t < a0 else 1 - (t - b0) / .45
+            dn, up = DIP["down"], DIP["up"]
+            if a0 - dn <= t <= b0 + up:
+                x = 1.0 if a0 <= t <= b0 else (t - a0 + dn) / dn if t < a0 else 1 - (t - b0) / up
                 w = max(w, .5 - .5 * math.cos(math.pi * x))
         return w
     envin = ["-f", "f32le", "-ar", "100", "-ac", "1", "-i", str(envf)]
@@ -327,7 +332,7 @@ def bed_mix(cues, af, ain, n, total, chain, bus, vox, oth, pad, segs, out, mixwa
         for i in range(int((total + 1) * 100)):
             t = i / 100
             j = min(int(t * R), len(g) - 2); fr = t * R - j
-            vals.append(10 ** ((g[j] * (1 - fr) + g[j + 1] * fr - (12 * dip(t) if duck else 0)) / 20))
+            vals.append(10 ** ((g[j] * (1 - fr) + g[j + 1] * fr - (DIP["db"] * dip(t) if duck else 0)) / 20))
         envf.write_bytes(vals.tobytes())
     def mult(b, e):  # the bed times the gain curve
         return f"[{e}:a]aresample=48000,pan=stereo|c0=c0|c1=c0,{fmt}[env];[{b}]{fmt}[bf];[bf][env]amultiply"
@@ -362,7 +367,7 @@ def bed_mix(cues, af, ain, n, total, chain, bus, vox, oth, pad, segs, out, mixwa
     write_env(g, False)
     _, L = loudness(["-i", str(raw), *envin], mult("0:a", 1) + f",volume={G:.2f}dB", grid)
     M, S = loudness(["-i", str(bedwav)], f"[0:a]volume={G:.2f}dB", grid)
-    free_of = lambda t0, t1: not any(a0 - .45 < t1 and b0 + .45 > t0 for a0, b0 in merged)
+    free_of = lambda t0, t1: not any(a0 - DIP["down"] < t1 and b0 + DIP["up"] > t0 for a0, b0 in merged)
     rng = lambda v: f"{min(v):6.1f} to {max(v):6.1f} ({len(v) / R:5.1f} s)" if v else f"{'none':>26s}"
     print(f"final gain {G:+.2f} dB. The bed, LUFS: levelled, before the dips (S, 3 s) | where nobody speaks (S, 3 s) | (M, 400 ms)")
     for scene, a, b, at in segs:
