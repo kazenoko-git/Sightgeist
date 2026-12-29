@@ -7,7 +7,7 @@ Requests sent to Sightgeist in talk.py/talk2.py are voiced word for word.
 """
 from __future__ import annotations
 
-import asyncio, base64, json, sys
+import asyncio, base64, json, re, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -38,13 +38,13 @@ LINES = {
     "mr-q":  ("तू काय काय करू शकतोस?", "mr-IN", "nilesh_mr_conversation", "What all can you do?"),
     # 6-9 (exact requests in talk.py / talk2.py)
     # the second cut: Rohan at home, his follow-ups (exact requests in talk3.py), the student
-    "r-mut1": ("हर AI बोलता है, मैं मदद करूँगा…", "hi-IN", "rahul_hi_conversational", "Every AI says, \"I'll help you\"…"),
-    "r-mut2": ("…और फिर सारा काम खुद ही करना पड़ता है।", "hi-IN", "rahul_hi_conversational", "…and then I end up doing all the work myself."),
+    "r-mut1": ("हर AI बोलता है, मैं मदद करूँगा, और…", "hi-IN", "rahul_hi_conversational", "Every AI says, \"I'll help you\", and…"),
+    "r-mut2": ("…फिर सारा काम खुद ही करना पड़ता है।", "hi-IN", "rahul_hi_conversational", "…then I end up doing all the work myself."),
     "r-q2":   ("मेरी Q3 रिपोर्ट में कुछ मदद कर सकते हो?", "hi-IN", "rahul_hi_conversational", "Can you help me with my Q3 report?"),
     "r-rem":  ("4 बजे मुझे client को call करने का remind करा देना।", "hi-IN", "rahul_hi_conversational", "Remind me at 4 to call the client."),
-    "s-q1":   ("I have my physics exam tomorrow and I don't get this derivation at all. Can you explain it?", "en-IN", "ishita_en_social", ""),
-    "s-q3":   ("Okay. But why does sin theta just become theta?", "en-IN", "ishita_en_social", ""),
-    "s-ok":   ("Ohh. Okay… that actually makes sense!", "en-IN", "ishita_en_social", ""),
+    "s-q1":   ("I have my physics exam tomorrow and I don't get this derivation at all. Can you explain it?", "en-IN", "simran_enhi_companion", ""),
+    "s-q3":   ("Okay. But why does sin theta just become theta?", "en-IN", "simran_enhi_companion", ""),
+    "s-ok":   ("Ohh. Okay… that actually makes sense!", "en-IN", "simran_enhi_companion", ""),
     "fe-a":   ("Fur Eleesa, please!", "en-IN", "nupur_en_kids", ""),
     "fe-b":   ("Foor Ay-lee-zuh, please!", "en-IN", "nupur_en_kids", ""),
     "fe-c":   ("Fuer Elise, please!", "en-IN", "nupur_en_kids", ""),
@@ -61,6 +61,13 @@ LINES = {
 }
 
 
+def spoken(text: str) -> str:
+    """What the voice is given: the caption's text without the dots it would read out loud
+    ("…", "..."), which stay in the captions only."""
+    t = re.sub(r"^\s*(…|\.\.\.)\s*|\s*(…|\.\.\.)\s*$", "", text)
+    return re.sub(r"\s*(…|\.\.\.)\s*", ", ", t).strip()
+
+
 async def main():
     out = HERE / "out" / "voices"
     out.mkdir(parents=True, exist_ok=True)
@@ -70,7 +77,7 @@ async def main():
     for i in ids:
         text, lang, spk, en = LINES[i]
         try:
-            audio = await s.tts(text, lang, spk)
+            audio = await s.tts(spoken(text), lang, spk)
         except Exception as e:  # noqa: BLE001
             print(f"{i}: failed with {spk}: {str(e)[:160]}")
             continue
