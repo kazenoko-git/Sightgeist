@@ -341,6 +341,11 @@ async def ws(socket: WebSocket) -> None:
                         seen = await vision.about(sarvam, images, text or "(no text)")
                         text = (f"{text or 'What is this?'}\n\n[The user attached {len(images)} picture(s). "
                                 f"Sarvam's vision model read them: {seen}]")
+                        thumbs = [u for u in (msg.get("thumbs") or [])[:4]
+                                  if isinstance(u, str) and u.startswith("data:image/") and len(u) <= 80000]
+                        if thumbs:
+                            from . import account
+                            account.pics_for[text] = thumbs
                         await said(text, mode, bool(msg.get("speak")))
                     else:
                         await said(text, mode, bool(msg.get("speak")))

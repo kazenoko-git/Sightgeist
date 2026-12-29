@@ -149,13 +149,20 @@ def _bg(coro) -> None:
         pass
 
 
+# Small thumbnails of the pictures sent with a message, by its text: they go up with the
+# message so the phone and the web show the picture above it.
+pics_for: dict[str, list[str]] = {}
+
+
 def share_turn(user_text: str, reply: str) -> None:
+    pics = pics_for.pop(user_text, [])
     if not signed_in():
         return
     async def go() -> None:
         from . import safety
         for role, text in (("user", safety.redact(user_text)), ("assistant", safety.redact(reply))):
-            r = await _call("POST", "/api/messages", json={"role": role, "text": text})
+            body = {"role": role, "text": text, **({"meta": {"pics": pics}} if role == "user" and pics else {})}
+            r = await _call("POST", "/api/messages", json=body)
             if r and r.get("message"):
                 d = _load()
                 d["last"] = max(d.get("last", 0), r["message"]["id"])  # our own: don't show it twice
@@ -214,7 +221,8 @@ async def history(emit: Emit, said: Callable[[str, str], None], context: bool) -
     _save(d)
     await emit({"type": "history", "messages": [
         {"role": m["role"], "text": m["text"], "kind": m["kind"], "title": (m.get("meta") or {}).get("title", ""),
-         "device": (m.get("meta") or {}).get("device", "")} for m in msgs]})
+         "device": (m.get("meta") or {}).get("device", ""), "pics": (m.get("meta") or {}).get("pics", [])}
+        for m in msgs]})
     if context:
         pending = None
         for m in msgs[-12:]:
@@ -252,7 +260,8 @@ async def run(emit: Emit, said: Callable[[str, str], None]) -> None:
                     said("", m["text"])
                 elif m["role"] == "user":
                     pending_user = m["text"]
-                    await emit({"type": "cloud_message", "role": "user", "text": m["text"], "device": meta.get("device", "")})
+                    await emit({"type": "cloud_message", "role": "user", "text": m["text"], "device": meta.get("device", ""),
+                                "pics": meta.get("pics", [])})
                 else:
                     await emit({"type": "cloud_message", "role": "assistant", "text": m["text"]})
                     said(pending_user or "", m["text"])
