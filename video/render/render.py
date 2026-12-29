@@ -29,7 +29,8 @@ def serve() -> int:
 
 
 async def render(browser, port: int, name: str, stills: list[float] | None, quality: int, nocap: bool = False):
-    ctx = await browser.new_context(viewport={"width": 1536, "height": 864}, device_scale_factor=1.25)
+    vert = name.endswith("_v")   # a vertical scene (1080x1920): scenes/<name>.js lays itself out for it
+    ctx = await browser.new_context(viewport={"width": 864, "height": 1536} if vert else {"width": 1536, "height": 864}, device_scale_factor=1.25)
     page = await ctx.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
