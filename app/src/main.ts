@@ -1044,12 +1044,15 @@ async function startListening() {
   } catch (err) {
     rec = null;
     const e = err as Error;
-    const detail = `(${e?.name || "error"}: ${e?.message || err})`;
-    if (navigator.userAgent.includes("Mac"))
-      // macOS only lists an app under Microphone after it has asked once, so point to the reset, not to Settings.
-      say(`I can't use the microphone ${detail}. If you launch me from a terminal, run \`tccutil reset Microphone\` for that terminal, restart me and tap the mic again: macOS will ask you to allow it.`);
+    if (e?.name === "NotFoundError")
+      say(isMac ? "I can't find a microphone. Plug one in, or pick one in System Settings → Sound → Input, then tap the mic again."
+                : "I can't find a microphone. Plug one in, or turn one on in Settings → System → Sound → Input, then tap the mic again.");
+    else if (isMac)
+      say("I can't use the microphone. Open System Settings → Privacy & Security → Microphone, turn on Sightgeist, then tap the mic again.");
     else
-      say(`I can't use the microphone ${detail}. Check Settings → Privacy & security → Microphone (\"Let desktop apps access your microphone\") and that a microphone is turned on in Sound settings.`);
+      say(`I can't use the microphone. Check Settings → Privacy & security → Microphone ("Let desktop apps access your microphone") and that a microphone is turned on in Sound settings.`);
+    // Running from a terminal (dev), macOS asks on the terminal's behalf: `tccutil reset Microphone`
+    // for that terminal, then restart, makes it ask again.
     console.error(err);
   }
 }
