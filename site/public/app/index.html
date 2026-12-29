@@ -71,6 +71,7 @@ form#send { display:flex; gap:8px; padding:10px 12px calc(env(safe-area-inset-bo
 .box { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; display:flex; flex-direction:column; gap:10px; }
 .box h3 { margin:0; font-size:15px; }
 .keyask { margin:0 12px 8px; }
+.keyask[hidden] { display:none; }
 .box p { margin:0; color:var(--dim); font-size:14px; }
 .row { display:flex; gap:8px; align-items:center; }
 .row input[type=password], .row input[type=text] { flex:1; background:var(--bg); border:1px solid var(--line); color:var(--text); border-radius:10px; padding:9px 12px; font:inherit; min-width:0; }
@@ -283,14 +284,20 @@ function add(m) {
 
 function toBottom() { const l = $("log"); l.scrollTop = l.scrollHeight; }
 
+let sends = 0, polling = false;
 async function poll() {
-  if (busy) return;
+  if (busy || polling) return;
+  polling = true;
+  const at = sends;
   try {
     const { messages } = await api(`/api/messages${last ? `?after=${last}` : ""}`);
+    // A send started while this was in flight: its reply brings these messages in order,
+    // so adding them now would show the message twice beside its temporary bubble.
+    if (busy || at !== sends) return;
     if (messages.length) { messages.forEach(add); toBottom(); }
     const empty = $("log").querySelector(".empty.offline");
     if (empty) { empty.classList.remove("offline"); empty.textContent = "Say hi. Sightgeist will also check in on its own through the day."; }
-  } catch {}
+  } catch {} finally { polling = false; }
 }
 
 // Pictures: pick, take or paste one; it goes with the next message to Sarvam's vision model.
@@ -379,7 +386,7 @@ async function send(text) {
   const images = pictures;
   if ((!text && !images.length) || busy) return;
   pictures = []; addPictures([]);
-  busy = true;
+  busy = true; sends++;
   const tmp = document.createElement("div");
   tmp.className = "msg user";
   userBubble(tmp, text || (images.length ? "" : "What is this?"), images);
