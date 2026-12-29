@@ -39,7 +39,7 @@ def scene(name: str) -> dict:
 
 
 data = {name: scene(name) for name in ["rohan", "meena", "piano", "chess", "teen", "office", "remind", "piano2", "teen2", "ring",
-                                    "rohan3", "ananya", "aditya", "student", "piano3", "piano4"]}
+                                    "rohan3", "ananya", "aditya", "student", "piano3", "piano4", "piano5"]}
 lines = json.loads((OUT / "voices" / "lines.json").read_text())
 for k, v in lines.items():
     v["file"] = f"out/voices/{k}.wav"

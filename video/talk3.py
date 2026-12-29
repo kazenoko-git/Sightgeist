@@ -69,6 +69,8 @@ SCENES = {
     "piano3": dict(page="blank.html", app="chrome", lang="en-IN", piano=True,
                    turns=[("Can you play the piano?", "cv", False), ("Vivaldi's Winter, please!", "cv", False)]),
     # the trailer's own opening: Sightgeist is asked to run it (third cut); the MIDI is the owner's file
+    "piano5": dict(page="blank.html", app="chrome", lang="en-IN", piano=True,
+                   turns=[("Check lights, camera, then play Vivaldi's Winter on the piano at 0.6x speed.", "cv", False)]),
     "piano4": dict(page="blank.html", app="chrome", lang="en-IN", piano=True,
                    # the file plays fast at its own tempo; the owner's own fix was asking for 0.6x
                    turns=[("Check lights, camera, then play Vivaldi's Winter on the piano.", "cv", False),
