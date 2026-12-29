@@ -1,20 +1,29 @@
-/* 4. Discovery, carrying straight on from Rohan typing the address: Enter, the real site (a
- * picture of it, render/site_shot.py), Download for Windows, the installer, and the pill
- * appears above the taskbar; its eyes follow his mouse. The camera leans in on the pill. */
-const DUR = 9.6;
+/* 4. Discovery, carrying straight on from Rohan's search: Enter, a plain search-results page (no
+ * real search engine's name, look or colours) with Sightgeist's own title and description as the
+ * top result. He clicks it: the real site (a picture of it, render/site_shot.py), Download for
+ * Windows, the installer, and the pill appears above the taskbar; its eyes follow his mouse. */
+const DUR = 11.2;
 const URL_ = "sightgeist.wingit.tech";
-const T = { load: .15, dl: 1.9, bubble: 2.15, open: 3.25, inst: 3.5, done: 5.3, close: 5.65, pill: 5.95 };
-let cam, br, site, bubble, inst, bar, sg, mouse, dl, siteInfo, tb;
+const QUERY = "ऐसा AI जो मेरी स्क्रीन देखकर मदद करे";
+const S = { res: .12, click: 1.55 };
+const T = { load: 1.7, dl: 3.45, bubble: 3.7, open: 4.8, inst: 5.05, done: 6.85, close: 7.2, pill: 7.5 };
+const RESULTS = [
+  ["sightgeist.wingit.tech", "Sightgeist — sees your screen, acts on it, draws the answer", "A Mac assistant that sees your screen, uses your computer for you and draws answers right where you're looking. Built on Sarvam AI."],
+  ["aitools-review.example", "12 AI assistants compared: prices, limits and plans", "We tested twelve chat assistants for a month. Here's which plan is worth paying for, and which free tiers run out first…"],
+  ["forum.example › help", "Is there an AI that can actually see my screen? : help", "Every chatbot I try asks me to describe the error or paste a screenshot. Is there anything that just looks at the screen and…"],
+  ["howto.example", "How to use an AI chatbot on Windows: a beginner's guide", "Step 1: open your browser and create an account. Step 2: choose a model. Step 3: type your question in English…"],
+];
+let cam, br, site, serp, bubble, inst, bar, sg, mouse, dl, siteInfo, tb;
 
 scene({
   dur: DUR,
   cues: [
     { at: 0, file: "sfx/room.wav", gain: -30, dur: DUR },
-    { at: 0, file: "sfx/pc_on.wav", gain: -16, offset: 3, dur: DUR, fadeout: 1 },
-    { at: T.dl, file: "sfx/click.wav", gain: -8 },
-    { at: T.open, file: "sfx/click.wav", gain: -8 },
-    { at: T.done + .1, file: "sfx/tone.wav", gain: -22 },
-    { at: T.pill - .1, file: "sfx/swish.wav", gain: -16 },
+    { at: S.click, file: "sfx/click.wav", gain: -16 },
+    { at: T.dl, file: "sfx/click.wav", gain: -16 },
+    { at: T.open, file: "sfx/click.wav", gain: -16 },
+    { at: T.done + .1, file: "sfx/tone.wav", gain: -28 },
+    { at: T.pill - .1, file: "sfx/swish.wav", gain: -26 },
   ],
   async build(root) {
     siteInfo = await fetch("/video/build/site.json").then((r) => r.json());
@@ -24,6 +33,15 @@ scene({
     br = chrome11({ tabs: [{ title: "New Tab", color: "#5f6368" }], url: URL_ });
     site = h("img", { src: "/video/build/site.png", style: { position: "absolute", left: 0, top: 0, width: W + "px" } });
     br.body.append(site);
+    serp = h("div", { style: { position: "absolute", inset: 0, background: "#f4f4f1", font: `14px ${WFONT}`, color: "#26262b", overflow: "hidden" } });
+    serp.innerHTML = `<div style="height:76px;display:flex;align-items:center;padding:0 60px;gap:22px;border-bottom:1px solid #e2e2dc;background:#fbfbf9">
+        <svg width="26" height="26" viewBox="0 0 26 26"><circle cx="11" cy="11" r="7.5" fill="none" stroke="#6a6a72" stroke-width="2.4"/><path d="M16.5 16.5 23 23" stroke="#6a6a72" stroke-width="2.6" stroke-linecap="round"/></svg>
+        <div style="width:640px;height:42px;border-radius:10px;background:#fff;border:1px solid #d8d8d2;display:flex;align-items:center;padding:0 16px;font-size:16px">${QUERY}</div></div>
+      <div style="padding:10px 0 0 108px;font-size:12px;color:#7b7b82">About 1,240,000 results</div>
+      <div class="list" style="position:absolute;left:108px;top:116px;width:720px">${RESULTS.map(([d, ti, de], i) => `<div class="r" style="padding:16px 20px;margin-bottom:12px;border-radius:12px;background:#fff;border:1px solid #e6e6e0">
+        <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#5c5c64">${i ? `<span style="width:18px;height:18px;border-radius:50%;background:#e2e2dc"></span>` : `<img src="/app/src-tauri/icons/32x32.png" width="18" height="18">`}${d}</div>
+        <div class="ti" style="font:600 18px ${WFONT};color:#22222c;margin:6px 0 4px">${ti}</div><div style="font-size:13px;color:#4a4a52;line-height:1.45">${de}</div></div>`).join("")}</div>`;
+    br.body.append(serp);
     bubble = h("div", { style: { position: "absolute", right: "14px", top: "84px", width: "360px", borderRadius: "10px", background: "#2d2e31", color: "#e8eaed", zIndex: 5,
       boxShadow: "0 8px 30px rgba(0,0,0,.5)", font: `13px ${WFONT}`, padding: "14px 16px", opacity: 0 } });
     bubble.innerHTML = `<div style="font-weight:600;margin-bottom:12px">Recent download history</div>
@@ -48,7 +66,7 @@ scene({
         <span style="width:80px;height:24px;border:1px solid #adadad;display:grid;place-items:center">Cancel</span></div>`;
     bar = inst.body.querySelector(".bar");
     cam.append(inst);
-    tb = taskbar11({ apps: ["taskview", "files", "browser", "store", "sightgeist"], running: ["browser"], active: "browser" });
+    tb = taskbar11({ apps: ["taskview", "files", "browser", "store", "sightgeist"], running: ["browser"], active: "browser", time: "2:36 PM" });
     cam.append(tb);
     sg = new Sightgeist(cam, { x: W / 2 - 220, y: H - 48 - 82 });
     mouse = new Mouse(cam, true);
@@ -57,14 +75,20 @@ scene({
     const d = siteInfo.download;
     const dlBtn = [d.x + d.width / 2, br.top + d.y + d.height / 2];
     const bubbleRow = [W - 200, 150];
-    const mp = hand(t, [[0, [W / 2 + 120, 300]], [.6, [W / 2 + 120, 300]], [T.dl, dlBtn], [T.bubble + .3, dlBtn], [T.open, bubbleRow], [T.inst + .3, bubbleRow],
+    const res = [108 + 190, br.top + 116 + 50];
+    const mp = hand(t, [[0, [W / 2 + 120, 300]], [.55, [W / 2 + 120, 300]], [S.click, res], [T.load + .5, res], [T.dl, dlBtn], [T.bubble + .3, dlBtn], [T.open, bubbleRow], [T.inst + .3, bubbleRow],
       [T.close, [W / 2 + 160, H / 2 + 60]], [T.pill + .9, [W / 2 + 80, H - 230]], [T.pill + 1.8, [W / 2 - 330, H - 270]], [T.pill + 2.7, [W / 2 + 40, H - 300]], [DUR, [W / 2 - 60, H - 240]]], 7);
-    mouse.at(mp[0], mp[1], clicking(t, [T.dl, T.open]));
-    br.typeUrl(URL_, false, t < T.load);
+    mouse.at(mp[0], mp[1], clicking(t, [S.click, T.dl, T.open]));
+    br.typeUrl(t < S.click + .1 ? QUERY : URL_, false, t < S.res);
+    const sv = p(t, S.res, S.res + .3);
+    serp.style.display = t < T.load + .3 ? "" : "none";
+    serp.style.opacity = sv * (1 - p(t, T.load, T.load + .3));
+    serp.querySelector(".list").style.transform = `translateY(${(1 - eo(sv)) * 10}px)`;
+    serp.querySelector(".ti").style.textDecoration = on(t, S.click - .35, T.load) ? "underline" : "none";
     const ld = p(t, T.load, T.load + .35);
     site.style.opacity = ld;
     site.style.transform = `translateY(${(1 - eo(ld)) * 14}px)`;
-    br.tabEls[0].querySelector(".tt").textContent = t > T.load ? "Sightgeist — sees your screen, acts on it, draws the answer" : "New Tab";
+    br.tabEls[0].querySelector(".tt").textContent = t > T.load ? "Sightgeist — sees your screen, acts on it, draws the answer" : t > S.res ? QUERY : "New Tab";
     bubble.style.opacity = fade(t, T.bubble, T.inst + .1, .15, .15);
     dl.style.width = (p(t, T.bubble, T.bubble + .8) * 100) + "%";
     bubble.querySelector(".st").textContent = t < T.bubble + .8 ? `${(p(t, T.bubble, T.bubble + .8) * 4.8).toFixed(1)} / 4.8 MB` : "4.8 MB • Done";
