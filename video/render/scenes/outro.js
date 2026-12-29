@@ -6,6 +6,7 @@ const DUR = 15.0;
 const ORB = { x: 131.7 + 109.2 / 2, y: 215.7 + 126 / 2, s: 109.2 / 150 };   // the call's ghost in student.js's last frame
 const N = 12, COLS = 4, ROWS = 3, TW = 340, TH = TW * H / W, GAP = 22;
 const T = { free: .3, pull: .85, grid: 2.3, sweep: 2.1, away: 4.1, cta: 4.5 };
+const ICON_H = 32;   // the Windows logo's height
 let tiles, ghost, mark, cta, title, tagline, plats, url, small, credit, note, bg, eyes, now = { x: -3, y: -2 };
 const slot = (i) => { const c = i % COLS, r = Math.floor(i / COLS);
   return [W / 2 + (c - (COLS - 1) / 2) * (TW + GAP), H / 2 + (r - (ROWS - 1) / 2) * (TH + GAP)]; };
@@ -34,13 +35,13 @@ scene({
     tagline = h("div", { text: "Sees your screen. Does the work. Speaks your language.", style: { position: "absolute", left: 0, right: 0, top: "404px", textAlign: "center", font: "400 26px 'Inter', sans-serif", color: "#b8b8c4" } });
     const icon = { mac: `<svg width="30" height="36" viewBox="0 0 14 17"><path fill="currentColor" d="M11.6 9c0-2 1.7-3 1.8-3.1-1-1.4-2.5-1.6-3-1.6-1.3-.1-2.5.8-3.1.8-.7 0-1.7-.8-2.7-.8C3.1 4.4 1.8 5.2 1.1 6.4c-1.5 2.6-.4 6.4 1 8.5.7 1 1.5 2.1 2.6 2.1 1 0 1.4-.7 2.7-.7 1.2 0 1.6.7 2.7.7 1.1 0 1.8-1 2.5-2 .8-1.1 1.1-2.2 1.1-2.3 0 0-2.1-.8-2.1-3.7zM9.6 3c.6-.7 1-1.6.9-2.6-.8 0-1.8.6-2.4 1.3-.5.6-1 1.6-.9 2.5.9.1 1.8-.5 2.4-1.2z"/></svg>`,
       win: `<svg width="32" height="32" viewBox="0 0 22 22"><rect width="10.4" height="10.4" fill="currentColor"/><rect x="11.6" width="10.4" height="10.4" fill="currentColor"/><rect y="11.6" width="10.4" height="10.4" fill="currentColor"/><rect x="11.6" y="11.6" width="10.4" height="10.4" fill="currentColor"/></svg>`,
-      android: `<svg width="36" height="34" viewBox="0 0 24 22"><path fill="currentColor" d="M3 11a9 9 0 0 1 18 0zM7.6 7.5a1 1 0 1 0 0 .1zm8.8 0a1 1 0 1 0 0 .1z"/><path d="M6 3 4.2.8M18 3l1.8-2.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/><rect x="3" y="12" width="18" height="2" rx="1" fill="currentColor" opacity=".0"/></svg>` };
+      android: `<svg width="36" height="34" viewBox="0 0 24 22"><path fill="currentColor" d="M3 11a9 9 0 0 1 18 0zM7.6 7.5a1 1 0 1 0 0 .1zm8.8 0a1 1 0 1 0 0 .1z"/><path d="M6 3 4.2.8M18 3l1.8-2.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>` };
     plats = [["mac", "macOS"], ["win", "Windows"], ["android", "Android"]].map(([k, n], i) => {
       const el = h("div", { style: { position: "absolute", top: "470px", left: W / 2 - 330 + i * 230 + "px", width: "200px", height: "74px", borderRadius: "37px",
         background: i === 1 ? "#ff8a3d" : "rgba(255,255,255,.08)", border: i === 1 ? "none" : "1px solid rgba(255,255,255,.16)", color: i === 1 ? "#1a0d03" : "#f0f0f4",
         display: "flex", alignItems: "center", justifyContent: "center", gap: "14px", font: "700 22px 'Inter', sans-serif" } });
       el.innerHTML = `${icon[k]}<span>${n}</span>`;
-      cta.append(el); return el;
+      cta.append(el); el.dataset.k = k; return el;
     });
     url = h("div", { text: "sightgeist.wingit.tech", style: { position: "absolute", left: 0, right: 0, top: "574px", textAlign: "center", font: "600 28px 'Inter', sans-serif", color: "#ff8a3d" } });
     small = h("div", { text: "Free and open source", style: { position: "absolute", left: 0, right: 0, top: "618px", textAlign: "center", font: "500 19px 'Inter', sans-serif", color: "#a4a4b0" } });
@@ -49,6 +50,14 @@ scene({
     [title, tagline, url, small, credit, note].forEach((el) => { el.style.opacity = 0; });
     cta.append(title, tagline, url, small, credit, note);
     root.append(cta);
+    // every glyph cropped to its own drawn shape (strokes included) and drawn ICON_H tall, so the three
+    // look the same size and flex centres the shape itself, not its empty viewBox, on the button
+    for (const el of plats) {
+      const svg = el.querySelector("svg"), bb = svg.getBBox(), pad = el.dataset.k === "android" ? .7 : 0;
+      const vb = [bb.x - pad, bb.y - pad, bb.width + 2 * pad, bb.height + pad];   // (the antennas' round caps reach up and out)
+      svg.setAttribute("viewBox", vb.join(" "));
+      svg.setAttribute("height", ICON_H); svg.setAttribute("width", (ICON_H * vb[2] / vb[3]).toFixed(2));
+    }
     ghost = h("div", { style: { position: "absolute", left: 0, top: 0, width: "150px", height: "172px", zIndex: 30, filter: "drop-shadow(0 22px 40px rgba(0,0,0,.5)) drop-shadow(0 0 34px rgba(124,156,255,.35))" } });
     ghost.innerHTML = KIT.mark;
     mark = ghost.querySelector("svg"); mark.setAttribute("width", "150"); mark.setAttribute("height", "172");
