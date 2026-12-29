@@ -51,7 +51,7 @@ scene({
       tabs: [{ title: "Q3 Regional Sales Review", color: "#3d7be0", letter: "D" }, { title: "Inbox (12)", color: "#d93025", letter: "M" }], profile: "R", profileColor: "#f2994a" });
     br.body.append(docsApp());
     cam.append(br);
-    cam.append(winTaskbar({ apps: ["files", "browser", "mail", "sightgeist"], activeApp: "browser" }));
+    cam.append(winTaskbar({ apps: ["files", "browser", "mail", "sightgeist"], activeApp: "browser", time: "11:40", date: "29-12-2026" }));
     sg = new Sightgeist(cam, { x: W / 2 - 220, y: H - 48 - 74 });
     ov = new Overlay(cam);
     mouse = new Mouse(cam, true);

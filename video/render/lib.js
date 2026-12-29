@@ -502,3 +502,57 @@ function camera(cam, t, keys, f = ease) {
   const ty = s >= 1 ? clamp(H / 2 - cy * s, H - H * s, 0) : H / 2 - cy * s;
   cam.style.transform = `translate(${tx}px, ${ty}px) scale(${s})`;
 }
+
+/* ---------- small things scenes share ---------- */
+/** a fixed pseudo-random number in [0, 1) for an integer (so every render is the same) */
+const rnd = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+/** someone asks by voice in the pill, then Sightgeist answers: sets the pill for time t */
+function pillAsk(sg, t, { mic, ask, askDur, think, note, talk, talkEnd, request, task = "", rest = "Control computer", keepText = .35 }) {
+  const listening = on(t, mic, ask + askDur + .2), thinking = on(t, ask + askDur + .2, note);
+  const talking = on(t, talk, talkEnd);
+  sg.only({ listening, thinking, talking, speak: t >= talk });
+  sg.host.style.setProperty("--level", listening && on(t, ask, ask + askDur) ? (0.3 + 0.4 * Math.abs(Math.sin(t * 11))) : 0);
+  const shown = on(t, ask + .3, ask + askDur + .2 + keepText) ? typed(request, t, ask + .3, request.length / Math.max(.5, askDur - .2)) : "";
+  sg.text(shown, thinking ? (task ? "● " + task : "Thinking…") : listening ? "Listening…" : rest);
+}
+
+/* ---------- web apps, unbranded ---------- */
+/** a mail web app; rows: [[sender, subject, snippet, time, unread]] */
+function mailApp(rows, { dark = false, title = "Inbox", count = 3, user = "S", userColor = "#e8710a", accent = "#0b57d0" } = {}) {
+  const c = dark ? { bg: "#111", side: "#111", row: "#1c1c1e", line: "#2a2a2a", text: "#e8eaed", dim: "#9aa0a6" }
+                 : { bg: "#f6f8fc", side: "#f6f8fc", row: "#fff", line: "#eceff1", text: "#202124", dim: "#5f6368" };
+  const app = h("div", { style: { position: "absolute", inset: 0, background: c.bg, display: "grid", gridTemplateColumns: "230px 1fr", gridTemplateRows: "62px 1fr",
+    font: "14px -apple-system, 'Segoe UI', sans-serif", color: c.text } });
+  app.innerHTML = `<div style="grid-column:1/3;display:flex;align-items:center;gap:16px;padding:0 18px">
+      <svg width="22" height="16" viewBox="0 0 22 16"><path d="M1 2h20M1 8h20M1 14h20" stroke="${c.dim}" stroke-width="2"/></svg>
+      <span style="display:flex;align-items:center;gap:8px;font-size:21px;color:${c.dim}"><svg width="28" height="22" viewBox="0 0 28 22"><rect x="1" y="1" width="26" height="20" rx="3" fill="${accent}"/><path d="M2 3l12 9 12-9" fill="none" stroke="#fff" stroke-width="2"/></svg>Mail</span>
+      <div style="margin-left:64px;flex:1;max-width:720px;height:46px;border-radius:23px;background:${dark ? "#2a2a2c" : "#e9eef6"};display:flex;align-items:center;gap:14px;padding:0 18px;color:${c.dim}">${ICON.search}<span>Search mail</span></div>
+      <span style="flex:1"></span><span style="width:34px;height:34px;border-radius:50%;background:${userColor};color:#fff;display:grid;place-items:center;font-weight:600">${esc(user)}</span></div>
+    <div style="padding:8px 12px">
+      <div style="display:inline-flex;align-items:center;gap:12px;height:54px;padding:0 22px;border-radius:16px;background:${dark ? "#2b3a55" : "#c2e7ff"};font-weight:600;margin-bottom:14px">✎ Compose</div>
+      ${[["Inbox", count], ["Starred", ""], ["Snoozed", ""], ["Sent", ""], ["Drafts", "2"], ["More", ""]].map(([n, k], i) =>
+        `<div style="display:flex;justify-content:space-between;height:32px;align-items:center;padding:0 14px 0 22px;border-radius:16px;${i === 0 ? `background:${dark ? "#2b3a55" : "#d3e3fd"};font-weight:700` : ""}"><span>${n}</span><span>${k}</span></div>`).join("")}
+    </div>
+    <div style="background:${c.row};border-radius:16px 16px 0 0;margin-right:16px;overflow:hidden">
+      <div style="height:48px;border-bottom:1px solid ${c.line};display:flex;align-items:center;gap:22px;padding:0 18px;color:${c.dim}">☐ <span>↻</span> <span>⋮</span><span style="flex:1"></span><span>1–${rows.length} of ${rows.length}</span></div>
+      <div class="rows">${rows.map(([s, sub, snip, time, unread]) => `<div class="mrow" style="display:flex;gap:16px;align-items:center;height:46px;padding:0 18px;border-bottom:1px solid ${c.line};${unread ? "font-weight:700" : `background:${dark ? "#161618" : "#f2f6fc"}`}">
+        <span style="color:${c.dim};font-weight:400">☐ ☆</span><span style="width:190px;flex:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s)}</span>
+        <span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(sub)}<span style="font-weight:400;color:${c.dim}"> – ${esc(snip)}</span></span>
+        <span style="flex:none;font-size:12.5px">${esc(time)}</span></div>`).join("")}</div></div>`;
+  app.rows = app.querySelector(".rows");
+  return app;
+}
+/** a spreadsheet web app */
+function sheetApp({ dark = false, title = "Budget", cols = [], rows = [], sel = [1, 2] } = {}) {
+  const c = dark ? { bg: "#1f1f1f", grid: "#3a3a3a", head: "#2a2a2a", text: "#e8eaed", dim: "#9aa0a6" } : { bg: "#fff", grid: "#e1e1e1", head: "#f8f9fa", text: "#202124", dim: "#5f6368" };
+  const app = h("div", { style: { position: "absolute", inset: 0, background: c.bg, color: c.text, font: "13px -apple-system, 'Segoe UI', sans-serif", display: "flex", flexDirection: "column" } });
+  const L = "ABCDEFGHIJ";
+  app.innerHTML = `<div style="display:flex;align-items:center;gap:12px;padding:8px 16px">
+      <svg width="24" height="32" viewBox="0 0 24 32"><path d="M2 0h14l8 8v22a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V2a2 2 0 0 1 2-2z" fill="#1e8e3e"/><path d="M5 14h14v12H5zM5 18h14M5 22h14M11 14v12" fill="none" stroke="#fff" stroke-width="1.6"/></svg>
+      <div><div style="font-size:18px">${esc(title)}</div><div style="display:flex;gap:14px;color:${c.dim};margin-top:2px"><span>File</span><span>Edit</span><span>View</span><span>Insert</span><span>Format</span><span>Data</span></div></div></div>
+    <div style="display:flex;align-items:center;gap:10px;height:30px;border-top:1px solid ${c.grid};border-bottom:1px solid ${c.grid};padding:0 10px;color:${c.dim}"><b style="color:${c.text}">fx</b><span>${esc(rows[sel[0]]?.[sel[1]] ?? "")}</span></div>
+    <table style="border-collapse:collapse;table-layout:fixed;width:100%"><tr><th style="width:46px;background:${c.head};border:1px solid ${c.grid}"></th>${cols.map((_, i) => `<th style="background:${c.head};border:1px solid ${c.grid};height:24px;font-weight:500;color:${c.dim}">${L[i]}</th>`).join("")}</tr>
+    ${[cols, ...rows, ...Array.from({ length: 18 }, () => cols.map(() => ""))].map((r, ri) => `<tr><td style="background:${c.head};border:1px solid ${c.grid};text-align:center;color:${c.dim};height:27px">${ri + 1}</td>${r.map((v, ci) =>
+      `<td style="border:1px solid ${c.grid};padding:0 8px;white-space:nowrap;overflow:hidden;${ri === 0 ? "font-weight:700;" : ""}${typeof v === "number" ? "text-align:right;" : ""}${ri - 1 === sel[0] && ci === sel[1] ? "outline:2px solid #1a73e8;outline-offset:-2px;" : ""}">${typeof v === "number" ? v.toLocaleString("en-IN") : esc(v)}</td>`).join("")}</tr>`).join("")}</table>`;
+  return app;
+}

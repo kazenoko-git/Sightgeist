@@ -40,6 +40,7 @@ LINES = {
     "piano1": ("Can you play the piano?", "en-IN", "nupur_en_kids", ""),
     "piano2": ("Für Elise, please!", "en-IN", "nupur_en_kids", ""),
     "chess":  ("Can you play chess with me? I'll be white.", "en-IN", "kunal_hi_kids", ""),
+    "chess2": ("Hey! My queen!", "en-IN", "kunal_hi_kids", ""),
     "teen1":  ("I've been feeling really low lately. Can I just talk to you?", "en-IN", "rohan_en_recovery", ""),
     "teen2":  ("It's just school, and everything. I feel kind of alone.", "en-IN", "rohan_en_recovery", ""),
     "office": ("Keep an eye on my inbox and tell me if my manager Arjun emails.", "en-IN", "simran_en_customer", ""),
