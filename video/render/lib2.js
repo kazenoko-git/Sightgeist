@@ -157,10 +157,10 @@ Overlay.prototype.vis = function (id, t, a, b = 1e9) {
 };
 
 /* ---------- captions: the line in its own script, the English small underneath ---------- */
-function captions(root, { bottom = 69 } = {}) {
+function captions(root, { bottom = 69, x = W / 2, maxW = 1300 } = {}) {
   // no box: each letter has a soft dark outline and shadow; Sightgeist's lines are orange, people's white
-  const el = h("div", { class: "sg-cap", style: { position: "absolute", left: W / 2 + "px", bottom: bottom + "px", transform: "translateX(-50%)", zIndex: 95,
-    width: "max-content", maxWidth: "1300px", textAlign: "center", pointerEvents: "none" } });
+  const el = h("div", { class: "sg-cap", style: { position: "absolute", left: x + "px", bottom: bottom + "px", transform: "translateX(-50%)", zIndex: 95,
+    width: "max-content", maxWidth: maxW + "px", textAlign: "center", pointerEvents: "none" } });
   const main = h("div", { style: { font: "700 31px/1.3 'Inter', -apple-system, 'Kohinoor Devanagari', 'Tamil Sangam MN', 'Kohinoor Bangla', sans-serif", color: "#fff",
     textShadow: "0 0 2px rgba(0,0,0,.95), 0 0 2px rgba(0,0,0,.95), 0 0 3px rgba(0,0,0,.8), 0 2px 8px rgba(0,0,0,.6)" } });
   const en = h("div", { style: { font: "600 16px/1.3 'Inter', -apple-system, sans-serif", color: "#d6d6dc", marginTop: "3px", letterSpacing: ".01em",

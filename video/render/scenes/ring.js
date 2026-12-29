@@ -40,7 +40,7 @@ scene({
       <line class="hr" x1="50" y1="50" x2="50" y2="28" stroke="#fff" stroke-width="3.4" stroke-linecap="round"/><line class="mn" x1="50" y1="50" x2="50" y2="15" stroke="#ff8a3d" stroke-width="2.2" stroke-linecap="round"/><circle cx="50" cy="50" r="2.6" fill="#fff"/></svg>
       <div class="lbl" style="font:600 34px ${WFONT};color:#fff;margin-top:10px;text-shadow:0 2px 12px rgba(0,0,0,.6)"></div>`;
     root.append(big);
-    cap = captions(root);
+    cap = captions(root, { x: 420, maxW: 760 });
     vignette(root, .3);
   },
   at(t) {
