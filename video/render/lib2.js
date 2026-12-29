@@ -200,8 +200,11 @@ function cam2(t, keys, layers, f = SOFT) {
   for (const [el, d] of layers) {
     const sd = 1 + (s - 1) * d;
     const fx = W / 2 + (cx - W / 2) * d, fy = H / 2 + (cy - H / 2) * d;
+    let tx = W / 2 - fx * sd, ty = H / 2 - fy * sd;
+    // never show past the layer's edges when it's zoomed in
+    if (sd >= 1) { tx = Math.min(0, Math.max(W - W * sd, tx)); ty = Math.min(0, Math.max(H - H * sd, ty)); }
     el.style.transformOrigin = "0 0";
-    el.style.transform = `translate(${W / 2 - fx * sd}px, ${H / 2 - fy * sd}px) scale(${sd})` + (r ? ` rotate(${r * d}deg)` : "");
+    el.style.transform = `translate(${tx}px, ${ty}px) scale(${sd})` + (r ? ` rotate(${r * d}deg)` : "");
   }
   return [s, cx, cy];
 }
@@ -295,7 +298,7 @@ function chrome11({ x = 0, y = 0, w = W, hh = H - 48, tabs = [{ title: "New Tab"
   tool.append(omni);
   tool.append(h("div", { class: "dlbtn", html: `<svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 2v8m-3.5-3.5L8 10l3.5-3.5M3 13h10" fill="none" stroke="currentColor" stroke-width="1.5"/></svg>`, style: { display: "grid", placeItems: "center", width: "30px", height: "30px", borderRadius: "50%" } }));
   tool.append(h("div", { html: `<svg width="4" height="16" viewBox="0 0 4 16"><circle cx="2" cy="2" r="1.5" fill="currentColor"/><circle cx="2" cy="8" r="1.5" fill="currentColor"/><circle cx="2" cy="14" r="1.5" fill="currentColor"/></svg>` }));
-  const body = h("div", { class: "body", style: { flex: 1, position: "relative", overflow: "hidden", background: dark ? "#1f1f1f" : "#fff" } });
+  const body = h("div", { class: "body", style: { flex: "none", height: hh - 85 + "px", position: "relative", overflow: "hidden", background: dark ? "#1f1f1f" : "#fff" } });
   win.append(strip, tool, body);
   Object.assign(win, { body, omni, url: omni.querySelector(".url"), caret: omni.querySelector(".caret"), hint: omni.querySelector(".hint"), tabEls, dl: tool.querySelector(".dlbtn") });
   win.select = (i) => { if (win._sel === i) return; win._sel = i; tabEls.forEach((tb, k) => { tb.style.background = k === i ? c.tab : "transparent"; tb.style.color = k === i ? c.text : c.dim; }); };
