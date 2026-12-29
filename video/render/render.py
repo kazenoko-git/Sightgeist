@@ -7,7 +7,7 @@ build/clips/<scene>.json (its length and audio cues, for mix.py).
 """
 from __future__ import annotations
 
-import argparse, asyncio, functools, http.server, json, subprocess, threading, time
+import argparse, asyncio, functools, http.server, json, os, subprocess, threading, time
 from pathlib import Path
 
 from playwright.async_api import async_playwright
@@ -50,6 +50,7 @@ async def render(browser, port: int, name: str, stills: list[float] | None, qual
             await page.evaluate(f"seek({i / FPS})")
             if i in want:
                 await page.screenshot(path=str(out / f"{name}-{i / FPS:.1f}.jpg"), type="jpeg", quality=85)
+        if os.environ.get("PROBE"): print(await page.evaluate("""() => allAnims().map(a => [a.animationName || a.transitionProperty || '?', Math.round(a.currentTime), a.effect?.getComputedTiming?.().progress, a.effect?.target?.className?.baseVal ?? a.effect?.target?.className])"""))
         await ctx.close()
         print(name, "stills done", errors[:3])
         return

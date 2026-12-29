@@ -46,8 +46,15 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 /* ---------- the clock ---------- */
 const started = new WeakMap();
+const animRoots = [];  // shadow roots and frames whose animations the clock also drives
+function allAnims() {
+  const out = [...document.getAnimations()];
+  for (const r of animRoots) { try { out.push(...(r.getAnimations ? r.getAnimations() : r.contentDocument.getAnimations())); } catch {} }
+  for (const f of document.querySelectorAll("iframe")) { try { out.push(...f.contentDocument.getAnimations()); } catch {} }
+  return out;
+}
 function syncAnims(t) {
-  for (const a of document.getAnimations()) {
+  for (const a of allAnims()) {
     if (!started.has(a)) started.set(a, t);
     a.pause();
     a.currentTime = Math.max(0, (t - started.get(a)) * 1000);
@@ -119,6 +126,7 @@ class Sightgeist {
                                      transformOrigin: "50% 100%", zIndex: 50 });
     if (scale !== 1) this.host.style.transform = `scale(${scale})`;
     this.root = this.host.attachShadow({ mode: "open" });
+    animRoots.push(this.root);
     this.root.innerHTML = `<style>${KIT.css}
       :host { display:block; overflow: visible !important; } .stage { overflow: visible; } .bar { box-shadow: 0 10px 30px rgba(0,0,0,.35); }
       .chat { box-shadow: 0 24px 60px rgba(0,0,0,.45); }</style>${KIT.stage}`;
@@ -222,6 +230,7 @@ class Overlay {
   constructor(parent) {
     this.host = h("div", { style: { position: "absolute", inset: "0", zIndex: 60, pointerEvents: "none" } });
     this.root = this.host.attachShadow({ mode: "open" });
+    animRoots.push(this.root);
     this.root.innerHTML = `<style>${KIT.ocss} #cursor { transition: none !important; } #cursor svg { transition: none !important; }
       :host { position:absolute; inset:0; } #canvas { position:absolute; }</style><main id="canvas"></main>${KIT.cursor}`;
     this.canvas = this.root.querySelector("#canvas");
@@ -468,8 +477,8 @@ function wallpaper(name) {
 
 /* ---------- captions ---------- */
 /** subtitles: [[from, to, text, small?]] */
-function subtitles(root) {
-  const el = h("div", { style: { position: "absolute", left: "50%", bottom: "26px", transform: "translateX(-50%)", zIndex: 95, maxWidth: "1400px", width: "max-content",
+function subtitles(root, { x = W / 2, bottom = 26, max = 1400 } = {}) {
+  const el = h("div", { style: { position: "absolute", left: x + "px", bottom: bottom + "px", transform: "translateX(-50%)", zIndex: 95, maxWidth: max + "px", width: "max-content",
     textAlign: "center", font: "600 24px/1.35 -apple-system, 'Noto Sans', sans-serif", color: "#fff" } });
   const inner = h("span", { style: { background: "rgba(0,0,0,.68)", padding: "6px 16px", borderRadius: "10px", boxDecorationBreak: "clone",
     WebkitBoxDecorationBreak: "clone", lineHeight: "1.6" } });
