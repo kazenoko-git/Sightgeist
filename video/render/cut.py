@@ -97,7 +97,7 @@ def captions(segs, out: Path):
         print(f"wrote {p} ({len(rows)} captions)")
 
 
-def build(edl, out: Path, music=None, vertical=False, clean: Path | None = None):
+def build(edl, out: Path, music=None, vertical=False, clean: Path | None = None, layout=None, caps_bottom=None, size=None):
     starts, t = {}, 0.0
     segs = []
     for scene, a, b in edl:
@@ -110,12 +110,23 @@ def build(edl, out: Path, music=None, vertical=False, clean: Path | None = None)
     total = t
     # ---- picture ----
     vin, vf = [], []
-    src = "clips-nocap" if vertical else "clips"   # the vertical cut draws its own, larger captions
+    src = "clips-nocap" if vertical or layout else "clips"   # these cuts draw their own captions
     for k, (scene, a, b, _) in enumerate(segs):
         vin += ["-i", str(B / src / f"{scene}.mp4")]
-        vf.append(f"[{k}:v]trim=start={a:.3f}:end={b:.3f},setpts=PTS-STARTPTS,fps=30[v{k}]")
+        lay = layout[k] if layout else None   # a per-shot picture filter (render/trailer.py), {i} for its labels
+        vf.append(f"[{k}:v]trim=start={a:.3f}:end={b:.3f},setpts=PTS-STARTPTS,fps=30" + (f",{lay.format(i=f's{k}')}" if lay else "") + f",setsar=1[v{k}]")
     vf.append("".join(f"[v{k}]" for k in range(len(segs))) + f"concat=n={len(segs)}:v=1:a=0[vc]")
-    if vertical:  # 1080x1350: the picture centred, a soft blurred fill above and below
+    if layout:  # captions at the very bottom of the frame, one transparent picture per line (capimg.py)
+        from capimg import render_caps
+        rows = caption_rows(segs)
+        pngs = render_caps(rows, out.with_suffix(".caps"))
+        last = "vc"
+        for i, ((s0, e0, *_), png) in enumerate(zip(rows, pngs)):
+            vin += ["-i", str(png)]
+            vf.append(f"[{last}][{len(segs) + i}:v]overlay=x=(W-w)/2:y=H-h-{caps_bottom or 14}:enable='between(t,{s0:.3f},{e0:.3f})'[cc{i}]")
+            last = f"cc{i}"
+        vf.append(f"[{last}]null[vo]")
+    elif vertical:  # 1080x1350: the picture centred, a soft blurred fill above and below
         vf.append("[vc]split[a][b];[a]scale=1080:-2,boxblur=30:3,eq=brightness=-0.22:saturation=0.8,scale=1080:1350:force_original_aspect_ratio=increase,crop=1080:1350[bg];"
                   "[b]scale=1080:-2[fg];[bg][fg]overlay=0:(H-h)/2[vv0]")
         # captions under the picture, 8% from the bottom edge: one transparent picture per line (capimg.py)
