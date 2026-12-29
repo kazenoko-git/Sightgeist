@@ -434,6 +434,10 @@ function renderShortcuts() {
   modeTitle();
   $("#collapse").title = `Back to the pill (${chatKeys})`;
   $("#stop").title = `Stop (${stopKeys})`;
+  // the tutorial and Get started name the keys too: Ctrl and Alt on Windows, and any the user changed
+  document.querySelectorAll<HTMLElement>("[data-keys]").forEach((el) => {
+    el.textContent = el.dataset.keys === "stop" ? stopKeys : chatKeys;
+  });
 }
 document.addEventListener("click", (e) => {
   const t = (e.target as HTMLElement).closest<HTMLElement>("[data-key], [data-key-reset]");
