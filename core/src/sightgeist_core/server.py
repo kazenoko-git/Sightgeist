@@ -36,6 +36,19 @@ from .sarvam import Sarvam
 from . import vision
 
 log = logging.getLogger("sightgeist")
+
+
+def _plain(e: Exception) -> str:
+    """An error as the user should read it: a refused key says what to do, not raw JSON."""
+    from .sarvam import SarvamError
+    if isinstance(e, SarvamError):
+        if e.status in (401, 403):
+            return "Sarvam refused your API key. Paste a new one in Settings (free at dashboard.sarvam.ai)."
+        if e.status == 429:
+            return "Sarvam is busy or your credit ran out. Try again in a minute, or check dashboard.sarvam.ai."
+        if e.status >= 500:
+            return "Sarvam's servers had a problem. Try again in a moment."
+    return str(e)[:300]
 app = FastAPI(title="Sightgeist core")
 sarvam = Sarvam()
 agent = Agent(sarvam)
@@ -125,7 +138,7 @@ async def ws(socket: WebSocket) -> None:
                 await emit({"type": "status", "state": "idle"})
             except Exception as e:
                 log.exception("turn failed")
-                await emit({"type": "error", "message": str(e)[:300]})
+                await emit({"type": "error", "message": _plain(e)})
                 await emit({"type": "status", "state": "idle"})
         current.append(asyncio.create_task(run()))
 
@@ -392,7 +405,7 @@ async def ws(socket: WebSocket) -> None:
                     asyncio.create_task(heard()) if open_mic else await heard()
             except Exception as e:  # keep the socket alive, tell the UI
                 log.exception("turn failed")
-                await emit({"type": "error", "message": str(e)[:300]})
+                await emit({"type": "error", "message": _plain(e)})
                 await emit({"type": "status", "state": "idle"})
     except WebSocketDisconnect:
         pass
