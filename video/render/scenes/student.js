@@ -5,15 +5,20 @@
  * it answers by voice (turn 3, a call turn: on a call it speaks, it doesn't draw). Then relief. */
 const S1 = SG.student.turns[0], S3 = SG.student.turns[2];
 const Q1 = SG.voices["s-q1"], Q3 = SG.voices["s-q3"], OK = SG.voices["s-ok"];
-const NOTES = [  // out/student/events.json, turn 1's draw events
-  { id: "n1", x: 1170, y: 250, w: 350 }, { id: "n2", x: 1170, y: 370, w: 350 }, { id: "n3", x: 1170, y: 490, w: 350 }, { id: "n4", x: 380, y: 670, w: 760 }];
+// out/student/events.json, turn 1's four notes (their text as drawn). Sightgeist said "next to the
+// page", but its run drew two of them over the text; here they stand in a column in the page's
+// right margin, in order, and the PDF is at 80% so the margin is wide enough
+const NOTES = [{ id: "n1", x: 1148, y: 36, w: 372 }, { id: "n2", x: 1148, y: 206, w: 372 }, { id: "n3", x: 1148, y: 340, w: 372 }, { id: "n4", x: 1148, y: 520, w: 372 }];
 const T = { mic: .35, ask: .6 };
 T.think = T.ask + Q1.dur + .1; T.draw = T.think + .55; T.r1 = T.draw + .15; T.r1end = T.r1 + S1.clips[0].dur;
 T.open = T.r1end + .25; T.call = T.open + .65; T.conn = T.call + .4;
 T.q3 = T.conn + .25; T.think3 = T.q3 + Q3.dur + .1; T.r7 = T.think3 + .35; T.r7end = T.r7 + S3.clips[0].dur;
 T.ok = T.r7end + .25;
 const DUR = T.ok + OK.dur + .5;
-const CX = W / 2 - 210, CY = 40, CW = 420, CH = 600;  // the pill opened upward, clear of the notes
+const CX = 14, CY = 40, CW = 400, CH = 600;  // the chat in the left margin, clear of the page and the notes
+// her words appear on the call screen as she says them, never ahead of her voice
+const QW = Q3.text.split(" ");
+const heard = (t) => QW.slice(0, Math.max(1, Math.ceil(QW.length * p(t, T.q3 + .15, T.q3 + Q3.dur - .1)))).join(" ");
 let L, sg, chat, ov, mouse, cap, tagS, tb, micAt, callAt, pillAt, room;
 
 scene({
@@ -41,6 +46,8 @@ scene({
     tb = taskbar11({ apps: ["taskview", "files", "browser", "notes", "sightgeist"], running: ["browser", "sightgeist"], active: "browser", time: "11:48 PM", weather: "14°C", sky: "Clear" });
     L.append(tb);
     await loaded;
+    frame.contentDocument.querySelector(".pg").style.zoom = .8;
+    frame.contentDocument.querySelector(".tb span:nth-child(3)").textContent = "80%";
     sg = new Sightgeist(L, { x: W / 2 - 220, y: H - 48 - 82 });
     chat = new Sightgeist(L, { x: CX, y: CY, w: CW, h: CH });
     chat.set({ expanded: true, page: "chat" });
@@ -75,16 +82,16 @@ scene({
     chat.only({ expanded: true, calling, talking: speaking, listening, thinking, speak: true });
     const secs = Math.max(0, Math.floor(t - T.call));
     chat.call({ time: `0:${String(secs).padStart(2, "0")}`, state: t < T.conn ? "Connecting…" : speaking ? "Speaking" : listening ? "Listening…" : thinking ? "Thinking…" : "Your turn",
-      caption: t >= T.r7 ? S3.replies[0].split(". ")[0] + "." : t >= T.q3 + .3 ? Q3.text : "", who: t >= T.r7 ? "Sightgeist" : "You" });
+      caption: t >= T.r7 ? S3.replies[0].split(". ")[0] + "." : t >= T.q3 + .15 ? heard(t) : "", who: t >= T.r7 ? "Sightgeist" : "You" });
     chat.host.style.setProperty("--level", listening ? .3 + .4 * Math.abs(Math.sin(t * 10)) : 0);
     const mp = hand(t, [[0, [W / 2 - 180, 420]], [.1, [W / 2 - 180, 420]], [T.mic, micAt], [T.ask + 1.4, micAt], [T.draw + .4, [W / 2 - 40, 380]],
-      [T.open - .1, pillAt], [T.open + .2, pillAt], [T.call, callAt], [T.call + .6, callAt], [DUR, [callAt[0] - 160, callAt[1] - 260]]], 51);
+      [T.open - .1, pillAt], [T.open + .2, pillAt], [T.call, callAt], [T.call + .6, callAt], [DUR, [callAt[0] + 180, callAt[1] - 260]]], 51);
     mouse.at(mp[0], mp[1], clicking(t, [T.mic, T.open, T.call]));
     sg.look(...(on(t, T.think, T.r1end) ? [1300, 400] : [mp[0], mp[1]]));
     chat.look(mp[0], mp[1]);
     // the camera reads the page and the notes, then settles on the call
     cam2(t, [[0, [1.25, W / 2 - 120, 330]], [T.think, [1.12, W / 2, 380]], [T.draw + .3, [1.0, W / 2, H / 2]], [T.r1 + 1.6, [1.0, W / 2, H / 2]], [T.r1end, [1.28, 1340, 420]],
-      [T.open + .4, [1.12, W / 2 + 200, 450]], [T.q3 + 1, [1.08, W / 2 + 100, H / 2]], [T.ok, [1.1, W / 2 + 60, H / 2]], [DUR, [1.16, W / 2 + 60, H / 2 + 10]]], [[L, 1]]);
+      [T.open + .4, [1.02, W / 2, H / 2]], [T.q3 + 1, [1.0, W / 2, H / 2]], [T.ok, [1.0, W / 2, H / 2]], [DUR, [1.05, W / 2, H / 2]]], [[L, 1]]);
     // the call's own lines appear on the call screen; the .srt files still need them
     if (!window.__callCaps) { window.__callCaps = 1; (window.__caps = window.__caps || []).push(
       { a: T.q3 + .3, b: T.r7, text: Q3.text, en: Q3.english || "", sg: false },
