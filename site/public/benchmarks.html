@@ -45,6 +45,8 @@
   .bars .hit { display: contents; cursor: default; }
   .axis { display: grid; grid-template-columns: max-content 1fr max-content; gap: 0 14px; margin-top: 6px; color: var(--faint); font-size: 12px; }
   .axis div:nth-child(2) { display: flex; justify-content: space-between; }
+  /* on a phone the bars are short: 0 and 100 only, or the numbers run together */
+  @media (max-width: 520px) { .axis div:nth-child(2) span:not(:first-child):not(:last-child) { display: none; } }
   .tip { position: fixed; pointer-events: none; background: #0f1014; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13px;
     color: var(--text); box-shadow: 0 8px 24px rgba(0,0,0,.4); z-index: 50; display: none; max-width: 320px; }
   .tip b { display: block; margin-bottom: 4px; }
