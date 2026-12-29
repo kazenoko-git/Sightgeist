@@ -1,22 +1,13 @@
-"""The 30-second cut: (scene, in, out) in each scene's own seconds, from the second cut's scenes.
-Every cut lands where a spoken line has ended or not begun, so no one is cut off mid-sentence."""
+"""The 30-second cut: its own scene (scenes/ad.js, one idea per beat on a clean stage), then the end card."""
 
 SHORT = [
-    ("open", 9.4, 14.0),       # the tiled wall of chat apps, to the music's peak
-    ("silence", 0.7, 2.7),     # black, "what if it just helped?"
-    ("asks", 0.9, 3.9),        # Rohan: "What all can you do?" in Hindi
-    ("asks", 3.9, 5.95),       # Meena, in Tamil
-    ("answers", 7.4, 11.8),    # Sightgeist brings his Docs window forward: "Yes, of course, your ... is open."
-    ("piano", 10.0, 12.6),     # Winter on the piano page, the notes rising
-    ("chess", 12.6, 14.6),     # ...Nxh5, "Hey, my queen!"
-    ("ring", 4.4, 8.3),        # Sightgeist calls: "Reminder. Call the client"
-    ("end", 0.3, 5.6),         # the end card
+    ("ad", None, None),
+    ("end", 0.3, 5.0),
 ]
-W1, W2 = "music/w1-allegro-non-molto.wav", "music/w2-largo.wav"
+W1 = "music/w1-allegro-non-molto.wav"
 SHORT_MUSIC = [
-    # the crescendo's last seconds, cut on its peak (as in the full cut)
-    dict(file=W1, src=56.45 + 9.4, at=("open", 0), to=("open", "end"), gain=-7, fadein=.3, fadeout=.02, duck=False),
-    dict(file=W2, src=0.0, at=("asks", 0.0), to=("answers", "end"), gain=-12, fadein=1.0, fadeout=.4),
-    # the piano scene plays its own Winter; then the 1st movement's last drive to its final chord on the end card
-    dict(file=W1, src=197.0, at=("chess", 0.0), to=("end", "end"), gain=-12, fadein=.3, fadeout=1.0),
+    # Winter's opening pulse under the beats, building
+    dict(file=W1, src=0.0, at=("ad", 0.0), to=("ad", "end"), gain=-13, fadein=.4, fadeout=.6),
+    # the final chord on the end card (the 1st movement's last bars, ending at 207.2 s)
+    dict(file=W1, src=202.4, at=("end", 0.0), to=("end", "end"), gain=-9, fadein=.1, fadeout=.6, duck=False),
 ]
