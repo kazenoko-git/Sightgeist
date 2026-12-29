@@ -457,7 +457,8 @@ window.addEventListener("keydown", async (e) => {
   if (!acc) return;  // only modifiers so far
   const id = recording;
   if (!/^(Command|Control|Alt)\+/.test(acc) && !/^F\d+$/.test(e.code)) {
-    $("#shortcut-msg").textContent = "Use ⌘, ⌃ or ⌥ with a key (or an F key), so it doesn't get in the way of typing.";
+    $("#shortcut-msg").textContent = isMac ? "Use ⌘, ⌃ or ⌥ with a key (or an F key), so it doesn't get in the way of typing."
+      : "Use Ctrl or Alt with a key (or an F key), so it doesn't get in the way of typing.";
     return;
   }
   recording = null;
