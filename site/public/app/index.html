@@ -282,7 +282,13 @@ async function send(text) {
     if (r.messages) r.messages.forEach(add);
     else add({ id: last + 0.001, role: "assistant", text: r.error || "Something went wrong.", meta: {} });
   } catch {
-    dots.textContent = "Couldn't reach Sightgeist. Check your internet and try again.";
+    if (!token) { busy = false; return; }  // signed out: the sign-in screen is up
+    // Put the message back in the box (pictures too), so trying again is one tap.
+    tmp.remove();
+    dots.textContent = "Couldn't reach Sightgeist. Check your internet and send it again.";
+    setTimeout(() => dots.remove(), 6000);
+    if (!$("text").value) { $("text").value = text; grow(); }
+    if (!pictures.length && images.length) { pictures = images; addPictures([]); }
   }
   busy = false;
   toBottom();
