@@ -243,6 +243,7 @@ function renderSettings(s: Settings) {
   ($("#speak-toggle") as HTMLInputElement).checked = speaking();
   ($("#proactive-toggle") as HTMLInputElement).checked = s.proactive !== false;
   ($("#offers-toggle") as HTMLInputElement).checked = (s as any).offers !== false;
+  ($("#background-pick") as HTMLSelectElement).value = (s as any).background || "auto";
   const perm = (label: string, ok: boolean | null, how: string) =>
     `<div class="item"><span class="grow">${label}<div class="sub">${ok ? "Granted" : how}</div></span>` +
     `<span class="${ok ? "ok" : "bad"}">${ok ? "✓" : "✕"}</span></div>`;
@@ -334,6 +335,7 @@ $("#key-save").addEventListener("click", () => {
 });
 ($("#key-input") as HTMLInputElement).addEventListener("keydown", (e) => { if (e.key === "Enter") $("#key-save").click(); });
 $("#offers-toggle").addEventListener("change", (e) => send({ type: "set_offers", on: (e.target as HTMLInputElement).checked }));
+$("#background-pick").addEventListener("change", (e) => send({ type: "set_background", where: (e.target as HTMLSelectElement).value }));
 $("#speak-toggle").addEventListener("change", (e) => setSpeaking((e.target as HTMLInputElement).checked));
 $("#proactive-toggle").addEventListener("change", (e) => send({ type: "set_proactive", on: (e.target as HTMLInputElement).checked }));
 $("#proactive-now").addEventListener("click", () => { showPage("chat"); send({ type: "proactive_now" }); });
