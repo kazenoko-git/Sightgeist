@@ -1,0 +1,24 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>hi, sightgeist.</title>
+<style>
+@font-face {font-family:Inter;src:url(/video/build/fonts/Inter-Variable.ttf)}
+body {margin:0;height:100vh;display:grid;place-items:center;background:#181b38;color:#f2f2f5}
+.voice-ghost {display:grid;justify-items:center;gap:20px}
+.ghost-mark {display:block;width:540px}
+.status {display:flex;align-items:center;gap:22px;font:500 61px/1 Inter;letter-spacing:-2px;
+  border:3px solid #484b65;border-radius:90px;padding:25px 46px;background:#20233f}
+.dot {width:24px;height:24px;border-radius:50%;background:#74db99}
+@media (orientation:portrait) { .ghost-mark {width:592px} }
+</style>
+<script src="lib.js"></script>
+<body>
+<script>
+async function compose() {
+  await loadKit();
+  document.body.insertAdjacentHTML("beforeend",GHOST_HTML(KIT.mark));
+  document.querySelector(".exit").remove();
+  document.querySelector(".what").textContent="Listening";
+  await document.fonts.ready;
+}
+</script>
