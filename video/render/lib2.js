@@ -157,18 +157,24 @@ Overlay.prototype.vis = function (id, t, a, b = 1e9) {
 };
 
 /* ---------- captions: the line in its own script, the English small underneath ---------- */
-function captions(root, { bottom = 34 } = {}) {
-  const el = h("div", { style: { position: "absolute", left: W / 2 + "px", bottom: bottom + "px", transform: "translateX(-50%)", zIndex: 95,
+function captions(root, { bottom = 69 } = {}) {
+  // no box: each letter has a soft dark outline and shadow; Sightgeist's lines are orange, people's white
+  const el = h("div", { class: "sg-cap", style: { position: "absolute", left: W / 2 + "px", bottom: bottom + "px", transform: "translateX(-50%)", zIndex: 95,
     width: "max-content", maxWidth: "1300px", textAlign: "center", pointerEvents: "none" } });
-  const box = h("div", { style: { display: "inline-block", background: "rgba(8,8,12,.74)", backdropFilter: "blur(8px)", borderRadius: "14px", padding: "8px 22px 9px" } });
-  const main = h("div", { style: { font: "600 30px/1.32 'Inter', -apple-system, 'Kohinoor Devanagari', 'Tamil Sangam MN', 'Kohinoor Bangla', sans-serif", color: "#fff" } });
-  const en = h("div", { style: { font: "500 15px/1.3 'Inter', -apple-system, sans-serif", color: "rgba(255,255,255,.66)", marginTop: "3px", letterSpacing: ".01em" } });
-  box.append(main, en); el.append(box); root.append(el);
+  const main = h("div", { style: { font: "700 31px/1.3 'Inter', -apple-system, 'Kohinoor Devanagari', 'Tamil Sangam MN', 'Kohinoor Bangla', sans-serif", color: "#fff",
+    textShadow: "0 0 2px rgba(0,0,0,.95), 0 0 2px rgba(0,0,0,.95), 0 0 3px rgba(0,0,0,.8), 0 2px 8px rgba(0,0,0,.6)" } });
+  const en = h("div", { style: { font: "600 16px/1.3 'Inter', -apple-system, sans-serif", color: "#d6d6dc", marginTop: "3px", letterSpacing: ".01em",
+    textShadow: "0 0 2px rgba(0,0,0,.95), 0 0 2px rgba(0,0,0,.9), 0 2px 6px rgba(0,0,0,.6)" } });
+  el.append(main, en); root.append(el);
+  const log = (window.__caps = window.__caps || []);
+  let logged = false;
   return (t, list) => {
+    if (!logged) { logged = true; for (const c of list) log.push({ a: c[0], b: c[1], text: c[2], en: c[3] || "", sg: c[4] === "sg" }); }
     const s = list.find(([a, b]) => t >= a && t < b);
     el.style.opacity = s ? Math.min(1, p(t, s[0], s[0] + .12), 1 - p(t, s[1] - .15, s[1])) : 0;
     if (!s) return;
     if (main.textContent !== s[2]) main.textContent = s[2];
+    main.style.color = s[4] === "sg" ? "#ffa463" : "#fff";
     const e = s[3] || "";
     if (en.textContent !== e) en.textContent = e;
     en.style.display = e ? "" : "none";

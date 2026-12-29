@@ -14,6 +14,6 @@ for i, (scene, t) in enumerate(TILES):
     dur = json.loads((B / "clips" / f"{scene}.json").read_text())["dur"]
     at = min(dur - .04, t if t >= 0 else dur + t)
     q = ["-q:v", "3"] if i != 5 else ["-q:v", "2"]
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{at:.3f}", "-i", str(B / "clips" / f"{scene}.mp4"), "-frames:v", "1",
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-ss", f"{at:.3f}", "-i", str((B / "clips-nocap" if (B / "clips-nocap" / f"{scene}.mp4").exists() else B / "clips") / f"{scene}.mp4"), "-frames:v", "1",
                     *(["-vf", "scale=1280:-2"] if i != 5 else []), *q, str(out / f"{i}.jpg")], check=True)
 print("tiles in", out)

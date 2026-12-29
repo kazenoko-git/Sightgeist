@@ -28,7 +28,7 @@ def serve() -> int:
     return srv.server_address[1]
 
 
-async def render(browser, port: int, name: str, stills: list[float] | None, quality: int):
+async def render(browser, port: int, name: str, stills: list[float] | None, quality: int, nocap: bool = False):
     ctx = await browser.new_context(viewport={"width": 1536, "height": 864}, device_scale_factor=1.25)
     page = await ctx.new_page()
     errors = []
@@ -36,9 +36,11 @@ async def render(browser, port: int, name: str, stills: list[float] | None, qual
     page.on("console", lambda m: m.type == "error" and errors.append(m.text))
     await page.goto(f"http://127.0.0.1:{port}/video/render/player.html?scene={name}")
     info = await page.evaluate("init()")
+    if nocap:  # the clean picture for YouTube: captions go in as .srt files instead
+        await page.evaluate("document.body.classList.add('nocap')")
     if errors:
         print(name, "errors:", errors[:5])
-    clips = V / "build" / "clips"
+    clips = V / "build" / ("clips-nocap" if nocap else "clips")
     clips.mkdir(parents=True, exist_ok=True)
     (clips / f"{name}.json").write_text(json.dumps(info, ensure_ascii=False, indent=1))
     if stills is not None:
@@ -65,6 +67,8 @@ async def render(browser, port: int, name: str, stills: list[float] | None, qual
         if i % 150 == 0:
             print(f"{name}: {i}/{n} frames, {time.time() - t0:.0f}s", flush=True)
     ff.stdin.close()
+    # every caption the scene showed, in its own seconds, for the .srt files (render/cut.py)
+    (clips / f"{name}.caps.json").write_text(json.dumps(await page.evaluate("window.__caps || []"), ensure_ascii=False, indent=1))
     ff.wait()
     await ctx.close()
     print(f"{name}: done, {n} frames in {time.time() - t0:.0f}s", errors[:3], flush=True)
@@ -76,6 +80,7 @@ async def main():
     ap.add_argument("--still", default=None)
     ap.add_argument("--quality", type=int, default=93)
     ap.add_argument("--jobs", type=int, default=3)
+    ap.add_argument("--nocap", action="store_true", help="render without burned-in captions, into build/clips-nocap")
     a = ap.parse_args()
     stills = [float(x) for x in a.still.split(",")] if a.still else None
     port = serve()
@@ -84,7 +89,7 @@ async def main():
         sem = asyncio.Semaphore(a.jobs)
         async def one(s):
             async with sem:
-                await render(browser, port, s, stills, a.quality)
+                await render(browser, port, s, stills, a.quality, a.nocap)
         await asyncio.gather(*(one(s) for s in a.scenes))
         await browser.close()
 
