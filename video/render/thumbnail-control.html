@@ -1,0 +1,88 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>hi, sightgeist. — computer control</title>
+<style>
+@font-face {font-family:Inter;src:url(/video/build/fonts/Inter-Variable.ttf)}
+* {margin:0;box-sizing:border-box}
+body {height:100vh;width:100vw;overflow:hidden;font:500 44px Inter;color:#fffaf3;background:#161936}
+section {display:none}
+.click #click,.desktop #desktop,.piano #piano {display:block}
+figure,h1,header,aside {position:absolute}
+header {left:92px;top:59px;font:400 76px Georgia;letter-spacing:-3px;z-index:10}
+header i {color:#ffae77}
+h1 {font-size:176px;line-height:.97;font-weight:845;letter-spacing:-8px}
+b {color:#ff9b50}
+.click {background:radial-gradient(ellipse at 70% 35%,#4b4fa0,transparent 70%),#14152d}
+#click h1 {left:84px;top:255px;text-shadow:0 15px 36px #0c0c2288}
+#window {left:939px;top:202px;width:1160px;height:896px;background:#222;border-radius:34px;overflow:hidden;
+ transform:rotate(-6deg);box-shadow:0 0 0 6px #ffffff5c,0 30px 110px #0a0b1b90}
+#window:before,#window:after {content:"";position:absolute;width:100%;height:100%}
+#window:before {background:url(/video/build/trailer/covers/tab.jpg) 0 0/3670px auto no-repeat}
+#window:after {top:203px;background:url(/video/build/trailer/covers/sales.jpg) -158px -157px/1560px auto}
+#target {position:absolute;left:345px;top:86px;width:44px;height:44px;border-radius:50%;box-shadow:0 0 0 9px #ff943e,0 0 0 27px #ff973e44;z-index:1}
+#ghostcursor {position:absolute;left:343px;top:90px;width:166px;z-index:2;filter:drop-shadow(0 8px 6px #0006)}
+#ghostcursor svg {overflow:visible}
+#ghostcursor .body {fill:#171723;stroke:white;stroke-width:.8}
+.phone header {left:62px;top:112px}
+.phone #click h1 {left:55px;top:266px;font-size:166px}
+.phone #window {left:85px;top:1219px;transform:rotate(-5deg) scale(.91);transform-origin:left top}
+.desktop {background:radial-gradient(ellipse at 76% 34%,#276058,transparent 51%),#0a1620}
+#desktop h1 {left:86px;top:200px;font-size:151px;letter-spacing:-5px}
+#desktop em {font:italic 400 197px/.94 Georgia;color:#92ffcf;letter-spacing:-10px}
+#desktop figure {border-radius:27px;border:5px solid #ffffff6e;box-shadow:0 24px 68px #0009;width:754px;height:595px;top:686px;background-repeat:no-repeat}
+#desktop .move {left:-56px;transform:rotate(-10deg);background:url(/video/build/trailer/covers/drag.jpg) -654px -187px/2240px auto}
+#desktop .keys {left:1230px;transform:rotate(10deg);background:url(/video/build/trailer/covers/active.jpg) 58% 100%/1370px auto}
+#desktop .doc {left:554px;top:660px;width:812px;transform:rotate(-2deg);background:url(/video/build/trailer/covers/sales.jpg) -58px -50px/924px auto}
+.phone #desktop h1 {left:56px;top:260px;font-size:121px}
+.phone #desktop em {font-size:172px}
+.phone #desktop .move {left:-116px;top:1170px;transform:rotate(-9deg) scale(.85)}
+.phone #desktop .keys {left:509px;top:1204px;transform:rotate(8deg) scale(.89)}
+.phone #desktop .doc {left:143px;top:1538px;transform:rotate(-3deg) scale(.94)}
+.piano {background:radial-gradient(ellipse at 25% 75%,#612b29,transparent 61%),#17141b}
+#piano h1 {top:219px;left:83px;font-size:174px}
+#piano figure {width:2200px;height:700px;top:518px;left:-95px;transform:rotate(-4deg);
+ background:url(/video/build/trailer/covers/active.jpg) center 85%/3160px auto;
+ mask-image:linear-gradient(transparent,#000 39%);z-index:-1}
+#piano h1 i {font:italic 400 190px/.98 Georgia;color:#ff9a55}
+.phone #piano h1 {top:246px;left:56px;font-size:151px}
+.phone #piano h1 i {font-size:170px}
+.phone #piano figure {top:1002px;left:-560px;height:940px;background-size:3990px auto;background-position:center 79%}
+</style>
+<script src="lib.js"></script>
+<header><i>hi,</i> sightgeist.</header>
+<section id="click">
+<figure id="window"><div id="target"></div><div id="ghostcursor"></div></figure>
+<h1>I spoke.<br><b>AI clicked.</b></h1>
+</section>
+<section id="desktop">
+<h1>Control your PC<br><em>by voice.</em></h1>
+<figure class="move"></figure><figure class="keys"></figure><figure class="doc"></figure>
+</section>
+<section id="piano">
+<h1>AI played<br><i>my piano.</i></h1>
+<figure></figure>
+</section>
+<script>
+async function compose({w,h:height,design}){
+  const phone=w<height;
+  document.body.className=design+(phone?" phone":"");
+  await loadKit();
+  const pointer=document.querySelector("#ghostcursor");
+  pointer.innerHTML=KIT.cursor;
+  pointer.firstElementChild.hidden=false;
+  const positions={
+    click:phone?[500,875,3.95]:[455,826,3.42],
+    desktop:phone?[538,854,4.8]:[1505,336,4.4],
+    piano:phone?[543,987,5.27]:[1447,367,4.87],
+  };
+  const [x,y,z]=positions[design];
+  // Use the floating mode's actual status, glow and app artwork.
+  const sg=new Sightgeist(document.body,{x:x-90,y:y-62,w:180,h:124});
+  sg.only({ghost:true,openmic:true,listening:true});
+  sg.ghostStatus("Listening");
+  Object.assign(sg.host.style,{transformOrigin:"center",transform:`scale(${z})`});
+  await document.fonts.ready;
+  syncAnims(0);
+  sg.look(design==="click"?w:0,design==="click"&&!phone?0:height);
+}
+</script>
