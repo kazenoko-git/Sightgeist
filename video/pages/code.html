@@ -1,0 +1,18 @@
+<!doctype html><html><head><meta charset="utf-8"><title>portfolio - Code Editor</title>
+<style>body{margin:0;background:#1e1e1e;color:#d4d4d4;font:13px/1.55 Menlo,monospace;display:grid;grid-template-columns:220px 1fr;grid-template-rows:1fr 260px;height:100vh}
+.side{grid-row:1/3;background:#252526;padding:12px;color:#ccc}.side div{padding:2px 8px}.ed{padding:14px 20px;overflow:hidden}
+.term{background:#181818;border-top:1px solid #333;padding:10px 16px;white-space:pre}.k{color:#569cd6}.s{color:#ce9178}.r{color:#f48771}</style></head><body>
+<div class="side"><b>PORTFOLIO</b><div>index.html</div><div>style.css</div><div>script.js</div><div>package.json</div><div>vite.config.js</div></div>
+<div class="ed"><div><span class="k">import</span> { defineConfig } <span class="k">from</span> <span class="s">'vite'</span></div><div><span class="k">export default</span> defineConfig({</div><div>&nbsp;&nbsp;build: { outDir: <span class="s">'build'</span> },</div><div>})</div></div>
+<div class="term">Terminal
+$ npm run deploy
+
+> portfolio@1.0.0 deploy
+> npm run build && npx wrangler pages deploy dist
+
+vite v8.4.6 building for production...
+✓ 14 modules transformed.
+build/index.html   0.46 kB
+<span class="r">✘ [ERROR] The directory specified by the "dist" argument does not exist:
+  /Users/meena/portfolio/dist</span>
+$ </div></body></html>
