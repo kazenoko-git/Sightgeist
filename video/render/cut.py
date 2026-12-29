@@ -26,7 +26,6 @@ FULL = [
     ("ring", None, None),
     ("student", None, None),
     ("outro", None, None),
-    ("end", None, None),
 ]
 # The soundtrack: Vivaldi's Winter for string quartet (music/, Pixabay licence). Each entry plays
 # `src` seconds of a movement from a point in the edit: (scene, offset) where offset is seconds
@@ -37,16 +36,18 @@ MUSIC = {"full": [
     # the overwhelm: the 1st movement's quiet solo stretch, then its crescendo to the tutti at 70.4 s;
     # the hard cut to silence lands on the peak. In at once: the hook is the first frame
     dict(file=W1, src=56.45, at=("open", 0), to=("open", "end"), gain=-7, fadein=.25, fadeout=.02, duck=False),
-    # Sightgeist's own piano plays Winter; the quartet takes over from it, then the cut to black
-    dict(file=W1, src=0.0, at=("conduct", "piano+3.2"), to=("conduct", "end"), gain=-11, fadein=2.6, fadeout=.5, duck=False),
+    # Sightgeist's own piano plays Winter at 0.6x; on its bar 4 downbeat (plan 8.571 s, where the fourth
+    # voice comes in) the quartet takes the same bar of its recording (10.047 s; chroma and onset matched,
+    # render/scenes/conduct.js HAND), sped to the piano's tempo, and carries on under the door into Rohan's room
+    dict(file=W1, src=10.047 - .6 * 1.15, at=("conduct", "piano+7.971"), to=("home", 1.3), gain=-10, fadein=.6, fadeout=1.3, duck=False, tempo=1.15),
     # Rohan, the discovery and every answer: the Largo
-    dict(file=W2, src=0.0, at=("home", 2.7), to=("answers", "end"), gain=-10, fadein=3.0, fadeout=1.4),
+    dict(file=W2, src=0.0, at=("home", 3.2), to=("answers", "end"), gain=-10, fadein=3.0, fadeout=1.4),
     # chess: the 1st movement's opening again, low
-    dict(file=W1, src=3.0, at=("chess", 0.0), to=("chess", "end"), gain=-14, fadein=1.0, fadeout=.6),
+    dict(file=W1, src=3.0, at=("chess", 0.0), to=("ring", "end"), gain=-14, fadein=1.0, fadeout=1.6),
     # the night before the exam: the Largo again, low
-    dict(file=W2, src=62.0, at=("student", 0.0), to=("student", "end"), gain=-14, fadein=2.0, fadeout=.8),
+    dict(file=W2, src=62.0, at=("ring", "end-1.2"), to=("student", "end"), gain=-14, fadein=2.4, fadeout=.8),
     # the ending: the 1st movement's last drive (from its phrase start at 192.25 s) to its final chord on the end card
-    dict(file=W1, src=192.25, at=("outro", 0.0), to=("end", "end"), gain=-8, fadein=.05, fadeout=1.2, duck=False),
+    dict(file=W1, src=192.25, at=("outro", 0.0), to=("outro", "end"), gain=-8, fadein=.05, fadeout=1.2, duck=False),
 ]}
 
 
@@ -157,12 +158,14 @@ def build(edl, out: Path, music=None, vertical=False, clean: Path | None = None)
     for m in (music or []):
         fa, fb = when(*m["at"]), when(*m["to"])
         cues.append({"file": path(m["file"]), "start": fa, "off": m["src"], "len": fb - fa, "gain": m["gain"], "fadein": m.get("fadein", .5),
-                     "fadeout": m.get("fadeout", 1.0), "music": True, "duck": m.get("duck", True)})
+                     "fadeout": m.get("fadeout", 1.0), "music": True, "duck": m.get("duck", True), "tempo": m.get("tempo")})
     for k, c in enumerate(cues):
         ain += ["-i", str(c["file"])]
         pan = c.get("pan", 0)
         l, r = min(1, 1 - pan), min(1, 1 + pan)
-        chain = (f"[{n + k}:a]aformat=sample_rates=48000:channel_layouts=stereo,atrim=start={c['off']:.3f}:duration={c['len']:.3f},"
+        tp = c.get("tempo") or 1.0   # a pitch-kept speed-up: `len` seconds of output take len*tempo of the source
+        chain = (f"[{n + k}:a]aformat=sample_rates=48000:channel_layouts=stereo,atrim=start={c['off']:.3f}:duration={c['len'] * tp:.3f},"
+                 + (f"asetpts=PTS-STARTPTS,atempo={tp:.4f}," if tp != 1.0 else "") +
                  f"asetpts=PTS-STARTPTS,volume={c.get('gain', 0)}dB,pan=stereo|c0={l:.2f}*c0|c1={r:.2f}*c1")
         if c.get("fadein"): chain += f",afade=t=in:d={c['fadein']}"
         fo = c.get("fadeout", 0.015)

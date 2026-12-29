@@ -6,7 +6,7 @@ import json, subprocess
 from pathlib import Path
 
 B = Path(__file__).resolve().parent.parent / "build"
-TILES = [("asks", 2.5), ("answers", 17.0), ("answers", 22.5), ("answers", 25.0), ("conduct", 15.0), ("student", -0.04),
+TILES = [("asks", 2.5), ("answers", 17.0), ("answers", 22.5), ("answers", 25.0), ("conduct", 13.0), ("student", -0.04),
          ("chess", 11.0), ("ring", 6.5), ("answers", 9.6), ("discover", 4.0), ("home", 6.5), ("answers", 33.0)]
 out = B / "tiles"
 out.mkdir(exist_ok=True)
