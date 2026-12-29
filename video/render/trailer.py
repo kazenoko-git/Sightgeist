@@ -100,6 +100,19 @@ def wall(vert: bool):
     print("wrote", out)
 
 
+def note_png(out: Path):
+    """The intro's "*Heavily dramatised." as a small transparent picture, as the intro draws it (scenes/open.js)."""
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+    f = ImageFont.truetype(str(B / "fonts" / "Inter-Variable.ttf"), 26)
+    f.set_variation_by_axes([500])
+    im = Image.new("RGBA", (360, 50), (0, 0, 0, 0))
+    sh = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    ImageDraw.Draw(sh).text((6, 10), "*Heavily dramatised.", font=f, fill=(0, 0, 0, 230))
+    im = Image.alpha_composite(im, sh.filter(ImageFilter.GaussianBlur(3)))
+    ImageDraw.Draw(im).text((6, 8), "*Heavily dramatised.", font=f, fill=(200, 200, 208, 205))
+    im.save(out)
+
+
 def vlayout(spec):
     """A landscape shot recomposed for 9:16: cropped onto its action, enlarged to the full width, over a blurred fill."""
     if spec is None:
@@ -120,4 +133,14 @@ if __name__ == "__main__":
         build(edl, B / "sightgeist-trailer-30s.mp4", MUSIC, layout=[None] * len(EDL), caps_bottom=14)
         vedl = [(s + "_v" if s in ("wall", "tcard") else s, a, b) for s, a, b, _ in EDL]
         vmusic = [{**m, "at": (m["at"][0] + ("_v" if m["at"][0] == "tcard" else ""), m["at"][1]), "to": (m["to"][0] + ("_v" if m["to"][0] == "tcard" else ""), m["to"][1])} for m in MUSIC]
-        build(vedl, B / "sightgeist-trailer-30s-vertical.mp4", vmusic, layout=[vlayout(v) for *_, v in EDL], caps_bottom=60, size=(1080, 1920))
+        vout = B / "sightgeist-trailer-30s-vertical.mp4"
+        build(vedl, vout, vmusic, layout=[vlayout(v) for *_, v in EDL], caps_bottom=60, size=(1080, 1920))
+        # the intro's "*Heavily dramatised." sits in a corner the vertical crop leaves out: put it back, for the intro only
+        intro = sum(b - a for s, a, b, _ in EDL if s == "open")
+        tmp = vout.with_suffix(".tmp.mp4")
+        png = TR / "dramatised.png"
+        note_png(png)
+        ff("-i", str(vout), "-i", str(png), "-filter_complex", f"[0:v][1:v]overlay=x=34:y=H-h-26:enable='lt(t,{intro:.2f})'[v]", "-map", "[v]", "-map", "0:a",
+           "-c:v", "libx264", "-crf", "18", "-preset", "medium", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-c:a", "copy", str(tmp))
+        tmp.replace(vout)
+        print("added the intro's note to", vout)
