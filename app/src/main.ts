@@ -155,7 +155,7 @@ async function expand() {
   body.dataset.jump = "";
   await frames(1);
   body.dataset.expanded = "";
-  input.placeholder = "Message Sightgeist";
+  input.placeholder = needKey ? "Paste your Sarvam API key" : "Message Sightgeist";  // until a key is in, what's typed is the key
   modeTitle();
   // The tutorial isn't finished: always come back to it, however narrow the window.
   const touring = localStorage.getItem("tour") !== "done" && body.dataset.page === "tour";
@@ -189,7 +189,7 @@ async function collapse() {
   stage.getAnimations().forEach((a) => a.cancel());
   delete body.dataset.leaving;
   delete body.dataset.expanded;
-  input.placeholder = "Control computer";
+  input.placeholder = needKey ? "Paste your Sarvam API key" : "Control computer";
   modeTitle();
   await win.setMinSize(null);
   await win.setResizable(false);
