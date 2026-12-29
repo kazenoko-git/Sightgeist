@@ -9,6 +9,8 @@ const SARVAM = "https://api.sarvam.ai/v2/chat/completions";
 const MODEL = "deepseekv4.1-flash-1214";
 const ROUNDS = 8;          // tool rounds before it must answer
 const MAX_AGE = 15 * 60e3; // a job not done in 15 minutes has failed
+const PER_ROUND = 4;       // tool calls run at once; a Worker can only fetch so much
+const PAGE_BYTES = 1e6;    // of a page read before the rest is dropped
 
 const INSTRUCTIONS = `You are Sightgeist's background worker. The user's desktop assistant handed you a job
 that doesn't need their screen. Do it completely on your own: use web_search for anything current and
@@ -35,21 +37,50 @@ export async function getJob(env, user, id) {
     .bind(id, user.id).first();
 }
 
-async function chat(key, messages) {
-  const r = await fetch(SARVAM, { method: "POST", headers: { "content-type": "application/json", "api-subscription-key": key },
-    body: JSON.stringify({ model: MODEL, messages, tools: TOOLS, tool_choice: "auto", max_tokens: 2500 }) });
-  if (!r.ok) throw new Error(`Sarvam ${r.status}: ${(await r.text()).slice(0, 200)}`);
-  return (await r.json()).choices[0].message;
+async function chat(key, messages, answerNow, wait) {
+  const body = JSON.stringify({ model: MODEL, messages, tools: TOOLS, tool_choice: answerNow ? "none" : "auto", max_tokens: 2500 });
+  for (let go = 0; ; go++) {
+    const r = await fetch(SARVAM, { method: "POST", headers: { "content-type": "application/json", "api-subscription-key": key },
+      body, signal: AbortSignal.timeout(120000) });
+    if (r.ok) {
+      const msg = (await r.json()).choices?.[0]?.message;
+      if (!msg) throw new Error("Sarvam sent no answer");
+      return msg;
+    }
+    const detail = (await r.text()).slice(0, 200);
+    if (go >= 2 || (r.status !== 429 && r.status < 500)) throw new Error(`Sarvam ${r.status}: ${detail}`);
+    await new Promise((done) => setTimeout(done, wait * (go + 1)));  // busy: a little later
+  }
 }
 
 async function webSearch(env, query) {
   if (!env.EXA_KEY) return "Web search isn't set up on the server: answer from what you know and say it may be out of date.";
-  const r = await fetch("https://api.exa.ai/search", { method: "POST",
-    headers: { "content-type": "application/json", "x-api-key": env.EXA_KEY },
-    body: JSON.stringify({ query, type: "auto", numResults: 5, contents: { text: { maxCharacters: 1500 } } }) });
-  if (!r.ok) return `search failed (${r.status})`;
-  const d = await r.json();
+  let d;
+  try {
+    const r = await fetch("https://api.exa.ai/search", { method: "POST",
+      headers: { "content-type": "application/json", "x-api-key": env.EXA_KEY }, signal: AbortSignal.timeout(20000),
+      body: JSON.stringify({ query, type: "auto", numResults: 5, contents: { text: { maxCharacters: 1500 } } }) });
+    if (!r.ok) return `search failed (${r.status})`;
+    d = await r.json();
+  } catch (e) {
+    return `search failed: ${e.message}`;
+  }
   return (d.results || []).map((x) => `${x.title}\n${x.url}\n${(x.text || "").slice(0, 1500)}`).join("\n\n") || "no results";
+}
+
+// The start of a page as text: a 50 MB one would run the Worker out of memory and CPU.
+async function firstBytes(r) {
+  if (!r.body) return "";
+  const reader = r.body.getReader(), decoder = new TextDecoder();
+  let text = "", size = 0;
+  while (size < PAGE_BYTES) {
+    const { done, value } = await reader.read();
+    if (done) return text + decoder.decode();
+    size += value.length;
+    text += decoder.decode(value, { stream: true });
+  }
+  await reader.cancel();
+  return text;
 }
 
 async function readPage(url) {
@@ -57,8 +88,10 @@ async function readPage(url) {
   try {
     const r = await fetch(url, { headers: { "user-agent": "Mozilla/5.0 (Sightgeist background worker)" },
       signal: AbortSignal.timeout(15000) });
-    const html = await r.text();
-    const text = html.replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ")
+    const type = r.headers.get("content-type") || "";
+    if (type && !/text|html|json|xml/i.test(type)) return `couldn't read it: it's a ${type.split(";")[0]} file`;
+    const html = await firstBytes(r);
+    const text = html.replace(/<(script|style|noscript)\b[\s\S]*?(<\/\1>|$)/gi, " ").replace(/<[^<>]*>/g, " ")
       .replace(/&nbsp;/g, " ").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
     return text.slice(0, 8000) || "the page had no readable text";
   } catch (e) {
@@ -66,24 +99,28 @@ async function readPage(url) {
   }
 }
 
-async function run(env, job) {
+async function useTool(env, job, call) {
+  let a = {};
+  try { a = JSON.parse(call.function?.arguments || "{}") || {}; } catch {}
+  if (call.function?.name === "web_search") return webSearch(env, String(a.query || job.title));
+  if (call.function?.name === "read_page") return readPage(String(a.url || ""));
+  return "unknown tool";
+}
+
+export async function run(env, job, wait = 3000) {
   const user = await env.DB.prepare("SELECT * FROM users WHERE id = ?").bind(job.user_id).first();
   const key = user && await sarvamKey(env, user);
   if (!key) throw new Error("no Sarvam key on the account");
   const messages = [{ role: "system", content: INSTRUCTIONS }, { role: "user", content: job.task }];
   for (let i = 0; i <= ROUNDS; i++) {
     if (i === ROUNDS) messages.push({ role: "user", content: "(system) Out of steps: write the answer now from what you have." });
-    const msg = await chat(key, messages);
-    const calls = i < ROUNDS ? msg.tool_calls || [] : [];
+    const msg = await chat(key, messages, i === ROUNDS, wait);
+    // Every call needs an id to be answered by, or the next request is refused.
+    const calls = i < ROUNDS ? (msg.tool_calls || []).map((c, n) => ({ ...c, type: "function", id: c.id || `call_${i}_${n}` })) : [];
     if (!calls.length) return (msg.content || "").trim() || "The job finished without an answer.";
     messages.push({ role: "assistant", content: msg.content || "", tool_calls: calls });
-    const results = await Promise.all(calls.map(async (c) => {
-      let a = {};
-      try { a = JSON.parse(c.function.arguments || "{}"); } catch {}
-      const out = c.function.name === "web_search" ? await webSearch(env, String(a.query || job.title))
-        : c.function.name === "read_page" ? await readPage(String(a.url || "")) : "unknown tool";
-      return { role: "tool", tool_call_id: c.id, content: out };
-    }));
+    const results = await Promise.all(calls.map(async (c, n) => ({ role: "tool", tool_call_id: c.id,
+      content: n < PER_ROUND ? await useTool(env, job, c) : "skipped: too many at once, ask again if still needed" })));
     messages.push(...results);
   }
 }
