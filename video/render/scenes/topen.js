@@ -7,7 +7,14 @@ window.scene = source => {
       source.build(root);
       const disclaimer = root.lastElementChild;
       disclaimer.style.fontSize = portrait ? "22px" : "18px";
+      const chat = wins.calm;
+      chat.style.fontSize = portrait ? "25px" : "18px";
+      chat.querySelector(".user").style.maxWidth = "490px";
       if (!portrait) return;
+      chat.style.height = "594px";
+      chat.style.translate = "0 -150px";
+      for (const el of chat.querySelectorAll(".ans,.wait")) el.style.top = "158px";
+      chat.querySelector(".box").style.height = "62px";
       for (const el of [document.documentElement, document.body, root])
         Object.assign(el.style, {width:"864px", height:"1536px"});
       // Retain the full camera coordinates in the middle of the taller field.
@@ -17,7 +24,7 @@ window.scene = source => {
       root.style.background = "#070709";
       disclaimer.style.background = "rgba(0,0,0,.78)";
       disclaimer.style.padding = "5px 9px";
-      disclaimer.style.bottom = "28px";
+      disclaimer.style.bottom = "128px";
     },
     at(t) {
       source.at(t);
