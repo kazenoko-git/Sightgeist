@@ -2,7 +2,7 @@
 
 import { json, seal, CORS } from "./util.js";
 import * as auth from "./auth.js";
-import { turn, addMessage, tick, runTool } from "./brain.js";
+import { turn, addMessage, tick, runTool, thumbs } from "./brain.js";
 import { open } from "./util.js";
 import { addJob, getJob } from "./jobs.js";
 
@@ -73,7 +73,11 @@ export async function handle(request, env, url) {
     const kind = b.kind === "nudge" ? "nudge" : "chat";
     const text = String(b.text || "").slice(0, 20000);
     if (!text) return json({ error: "empty" }, 400);
-    return json({ message: await addMessage(env, user.id, role, text, kind, { ...(b.meta || {}), device: user.device }) });
+    const meta = { ...(b.meta || {}), device: user.device };
+    delete meta.pics;
+    const pics = role === "user" ? thumbs(b.meta?.pics) : [];
+    if (pics.length) meta.pics = pics;
+    return json({ message: await addMessage(env, user.id, role, text, kind, meta) });
   }
   if (p === "/api/chat" && m === "POST") {
     const b = await body(request);
@@ -81,7 +85,7 @@ export async function handle(request, env, url) {
     const images = (Array.isArray(b.images) ? b.images : []).filter((u) => typeof u === "string" && u.startsWith("data:image/")).slice(0, 4);
     if (!text && !images.length) return json({ error: "empty" }, 400);
     try {
-      return json({ messages: await turn(env, user, text || "What is this?", user.device, images) });
+      return json({ messages: await turn(env, user, text || "What is this?", user.device, images, b.pics) });
     } catch (e) {
       const broke = /Sarvam 402|balance|exhaust/i.test(e.message);
       return json({ error: broke ? "Your Sarvam key has run out of credit. Paste a key with credit in Settings, then ask again."

@@ -28,6 +28,13 @@ function prefs(user) {
   try { return { proactive: true, quiet: ["23:00", "07:00"], ...JSON.parse(user.prefs || "{}") }; } catch { return { proactive: true, quiet: ["23:00", "07:00"] }; }
 }
 
+/** Small picture thumbnails kept with a message, so every device can show them above it. */
+export function thumbs(list) {
+  return (Array.isArray(list) ? list : [])
+    .filter((u) => typeof u === "string" && /^data:image\/(jpeg|png|webp);base64,/.test(u) && u.length <= 80000)
+    .slice(0, 4);
+}
+
 export async function addMessage(env, userId, role, text, kind = "chat", meta = {}) {
   const ts = Date.now();
   const r = await env.DB.prepare("INSERT INTO messages (user_id, role, text, kind, meta, ts) VALUES (?, ?, ?, ?, ?, ?)")
@@ -151,12 +158,15 @@ async function readPictures(key, images, request) {
   return (m.content || m.reasoning_content || "").trim() || "(the vision model couldn't read it)";
 }
 
-export async function turn(env, user, text, device, images = []) {
+export async function turn(env, user, text, device, images = [], pics = []) {
   const key = await sarvamKey(env, user);
-  const mine = await addMessage(env, user.id, "user", (images.length ? `🖼 ×${images.length} ` : "") + text, "chat", { device });
+  // What the vision model saw stays in the stored text (every device's model needs it as
+  // context); the chats hide it and show the thumbnails instead.
   if (key && images.length) {
     text = `${text}\n\n[The user attached ${images.length} picture(s). Sarvam's vision model read them: ${await readPictures(key, images, text)}]`;
   }
+  const meta = { device, ...(thumbs(pics).length ? { pics: thumbs(pics) } : {}) };
+  const mine = await addMessage(env, user.id, "user", text, "chat", meta);
   if (!key) {
     const r = await addMessage(env, user.id, "assistant", "Add your Sarvam API key in Settings first, then ask again.");
     return [mine, r];
@@ -165,7 +175,6 @@ export async function turn(env, user, text, device, images = []) {
     .bind(user.id, HISTORY).all()).results.reverse();
   const messages = [{ role: "system", content: system(user, await facts(env, user.id)) },
     ...hist.map((m) => ({ role: m.role, content: m.kind === "nudge" ? `(You messaged them first) ${m.text}` : m.text }))];
-  if (images.length) messages[messages.length - 1] = { role: "user", content: text };
   let reply = "";
   for (let i = 0; i < 5; i++) {
     const msg = await chat(key, messages, TOOLS);
