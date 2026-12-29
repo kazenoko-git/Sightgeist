@@ -39,6 +39,24 @@ header h1 { font-size:18px; margin:0; flex:1; display:flex; align-items:center; 
 #tray .t { position:relative; }
 #tray img { width:56px; height:56px; object-fit:cover; border-radius:10px; display:block; border:1px solid var(--line); }
 #tray button { position:absolute; top:-6px; right:-6px; width:20px; height:20px; border-radius:50%; border:0; background:#000c; color:#fff; font-size:12px; line-height:20px; padding:0; cursor:pointer; }
+.go.mic { background:var(--card); border:1px solid var(--line); color:var(--text); }
+.go.mic.rec { background:#e5484d; border-color:#e5484d; animation:pulse 1.2s infinite; }
+@keyframes pulse { 50% { box-shadow:0 0 0 8px rgba(229,72,77,.25); } }
+#call { position:fixed; inset:0; z-index:50; background:radial-gradient(circle at 50% 35%, #23263a, #0f1014 70%); display:none;
+  flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:24px; text-align:center; }
+#call.on { display:flex; }
+#call .ghost { width:120px; height:120px; transition:transform .3s; }
+#call.speaking .ghost { animation:bob 1s ease-in-out infinite; }
+#call.listening .ghost { transform:scale(1.06); }
+@keyframes bob { 50% { transform:translateY(-8px); } }
+#call h2 { margin:0; font-size:22px; }
+#call .state { color:var(--dim); font-size:15px; min-height:20px; }
+#call .said { color:var(--dim); font-size:14px; max-width:420px; min-height:40px; }
+#call .row2 { display:flex; gap:28px; margin-top:12px; }
+#call .row2 button { width:64px; height:64px; border-radius:50%; border:0; font-size:24px; color:#fff; background:#2b2c38; }
+#call .row2 button.end { background:#e5484d; }
+#call .row2 button.muted { background:#555; }
+#call .row2 small { display:block; color:var(--dim); font-size:12px; margin-top:6px; }
 label.pic { cursor:pointer; display:flex; align-items:center; justify-content:center; background:var(--card); border:1px solid var(--line); }
 label.pic.has { outline:2px solid currentColor; }
 form#send { display:flex; gap:8px; padding:10px 12px calc(env(safe-area-inset-bottom) + 10px); border-top:1px solid var(--line); }
@@ -80,16 +98,29 @@ form#send { display:flex; gap:8px; padding:10px 12px calc(env(safe-area-inset-bo
 <section class="screen" id="s-chat">
   <header>
     <h1><svg width="22" height="22"><use href="#ghost"/></svg>Sightgeist</h1>
+    <button class="icon" id="open-call" title="Call Sightgeist" aria-label="Call Sightgeist">📞</button>
     <button class="icon" id="open-settings" title="Settings" aria-label="Settings">⚙︎</button>
   </header>
   <div id="log"></div>
   <div id="tray" hidden></div>
   <form id="send">
     <label class="go pic" aria-label="Add a picture" title="Add a picture">📎<input type="file" id="pic" accept="image/*" multiple hidden></label>
+    <button type="button" class="go mic" id="mic" aria-label="Speak a message" title="Tap to speak, tap again to send">🎤</button>
     <textarea id="text" rows="1" placeholder="Message Sightgeist" autocomplete="off"></textarea>
     <button class="go" aria-label="Send">➤</button>
   </form>
 </section>
+
+<div id="call" role="dialog" aria-label="Call with Sightgeist">
+  <svg class="ghost"><use href="#ghost"/></svg>
+  <h2>Sightgeist</h2>
+  <div class="state" id="call-state">Connecting…</div>
+  <div class="said" id="call-said"></div>
+  <div class="row2">
+    <div><button id="call-mute" aria-label="Mute">🎙️</button><small>Mute</small></div>
+    <div><button id="call-end" class="end" aria-label="End call">✕</button><small>End</small></div>
+  </div>
+</div>
 
 <section class="screen" id="s-settings">
   <header>
@@ -114,6 +145,15 @@ form#send { display:flex; gap:8px; padding:10px 12px calc(env(safe-area-inset-bo
       <h3>Check-ins</h3>
       <p>Sightgeist messages you in the morning, afternoon, evening and night, and when a meeting is about to start. Never between 11 PM and 7 AM.</p>
       <label class="row"><input type="checkbox" id="proactive"> Send me check-ins</label>
+    </div>
+    <div class="box">
+      <h3>Sightgeist's voice</h3>
+      <p>How it sounds on calls (📞).</p>
+      <select id="voice" style="background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit">
+        <option value="shubh_enhi_ads">Shubh (male)</option><option value="sunny_enhi_customer">Sunny (male)</option>
+        <option value="ishita_enhi_companion">Ishita (female)</option><option value="shalini_enhi_companion">Shalini (female)</option>
+        <option value="simran_enhi_companion">Simran (female)</option><option value="sanchita_enhi_companion">Sanchita (female)</option>
+      </select>
     </div>
     <div class="box"><div class="row"><button class="btn" id="signout">Sign out</button></div></div>
   </div>
@@ -345,7 +385,7 @@ async function send(text) {
     const pics = (await Promise.all(images.map(thumb))).filter(Boolean);
     const r = await api("/api/chat", { method: "POST", body: JSON.stringify({ text, images, pics }) });
     tmp.remove(); dots.remove();
-    if (r.messages) r.messages.forEach(add);
+    if (r.messages) { r.messages.forEach(add); busy = false; toBottom(); return r.messages; }
     else add({ id: last + 0.001, role: "assistant", text: r.error || "Something went wrong.", meta: {} });
   } catch {
     if (!token) { busy = false; return; }  // signed out: the sign-in screen is up
@@ -359,6 +399,101 @@ async function send(text) {
   busy = false;
   toBottom();
 }
+
+// ---- voice: tap 🎤 to speak a message; 📞 for a hands-free call ----
+const b64 = (blob) => new Promise((done) => { const f = new FileReader(); f.onload = () => done(String(f.result).split(",")[1]); f.readAsDataURL(blob); });
+const mime = () => ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || "";
+async function transcribe(blob) {
+  const r = await api("/api/stt", { method: "POST", body: JSON.stringify({ audio: await b64(blob), type: blob.type || "audio/webm" }) });
+  return r.error ? null : r;
+}
+let micRec = null;
+$("mic").onclick = async () => {
+  if (micRec) { micRec.stop(); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { alert("Sightgeist needs the microphone for this. Allow it in your browser or phone settings."); return; }
+  const chunks = [], rec = new MediaRecorder(stream, mime() ? { mimeType: mime() } : {});
+  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  rec.onstop = async () => {
+    stream.getTracks().forEach((t) => t.stop());
+    micRec = null; $("mic").classList.remove("rec"); $("mic").textContent = "…";
+    const heard = await transcribe(new Blob(chunks, { type: rec.mimeType || "audio/webm" })).catch(() => null);
+    $("mic").textContent = "🎤";
+    if (heard?.text) send(heard.text);
+  };
+  rec.start(); micRec = rec; $("mic").classList.add("rec"); $("mic").textContent = "■";
+};
+
+// A call: listen until you stop talking, send it, speak the reply, listen again.
+const call = { on: false, stream: null, ctx: null, audio: null, muted: false, rec: null };
+const callState = (t, cls) => { $("call-state").textContent = t; $("call").className = `on ${cls || ""}`; };
+function listenOnce() {
+  return new Promise((done) => {
+    const an = call.ctx.createAnalyser(); an.fftSize = 1024;
+    call.ctx.createMediaStreamSource(call.stream).connect(an);
+    const buf = new Float32Array(an.fftSize), chunks = [];
+    const rec = new MediaRecorder(call.stream, mime() ? { mimeType: mime() } : {});
+    call.rec = rec;
+    rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+    rec.onstop = () => done(spoke ? new Blob(chunks, { type: rec.mimeType || "audio/webm" }) : null);
+    let spoke = false, quietSince = 0; const start = Date.now();
+    const tick = () => {
+      if (rec.state !== "recording") return;
+      an.getFloatTimeDomainData(buf);
+      const rms = Math.sqrt(buf.reduce((a, v) => a + v * v, 0) / buf.length);
+      const now = Date.now();
+      if (!call.muted && rms > 0.03) { spoke = true; quietSince = 0; }
+      else if (spoke && !quietSince) quietSince = now;
+      if ((spoke && quietSince && now - quietSince > 1100) || now - start > 25000 || !call.on) { rec.stop(); return; }
+      requestAnimationFrame(tick);
+    };
+    rec.start(); tick();
+  });
+}
+async function say(text, language) {
+  callState("Speaking…", "speaking");
+  const r = await api("/api/tts", { method: "POST", body: JSON.stringify({ text, language, speaker: localStorage.getItem("sg-voice") || "" }) }).catch(() => ({}));
+  if (!r.audio || !call.on) return;
+  await new Promise((done) => {
+    call.audio = new Audio(`data:audio/wav;base64,${r.audio}`);
+    call.audio.onended = call.audio.onerror = done;
+    call.audio.play().catch(done);
+  });
+}
+async function startCall() {
+  try { call.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
+  catch { alert("Sightgeist needs the microphone for a call. Allow it in your browser or phone settings."); return; }
+  call.on = true; call.ctx = new (window.AudioContext || window.webkitAudioContext)();
+  $("call-said").textContent = "";
+  await say("Hi! What can I do for you?", "en-IN");
+  while (call.on) {
+    callState(call.muted ? "Muted" : "Listening…", "listening");
+    const blob = await listenOnce();
+    if (!call.on) break;
+    if (!blob) continue;
+    callState("Thinking…");
+    const heard = await transcribe(blob).catch(() => null);
+    if (!heard?.text) continue;
+    $("call-said").textContent = `You: ${heard.text}`;
+    const msgs = await send(heard.text);
+    const reply = (msgs || []).filter((m) => m.role === "assistant").map((m) => m.text).join("\n");
+    if (reply && call.on) { $("call-said").textContent = reply.slice(0, 200); await say(reply, heard.language); }
+  }
+}
+function endCall() {
+  call.on = false;
+  try { call.rec?.state === "recording" && call.rec.stop(); } catch {}
+  call.audio?.pause();
+  call.stream?.getTracks().forEach((t) => t.stop());
+  call.ctx?.close().catch(() => {});
+  $("call").className = "";
+}
+$("voice").value = localStorage.getItem("sg-voice") || "shubh_enhi_ads";
+$("voice").onchange = () => localStorage.setItem("sg-voice", $("voice").value);
+$("open-call").onclick = startCall;
+$("call-end").onclick = endCall;
+$("call-mute").onclick = () => { call.muted = !call.muted; $("call-mute").classList.toggle("muted", call.muted); callState(call.muted ? "Muted" : "Listening…", "listening"); };
 
 $("send").onsubmit = (e) => { e.preventDefault(); const t = $("text").value; $("text").value = ""; grow(); send(t); };
 $("text").addEventListener("keydown", (e) => {
