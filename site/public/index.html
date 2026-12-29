@@ -36,11 +36,9 @@
   .film { max-width: calc((100svh - 240px) * 16 / 9); margin-left: auto; margin-right: auto; }
   .brand img { height: 28px; width: auto; display: block; }
   .brand { transition: opacity .35s; } body.top .brand { opacity: 0; pointer-events: none; }
-  .hero-mark { display: block; width: min(300px, 62vw); height: auto; margin: 0 auto 22px; animation: bob 3.2s ease-in-out infinite; cursor: grab; }
-  .hero-mark:hover { animation: wiggle .5s ease-in-out infinite; }
-  @keyframes bob { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-8px) rotate(1deg); } }
-  @keyframes wiggle { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg) scale(1.04); } }
-  @media (prefers-reduced-motion: reduce) { .hero-mark, .hero-mark:hover { animation: none; } }
+  .hero-mark { display: block; width: min(300px, 62vw); height: auto; margin: 0 auto 22px; animation: bob 3.2s ease-in-out infinite; }
+  @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  @media (prefers-reduced-motion: reduce) { .hero-mark { animation: none; } }
   footer .fm { height: 20px; width: auto; vertical-align: -5px; margin-right: 10px; }
   .nav { display: flex; gap: 26px; font-size: 14px; color: var(--dim); }
   .nav a { text-decoration: none; transition: color .2s; }
