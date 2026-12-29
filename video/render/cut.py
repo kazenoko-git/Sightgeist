@@ -47,7 +47,7 @@ MUSIC = {"full": [
     # chess, the reminder and the night before the exam; voices only dip it
     dict(file=W1, src=6.655 - .6 * 1.15, at=("conduct", "piano+5.114"), to=("student", "end"), fadein=.6, fadeout=1.0,
          tempo=[(("home", 0.0), 1.15), (("home", 3.0), 1.0)],
-         level=[(("home", 0.0), "piano"), (("home", 2.2), BED)]),
+         level=[(("home", 0.0), "piano"), (("home", 1.6), BED)]),
     # the ending: the 1st movement's last drive (from its phrase start at 192.25 s) to its final chord on the end card
     dict(file=W1, src=192.25, at=("outro", 0.0), to=("outro", "end"), fadein=.05, fadeout=1.2, level=[(("outro", 0.0), BED + 1)]),
 ]}
