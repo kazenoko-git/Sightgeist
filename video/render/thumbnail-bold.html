@@ -1,0 +1,64 @@
+<!doctype html>
+<meta charset="utf-8">
+<style>
+@font-face {font-family:Inter;src:url(/video/build/fonts/Inter-Variable.ttf)}
+body {margin:0;background:#090916;color:white;overflow:hidden;font-family:Inter}
+#board {position:absolute;width:1650px;height:1650px;left:786px;top:-160px;
+ background:url(/video/build/trailer/covers/chess.jpg) 25.4% 72% / 229% auto;
+ transform:rotate(12deg);filter:blur(3px) saturate(1.45)}
+#shade {position:absolute;inset:0;background:
+ radial-gradient(ellipse 65% 80% at 77% 35%,#6664ff75,transparent 65%),
+ linear-gradient(100deg,#101025 10%,#111123 42%,#08081e4a 80%),
+ linear-gradient(#08081665,transparent 69%,#08081865)}
+#brand {position:absolute;left:94px;top:65px;font-size:58px;font-weight:850;letter-spacing:-3px;display:flex;align-items:center;gap:19px}
+#brand:before {content:"";width:16px;height:53px;background:#ff873c;border-radius:12px}
+#ghost {position:absolute;width:720px;top:6px;left:1172px;transform:rotate(13deg);
+ filter:drop-shadow(0 20px 0 #121122) drop-shadow(0 24px 36px #05051d99)}
+#ghost svg {display:block;overflow:visible}
+#ghost path {stroke:white;stroke-width:1.5;fill:url(#pearl)}
+#headline {position:absolute;top:277px;left:75px;transform:rotate(-4deg);width:1090px;
+ font-weight:965;letter-spacing:-.045em;line-height:1;white-space:nowrap;
+ filter:drop-shadow(0 16px 0 #070713) drop-shadow(0 9px 25px #0008)}
+#headline span {display:block;width:max-content;transform-origin:left}
+#first {font-size:230px;-webkit-text-stroke:3px white;padding-left:14px}
+#second {background:#ff8a39;color:#0b0a17;font-size:188px;padding:8px 24px 17px;border-radius:14px;-webkit-text-stroke:2px #0b0a17}
+#mouse {position:absolute;left:1250px;top:653px;transform:rotate(-9deg);filter:drop-shadow(0 14px 8px #0009)}
+#mouse svg {width:301px;height:auto}
+#mouse path {fill:#10101d;stroke:white;stroke-width:1.6}
+#arrow {position:absolute;left:572px;top:747px;width:634px;filter:drop-shadow(0 9px 0 #040416)}
+.phone #board {left:-205px;top:526px}
+.phone #shade {background:linear-gradient(#101025 28%,#0e0e22cf 42%,#10102525 80%,#0707158c),radial-gradient(ellipse at 63% 57%,#7566ffa1,transparent 66%)}
+.phone #brand {top:132px;left:64px}
+.phone #headline {top:322px;left:53px;width:965px}
+.phone #ghost {top:775px;left:301px;width:708px}
+.phone #mouse {left:382px;top:1410px}
+.phone #arrow {top:995px;left:-135px;transform:rotate(80deg);width:620px}
+</style>
+<script src="lib.js"></script>
+<div id="board"></div><div id="shade"></div>
+<div id="brand">Sightgeist</div>
+<div id="ghost"></div>
+<div id="headline"><span id="first">IT MOVED</span><span id="second">MY MOUSE?!</span></div>
+<svg id="arrow" viewBox="0 0 630 250" fill="#ff6237">
+<path d="M12 68Q205 291 511 72L469 16 621 24 584 178 542 115Q187 354 12 68Z"/>
+</svg>
+<div id="mouse"></div>
+<script>
+async function compose({w,h:height}) {
+  if(w<height) document.body.className="phone";
+  await loadKit();
+  $("#ghost").innerHTML=KIT.mark;
+  $("#ghost svg").insertAdjacentHTML("afterbegin",`<defs>
+    <radialGradient id="pearl" cx=".32" cy=".2" r=".84">
+      <stop stop-color="#fff"/><stop offset=".63" stop-color="#f5f5ff"/><stop offset="1" stop-color="#bcc2ff"/>
+    </radialGradient></defs>`);
+  // Aim the original pupils at the enlarged pointer from the film.
+  $("#ghost").querySelectorAll("circle").forEach((c,i)=>{
+    if(i%4) c.setAttribute("transform","translate(-4 1)");
+  });
+  $("#mouse").innerHTML=WIN_ARROW;
+  await document.fonts.ready;
+  for(const el of $("#headline").children)
+    el.style.transform=`scaleX(${$("#headline").offsetWidth/el.offsetWidth})`;
+}
+</script>

@@ -1,6 +1,7 @@
 """Typeset both covers from local footage. From video/:
 uv run --project ../core --with playwright python render/thumbnail.py
 """
+import argparse
 import array
 import subprocess
 from pathlib import Path
@@ -39,6 +40,10 @@ def local(route):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--bold", action="store_true", help="Render the cursor covers separately")
+    bold = parser.parse_args().bold
+    variant = "-bold" if bold else ""
     peaks = prepare()
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome", args=["--force-color-profile=srgb"])
@@ -46,9 +51,9 @@ if __name__ == "__main__":
             w, h = (1080, 1920) if portrait else (1920, 1080)
             page = browser.new_page(viewport=dict(width=w, height=h))
             page.route("**/*", local)
-            page.goto("http://cover.local/video/render/thumbnail.html")
+            page.goto(f"http://cover.local/video/render/thumbnail{variant}.html")
             page.evaluate("compose", dict(w=w, h=h, peaks=peaks))
             suffix = "-vertical" if portrait else ""
-            page.screenshot(path=BUILD / f"sightgeist-thumbnail{suffix}.jpg", quality=96)
+            page.screenshot(path=BUILD / f"sightgeist-thumbnail{variant}{suffix}.jpg", quality=96)
             page.close()
         browser.close()
