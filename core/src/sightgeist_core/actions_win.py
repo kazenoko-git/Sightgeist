@@ -164,7 +164,13 @@ def scroll(direction: str, amount: int = 5, at: tuple[float, float] | None = Non
 
 def open_app(name: str) -> str:
     # `start` finds Start-menu apps and registered names ("notepad", "spotify", "ms-settings:")
-    r = subprocess.run(["cmd", "/c", "start", "", name], capture_output=True, text=True)
+    # No pipes: the app inherits them and `run` would wait until it is closed (Notepad hung the task).
+    try:
+        r = subprocess.run(["cmd", "/c", "start", "", name], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, timeout=15,
+                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except subprocess.TimeoutExpired:
+        return f"opened {name}"
     return f"opened {name}" if r.returncode == 0 else f"error: could not open {name}"
 
 
