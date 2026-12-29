@@ -1,6 +1,6 @@
 /* 2. Silence. After the hard cut: true silence and black. The line fades in, holds, and fades out.
  * No sound at all. */
-const DUR = 5.0;
+const DUR = 3.6;
 const LINE = "what if it just helped?";
 let el;
 
@@ -14,9 +14,9 @@ scene({
     root.append(el);
   },
   at(t) {
-    const a = SOFT(p(t, .8, 2.0)), b = SOFT(p(t, 3.6, 4.6));
+    const a = SOFT(p(t, .45, 1.35)), b = SOFT(p(t, 2.65, 3.45));
     el.style.opacity = (a * (1 - b)).toFixed(3);
     el.style.filter = `blur(${(1 - a) * 4 + b * 4}px)`;
-    el.style.transform = `translateY(${(1 - a) * 6 - b * 4}px) scale(${1 + p(t, .8, 4.6) * .025})`;
+    el.style.transform = `translateY(${(1 - a) * 6 - b * 4}px) scale(${1 + p(t, .45, 3.45) * .025})`;
   },
 });
