@@ -1,126 +1,206 @@
-/* 1. Overwhelm. It breathes first: one voice, "How do I even use this?", a pause, then "This is
- * way too expensive!", and only then the pile-up. In the centre, a generic AI assistant that
- * never quite works: a glowing orb with a sparkle that keeps half-forming, loading rings, a
- * prompt box that never answers. No real product. Hard cut at the loudest point. */
+/* 1. Overwhelm, as an escalation in three stages that rise with Winter's crescendo.
+ * 1 (0-5 s): one calm chat app, one question, a slow wait, then a non-answer ("describe your screen").
+ * 2 (5-9.6 s): more chat apps slide in, each a different kind (a sidebar chat with a model picker, a
+ *    centred prompt with chips and an upgrade wall, a dark one that keeps "thinking", a long-document
+ *    reader that answers Hindi with a wall of English, a search chat that hits its limit). Each voice
+ *    reacts to the thing on screen.
+ * 3 (9.6-14 s): the windows multiply, shrink and tile, faster and faster, the voices overlap, and it
+ *    cuts to silence on the music's peak.
+ * Every app is generic and invented: no real product's name, logo, colours or exact layout. */
 const VO = SG.voices;
-const DUR = 15.0;
-// [line, at, pan, gain dB]
-const PILE = [
-  ["o-hi", 1.5, 0, -1], ["o-en1", 5.0, .25, -1],
-  ["o-ta", 7.4, -.6, -2], ["o-en2", 8.3, .5, -2], ["o-bn", 9.0, -.3, -2], ["o-mr", 9.6, .7, -1],
-  ["o-en3", 10.15, -.6, -1], ["o-te", 10.7, .3, 0], ["o-kn", 11.15, -.45, 0], ["o-en4", 11.6, .65, 0],
-  ["o-hi2", 12.0, -.7, 1], ["o-en5", 12.35, .5, 1], ["o-en6", 12.65, -.2, 1], ["o-en7", 12.9, .75, 2],
-  ["o-en2", 13.15, -.8, 3], ["o-ta", 13.3, .8, 3], ["o-en1", 13.45, -.5, 3], ["o-kn", 13.6, .2, 3], ["o-en3", 13.75, .6, 4],
-  ["o-hi", 13.9, -.3, 4], ["o-mr", 14.0, .9, 4], ["o-bn", 14.1, -.9, 4], ["o-en6", 14.2, .1, 5], ["o-te", 14.3, -.6, 5],
-  ["o-en7", 14.4, .4, 5], ["o-hi2", 14.5, -.2, 5], ["o-en5", 14.6, .7, 5], ["o-en4", 14.7, -.7, 5],
-];
-const FRAGS = ["Something went wrong.", "I'm sorry, I can't help with that.", "Please rephrase your question.", "Upgrade to continue",
-  "₹1,999 / month", "Error 429: too many requests", "As an AI, I can't see your screen.", "Copy this code and paste it…",
-  "Here are 12 steps you can follow:", "Network error. Retry?", "Could you clarify?", "Limit reached", "Still thinking…",
-  "I can't click things for you.", "Regenerate response", "Your session has expired"];
-let stage, orb, star, rings, box, boxText, think, frags, words, scan, cap;
+const DUR = 14.0;
+const AW = 560, AH = 372;
+const FONT = "'Inter', -apple-system, 'Kohinoor Devanagari', sans-serif";
+// stage 2: [kind, enters at]
+const KINDS = [["calm", 0], ["picker", 5.0], ["upgrade", 5.85], ["think", 6.7], ["reader", 7.5], ["limit", 8.3]];
+// [voice, at, pan, gain]: stages 1-2 react to one thing each; stage 3 overlaps
+const LINES = [["o-kn", 4.15, 0, -1], ["o-hi", 5.55, -.5, -1], ["o-en1", 6.35, .35, -1], ["o-hi2", 7.15, .55, -1], ["o-en6", 7.85, -.2, -1],
+  ["o-ta", 8.55, -.55, -1], ["o-en3", 9.05, .6, 0],
+  ["o-te", 9.75, -.7, 0], ["o-bn", 10.3, .7, 0], ["o-en2", 10.75, -.3, 1], ["o-mr", 11.2, .45, 1], ["o-en5", 11.6, -.6, 2], ["o-en7", 12.0, .25, 2],
+  ["o-en4", 12.35, -.8, 3], ["o-kn", 12.7, .8, 3], ["o-en1", 12.95, -.1, 3], ["o-hi", 13.15, .5, 4], ["o-ta", 13.3, -.45, 4], ["o-en6", 13.45, .1, 5], ["o-hi2", 13.6, -.75, 5], ["o-en3", 13.7, .65, 5]];
+const STAGE3 = [9.6, 10.9, 11.9, 12.7, 13.25, 13.65];   // tile layouts: each a new, denser grid
+const GRIDS = [[3, 2], [4, 3], [6, 4], [8, 6], [11, 8], [15, 10]];
+let stage, wins = {}, grid, words = [], cap, scan;
+
+function appWin(name, dark) {
+  const w = h("div", { style: { position: "absolute", width: AW + "px", height: AH + "px", borderRadius: "14px", overflow: "hidden", font: `14px ${FONT}`,
+    background: dark ? "#141418" : "#fbfbfc", color: dark ? "#e8e8ec" : "#1d1d22", boxShadow: "0 24px 70px rgba(0,0,0,.6), 0 0 0 1px rgba(255,255,255,.08)" } });
+  w.innerHTML = `<div style="height:34px;display:flex;align-items:center;gap:7px;padding:0 12px;background:${dark ? "#1d1d22" : "#efeff2"};font-size:12px;color:${dark ? "#9a9aa6" : "#6b6b76"}">
+    <i style="width:10px;height:10px;border-radius:50%;background:${dark ? "#3a3a44" : "#d4d4da"}"></i><i style="width:10px;height:10px;border-radius:50%;background:${dark ? "#3a3a44" : "#d4d4da"}"></i>
+    <span style="flex:1;text-align:center;margin-right:34px">${name}</span></div><div class="in" style="position:absolute;left:0;right:0;top:34px;bottom:0"></div>`;
+  return w;
+}
+const box = (txt, dark, extra = "") => `<div class="box" style="position:absolute;left:28px;right:28px;bottom:20px;height:46px;border-radius:23px;display:flex;align-items:center;padding:0 18px;gap:10px;
+  background:${dark ? "#22222a" : "#fff"};border:1px solid ${dark ? "#33333d" : "#e1e1e6"};color:${dark ? "#c8c8d0" : "#55555f"}${extra}"><span class="q">${txt}</span><span class="cr" style="width:1.5px;height:18px;background:currentColor;opacity:0"></span><span style="flex:1"></span>
+  <span style="width:30px;height:30px;border-radius:50%;background:${dark ? "#3a3a46" : "#1d1d22"};display:grid;place-items:center"><svg width="13" height="13" viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="#fff" stroke-width="2"/></svg></span></div>`;
+const spinner = () => `<svg class="spin" width="22" height="22" viewBox="0 0 22 22"><circle cx="11" cy="11" r="8" fill="none" stroke="currentColor" stroke-opacity=".2" stroke-width="2.5"/><path d="M11 3a8 8 0 0 1 8 8" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></svg>`;
+const MODELS = ["Lumen 3", "Lumen 3 mini", "Lumen 3.5", "Lumen 3.5 Turbo", "Lumen 4 (preview)", "Lumen 4o", "Lumen 4o mini", "Lumen 4.1 nano", "Lumen o2", "Lumen o2 pro", "Lumen 5 beta", "Lumen Legacy"];
+const WALLTXT = "Certainly! Here is a detailed overview of the document you uploaded. The billing statement covers the period from 1 November to 30 November and includes several line items, adjustments and applicable taxes. To understand the total amount, first review the summary section, which lists the opening balance, payments received, and any outstanding dues carried forward from the previous cycle. Next, examine the itemised charges. Each charge is described with its unit rate, quantity and the tax component levied under the applicable slab. Note that late payment surcharges, if any, are computed on the basis of the due date mentioned in the header. Finally, consider the payment options available, including online transfer, auto-debit and…";
+
+function makeApp(kind) {
+  const dark = kind === "think" || kind === "limit";
+  const w = appWin({ calm: "Assistant", picker: "Chat", upgrade: "Ask", think: "Assistant · Deep", reader: "Reader", limit: "Search chat" }[kind], dark);
+  const inn = w.querySelector(".in");
+  if (kind === "calm") {
+    inn.innerHTML = `<div class="hello" style="position:absolute;left:0;right:0;top:92px;text-align:center;font:600 24px ${FONT}">How can I help today?</div>
+      <div class="user" style="position:absolute;right:28px;top:40px;max-width:330px;padding:10px 14px;border-radius:16px;background:#ececf1;opacity:0">मेरी स्क्रीन पर ये error क्या है?</div>
+      <div class="wait" style="position:absolute;left:28px;top:104px;display:flex;align-items:center;gap:10px;color:#8a8a96;opacity:0">${spinner()}<span>Thinking…</span></div>
+      <div class="ans" style="position:absolute;left:28px;right:40px;top:104px;line-height:1.5;opacity:0"></div>${box("", false)}`;
+  } else if (kind === "picker") {
+    inn.innerHTML = `<div style="position:absolute;left:0;top:0;bottom:0;width:150px;background:#f1f1f4;padding:12px 10px;font-size:12px;color:#55555f">
+        <div style="font-weight:600;margin-bottom:10px">+ New chat</div>${["Trip plan", "Fix my resume", "Email to bank", "Excel formula help", "What is SIP?", "Recipe ideas"].map((s) => `<div style="padding:6px 6px;border-radius:6px">${s}</div>`).join("")}</div>
+      <div class="pick" style="position:absolute;left:166px;top:12px;padding:6px 10px;border-radius:8px;font-weight:600;background:#ececf1">Lumen 4o ▾</div>
+      <div class="menu" style="position:absolute;left:166px;top:46px;width:200px;border-radius:10px;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.22);padding:6px;font-size:12px;opacity:0;z-index:2">
+        ${MODELS.map((m, i) => `<div style="padding:4px 8px;border-radius:6px;${i === 5 ? "background:#ececf1" : ""}">${m}${i === 4 || i === 10 ? ' <span style="color:#b07b00">new</span>' : i === 9 ? ' <span style="color:#888">Pro</span>' : ""}</div>`).join("")}</div>
+      <div style="position:absolute;left:166px;right:20px;top:110px;text-align:center;font:600 20px ${FONT};color:#33333c">What's on your mind?</div>${box("Message Chat", false, ";left:166px")}`;
+  } else if (kind === "upgrade") {
+    inn.innerHTML = `<div style="position:absolute;left:0;right:0;top:0;height:30px;background:#fff4e0;color:#7a4b00;font-size:12px;display:flex;align-items:center;justify-content:center;gap:8px">You're on the Free plan · <b>Upgrade to Pro</b></div>
+      <div style="position:absolute;left:0;right:0;top:66px;text-align:center;font:600 22px ${FONT}">Ask anything</div>
+      <div style="position:absolute;left:0;right:0;top:110px;display:flex;justify-content:center;gap:8px;font-size:12px">${["✎ Write", "◎ Learn", "</> Code", "☰ Plan", "★ Pro tools"].map((c) => `<span style="padding:6px 12px;border-radius:16px;border:1px solid #e1e1e6">${esc(c)}</span>`).join("")}</div>
+      <div class="price" style="position:absolute;left:36px;right:36px;top:52px;bottom:16px;border-radius:14px;background:#fff;box-shadow:0 14px 40px rgba(0,0,0,.28);padding:16px;opacity:0;z-index:3">
+        <div style="font:700 17px ${FONT};margin-bottom:12px">Choose your plan</div><div style="display:flex;gap:10px">
+        ${[["Free", "$0", "", "Limited messages"], ["Plus", "$20/mo", "≈ ₹1,700", "More messages"], ["Pro", "$200/mo", "≈ ₹17,000", "Everything"]].map(([n, pr, r, d], i) =>
+          `<div style="flex:1;border:1px solid ${i === 2 ? "#1d1d22" : "#e1e1e6"};border-radius:10px;padding:10px"><div style="font-weight:600">${n}</div><div style="font:700 20px ${FONT};margin-top:4px">${pr}</div><div style="font-size:12px;color:#b23b3b;height:16px">${r}</div><div style="font-size:11px;color:#777;margin-top:4px">${d}</div><div style="margin-top:10px;padding:6px;border-radius:8px;text-align:center;font-size:12px;${i === 2 ? "background:#1d1d22;color:#fff" : "background:#f1f1f4"}">${i ? "Upgrade" : "Current"}</div></div>`).join("")}</div></div>
+      ${box("Ask anything", false)}`;
+  } else if (kind === "think") {
+    inn.innerHTML = `<div style="position:absolute;right:24px;top:22px;padding:8px 12px;border-radius:14px;background:#26262e">Can you fill this form for me?</div>
+      <div style="position:absolute;left:24px;top:70px;font-size:13px;color:#9a9aa6;display:flex;gap:8px;align-items:center">${spinner()}<span class="tt">Thinking</span></div>
+      <div class="trace" style="position:absolute;left:24px;right:24px;top:100px;font-size:12px;line-height:1.55;color:#6f6f7c;border-left:2px solid #2e2e38;padding-left:12px;height:180px;overflow:hidden"></div>${box("", true)}`;
+  } else if (kind === "reader") {
+    inn.innerHTML = `<div class="drop" style="position:absolute;left:24px;right:24px;top:16px;height:64px;border:2px dashed #cfcfd8;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:10px;color:#77778a;font-size:13px">
+        <span style="font-size:20px">⤓</span> Drop files here · PDF, DOCX up to 20 MB</div>
+      <div class="file" style="position:absolute;left:24px;top:16px;padding:8px 12px;border-radius:10px;background:#f1f1f4;font-size:12px;opacity:0">📄 bill-november.pdf · 38 pages</div>
+      <div class="hq" style="position:absolute;right:24px;top:18px;padding:8px 12px;border-radius:14px;background:#ececf1;opacity:0">इसमें मेरा बिल कितना है?</div>
+      <div class="wall" style="position:absolute;left:24px;right:24px;top:66px;bottom:80px;font-size:11.5px;line-height:1.45;color:#33333c;overflow:hidden;opacity:0"></div>${box("Ask about your files", false)}`;
+  } else if (kind === "limit") {
+    inn.innerHTML = `<div style="position:absolute;right:24px;top:20px;padding:8px 12px;border-radius:14px;background:#26262e">Just book the cheapest train for me</div>
+      <div class="steps" style="position:absolute;left:24px;top:64px;right:60px;font-size:12px;line-height:1.6;color:#c8c8d0;opacity:0">Here are 12 steps you can follow:<br>1. Open the railway booking website.<br>2. Create an account and verify your phone…<br>3. Enter your source and destination…</div>
+      <div class="err" style="position:absolute;left:24px;right:24px;top:166px;padding:10px 12px;border-radius:10px;background:#3a1517;color:#ff9b9b;font-size:12px;opacity:0">⚠ Error 429: Too many requests. Please slow down.</div>
+      <div class="lim" style="position:absolute;left:24px;right:24px;top:214px;padding:12px;border-radius:12px;background:#24242c;border:1px solid #3a3a46;font-size:12.5px;opacity:0"><b>You've reached your message limit.</b><br><span style="color:#9a9aa6">Upgrade, or try again at 7:40 PM.</span></div>
+      ${box("", true)}<div style="position:absolute;left:40px;bottom:72px;display:flex;gap:6px;font-size:11px;color:#9a9aa6"><span style="padding:3px 9px;border-radius:10px;border:1px solid #3a3a46">⌕ Search <b style="color:#6fa8ff">on</b></span><span style="padding:3px 9px;border-radius:10px;border:1px solid #3a3a46">Reason</span></div>`;
+  }
+  return w;
+}
 
 scene({
   dur: DUR,
   cues: [
-    { at: 0, file: "sfx/drone.wav", gain: -10, dur: DUR, fadein: 2 },
-    { at: 7.3, file: "sfx/glitch1.wav", gain: -18, pan: -.4 }, { at: 9.8, file: "sfx/glitch2.wav", gain: -15, pan: .5 },
-    { at: 11.8, file: "sfx/glitch3.wav", gain: -12 }, { at: 13.2, file: "sfx/glitch1.wav", gain: -10, pan: .3 },
-    { at: 14.2, file: "sfx/glitch3.wav", gain: -8, pan: -.3 },
-    ...PILE.map(([id, at, pan, gain]) => ({ at, file: VO[id].file, pan, gain: gain - 2, voice: true })),
+    { at: 0, file: "sfx/drone.wav", gain: -21, dur: DUR, fadein: 3 },
+    { at: .55, file: "sfx/type.wav", gain: -26, dur: .95, fadeout: .1 },
+    { at: 1.55, file: "sfx/key.wav", gain: -18 },
+    ...KINDS.slice(1).map(([, at]) => ({ at: at, file: "sfx/swish.wav", gain: -26 })),   // the swish peaks at the slide's fastest (.22 s in)
+    ...STAGE3.map((at, i) => ({ at: at - .02, file: `sfx/glitch${(i % 3) + 1}.wav`, gain: -27 + i * 1.5 })),
+    ...LINES.map(([id, at, pan, gain]) => ({ at, file: VO[id].file, pan, gain: gain - 2, voice: true })),
   ],
   build(root) {
     root.style.background = "#000";
-    stage = h("div", { style: { position: "absolute", inset: 0 } });
+    stage = h("div", { style: { position: "absolute", inset: 0, background: "radial-gradient(1100px 700px at 50% 45%, #15151c, #030304)" } });
     root.append(stage);
-    frags = FRAGS.map((s) => {
-      const el = h("div", { text: s, style: { position: "absolute", font: "500 19px 'Inter', -apple-system, sans-serif", color: "#8a8a99",
-        padding: "10px 16px", borderRadius: "14px", border: "1px solid rgba(255,255,255,.12)", background: "rgba(255,255,255,.04)", whiteSpace: "nowrap" } });
-      stage.append(el); return el;
-    });
-    // each voice as words on screen: its own script, the English small underneath
-    words = PILE.slice(2, 14).map(([id, , pan]) => {
+    for (const [k] of KINDS) { wins[k] = makeApp(k); stage.append(wins[k]); }
+    grid = h("div", { style: { position: "absolute", inset: 0, display: "none", background: "#050507" } });
+    root.append(grid);
+    words = LINES.slice(7).map(([id, at, pan], i) => {
       const v = VO[id];
-      const el = h("div", { style: { position: "absolute", color: "#fff", whiteSpace: "nowrap", textShadow: "0 0 18px rgba(255,255,255,.25)" } });
-      el.innerHTML = `<div style="font:700 30px 'Inter', -apple-system, 'Kohinoor Devanagari', 'Tamil Sangam MN', 'Kohinoor Bangla', 'Kohinoor Telugu', 'Kannada Sangam MN', sans-serif">${esc(v.text)}</div>` +
-        (v.english ? `<div style="font:500 14px 'Inter', sans-serif;opacity:.6;margin-top:2px">${esc(v.english)}</div>` : "");
-      el.pan = pan;
-      stage.append(el); return el;
+      const el = h("div", { style: { position: "absolute", zIndex: 9, color: "#fff", whiteSpace: "nowrap", textShadow: "0 2px 14px #000, 0 0 2px #000" } });
+      el.innerHTML = `<div style="font:800 ${30 + (i % 3) * 6}px ${FONT}, 'Tamil Sangam MN', 'Kohinoor Bangla', 'Kohinoor Telugu', 'Kannada Sangam MN'">${esc(v.text)}</div>` +
+        (v.english ? `<div style="font:600 14px ${FONT};opacity:.75">${esc(v.english)}</div>` : "");
+      el.at = at; el.pan = pan;
+      root.append(el); return el;
     });
-    orb = h("div", { style: { position: "absolute", left: W / 2 - 110 + "px", top: H / 2 - 230 + "px", width: "220px", height: "220px" } });
-    orb.innerHTML = `
-      <div class="glow" style="position:absolute;inset:-70px;border-radius:50%;background:radial-gradient(circle, rgba(140,120,255,.45), rgba(80,160,255,.14) 45%, transparent 70%)"></div>
-      <div class="ball" style="position:absolute;inset:30px;border-radius:50%;background:conic-gradient(from 0deg, #7b6cff, #4fb3ff, #a46cff, #ff7ad9, #7b6cff);filter:blur(10px);opacity:.85"></div>
-      <div class="core" style="position:absolute;inset:44px;border-radius:50%;background:radial-gradient(circle at 40% 35%, #fff, #c9c4ff 30%, #6d5cff 75%)"></div>
-      <svg class="star" viewBox="-50 -50 100 100" width="120" height="120" style="position:absolute;left:50px;top:50px;overflow:visible">
-        <path d="M0-40C4-12 12-4 40 0 12 4 4 12 0 40-4 12-12 4-40 0-12-4-4-12 0-40z" fill="#fff"/></svg>
-      <svg class="rings" viewBox="0 0 220 220" width="220" height="220" style="position:absolute;inset:0;overflow:visible">
-        <circle cx="110" cy="110" r="104" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="3" stroke-dasharray="90 560" stroke-linecap="round"/>
-        <circle cx="110" cy="110" r="124" fill="none" stroke="rgba(160,180,255,.45)" stroke-width="2" stroke-dasharray="40 740" stroke-linecap="round"/></svg>`;
-    star = orb.querySelector(".star"); rings = orb.querySelector(".rings");
-    box = h("div", { style: { position: "absolute", left: W / 2 - 300 + "px", top: H / 2 + 40 + "px", width: "600px", height: "58px", borderRadius: "29px",
-      background: "rgba(255,255,255,.06)", border: "1px solid rgba(255,255,255,.16)", display: "flex", alignItems: "center", gap: "12px", padding: "0 22px",
-      font: "400 20px 'Inter', -apple-system, sans-serif", color: "#9a9aa8" } });
-    box.innerHTML = `<span class="tx">Ask anything</span><span class="cr" style="width:2px;height:24px;background:#ddd"></span><span style="flex:1"></span>
-      <span style="width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5" fill="none" stroke="#bbb" stroke-width="1.8"/></svg></span>`;
-    boxText = box.querySelector(".tx");
-    think = h("div", { style: { position: "absolute", left: 0, right: 0, top: H / 2 + 116 + "px", textAlign: "center", font: "500 22px 'Inter', -apple-system, sans-serif", color: "#8d8d9c" } });
-    stage.append(orb, box, think);
-    scan = h("div", { style: { position: "absolute", inset: 0, zIndex: 5, pointerEvents: "none",
-      background: "repeating-linear-gradient(0deg, rgba(255,255,255,.035) 0 1px, transparent 1px 3px)" } });
+    scan = h("div", { style: { position: "absolute", inset: 0, zIndex: 8, pointerEvents: "none", background: "repeating-linear-gradient(0deg, rgba(255,255,255,.03) 0 1px, transparent 1px 3px)" } });
     root.append(scan);
-    cap = captions(root, { bottom: 60 });
+    cap = captions(root);
   },
   at(t) {
     const f = Math.floor(t * 30);
-    const heat = clamp(Math.pow(p(t, 6.5, DUR), 1.4) * 1.1);   // calm until the pile starts
-    const flick = rnd(f) < heat * .45;
-    const born = eo(p(t, .2, 2.2));
-    const cyc = (t * (.35 + heat * 1.8)) % 1;
-    const form = Math.sin(Math.PI * Math.min(1, cyc * 1.25));
-    orb.style.opacity = (born * (flick ? .3 + .5 * rnd(f + 9) : 1)).toFixed(3);
-    orb.querySelector(".core").style.transform = `scale(${.55 + .45 * form * born})`;
-    orb.querySelector(".ball").style.transform = `rotate(${t * 90}deg) scale(${.7 + .3 * form})`;
-    orb.querySelector(".glow").style.opacity = .5 + .5 * form;
-    star.style.transform = `scale(${.2 + .8 * form}) rotate(${t * 40}deg)`;
-    star.style.transformOrigin = "60px 60px";
-    star.style.opacity = form > .25 ? 1 : 0;
-    rings.style.transformOrigin = "110px 110px";
-    rings.style.transform = `rotate(${t * (260 + heat * 600)}deg)`;
-    const q = "Can you just do this for me?";
-    const tq = t < 2.6 ? "" : t < 4.6 ? typed(q, t, 2.6, 15) : q;
-    boxText.textContent = tq || "Ask anything";
-    boxText.style.color = tq ? "#e8e8ee" : "#6f6f7c";
-    box.querySelector(".cr").style.opacity = Math.floor(t * 2.4) % 2 ? 1 : 0;
-    box.style.opacity = eo(p(t, 1.0, 2.0)) * (flick ? .5 : 1);
-    think.textContent = t > 4.8 ? "Thinking" + ".".repeat(1 + Math.floor(t * 2) % 3) : "";
-    think.style.opacity = .5 + .5 * Math.sin(t * 5);
-    const gx = flick ? (rnd(f + 3) - .5) * 60 * heat : 0;
-    const sc = 1 + heat * .12 * Math.sin(t * 13) + p(t, 0, DUR) * .08;
+    // stage 3's tiles are copies of the windows in their worst state: made once, when stage 2 has peaked
+    if (t >= STAGE3[0] && !grid.children.length) {
+      STAGE3.forEach((_, gi) => {
+        const [c, r] = GRIDS[gi], layer = h("div", { style: { position: "absolute", inset: 0, display: "none" } });
+        const tw = (W - 20) / c, th = tw * AH / AW, oy = (H - th * r) / 2;
+        for (let i = 0; i < c * r; i++) {
+          const cl = wins[KINDS[1 + ((i * 7 + gi * 3) % 5)][0]].cloneNode(true);
+          Object.assign(cl.style, { left: 10 + (i % c) * tw + "px", top: oy + Math.floor(i / c) * th + "px", transformOrigin: "0 0", transform: `scale(${(tw - 6) / AW})`, filter: "none", opacity: 1, display: "" });
+          layer.append(cl);
+        }
+        grid.append(layer);
+      });
+    }
+    // ---- stage 1: the calm app, centred and large ----
+    const ci = wins.calm.querySelector(".in");
+    const q = [..."मेरी स्क्रीन पर ये error क्या है?"];
+    ci.querySelector(".q").textContent = on(t, .55, 1.55) ? q.slice(0, Math.floor(p(t, .55, 1.5) * q.length)).join("") : "";
+    ci.querySelector(".cr").style.opacity = t < 1.55 && Math.floor(t * 2.4) % 2 === 0 ? 1 : 0;
+    ci.querySelector(".hello").style.opacity = 1 - p(t, 1.5, 1.7);
+    ci.querySelector(".user").style.opacity = p(t, 1.55, 1.75);
+    ci.querySelector(".wait").style.opacity = on(t, 1.75, 3.35) ? 1 : 0;
+    ci.querySelector(".spin").style.transform = `rotate(${t * 300}deg)`;
+    const ans = "I'm not able to see your screen. Could you describe what you're looking at, or copy the error text here?";
+    ci.querySelector(".ans").textContent = t < 3.35 ? "" : ans.slice(0, Math.floor(p(t, 3.35, 4.3) * ans.length));
+    ci.querySelector(".ans").style.opacity = t >= 3.35 ? 1 : 0;
+    // ---- stage 2: the others slide in; the row tightens with each ----
+    const n = KINDS.filter(([, a]) => t >= a).length;
+    const lay = (m) => ({ spread: Math.min(1, (m - 1) / 5), sc: lerp(1.6, .62, Math.min(1, (m - 1) / 4)) });
+    const lastA = KINDS[n - 1][1], u = n > 1 ? SOFT(p(t, lastA, lastA + .45)) : 1;
+    const L0 = lay(Math.max(1, n - 1)), L1 = lay(n), m0 = Math.max(1, n - 1);
+    const sc = lerp(L0.sc, L1.sc, u), spread = lerp(L0.spread, L1.spread, u), cols = lerp(m0, n, u);
+    KINDS.forEach(([k, a], i) => {
+      const w = wins[k];
+      const slotX = W / 2 + (i - (cols - 1) / 2) * 230 * spread - AW * sc / 2;
+      const slotY = H / 2 - AH * sc / 2 + (i % 2 ? 70 : -60) * spread - 20;
+      const k0 = i === 0 ? 1 : SOFT(p(t, a, a + .45));
+      const x = i === 0 ? slotX : lerp(W + 60, slotX, k0);
+      w.style.display = t >= a ? "" : "none";
+      w.style.zIndex = 1 + i;
+      w.style.transformOrigin = "0 0"; w.style.left = "0px"; w.style.top = "0px";
+      w.style.transform = `translate(${x}px, ${slotY}px) scale(${sc}) rotate(${(i - 2.5) * spread * 1.6}deg)`;
+      w.style.opacity = i === 0 ? eo(p(t, 0, .8)) : Math.min(1, k0 * 2);
+      w.style.filter = i < n - 2 ? `brightness(${1 - .25 * (n - 2 - i) / 4})` : "none";
+    });
+    const pk = wins.picker.querySelector(".menu");
+    pk.style.opacity = p(t, 5.55, 5.75); pk.style.transform = `translateY(${(1 - eo(p(t, 5.55, 5.8))) * -8}px)`;
+    const pr = wins.upgrade.querySelector(".price");
+    pr.style.opacity = p(t, 6.3, 6.5); pr.style.transform = `scale(${.94 + .06 * POP(p(t, 6.3, 6.55))})`;
+    const trace = ["Understanding the request…", "The user wants a form filled.", "I cannot interact with forms directly.", "Considering what the form might contain…",
+      "Perhaps I should explain how forms work.", "Reconsidering the approach…", "Drafting general guidance on filling forms…", "Checking guidelines…", "Re-reading the question…", "Thinking about the best way to explain…"];
+    wins.think.querySelector(".trace").innerHTML = trace.slice(0, Math.max(0, Math.floor((t - 6.9) * 6))).map((s) => `<div>${s}</div>`).join("");
+    wins.think.querySelector(".tt").textContent = `Thinking · ${Math.max(0, Math.floor((t - 6.7) * 9))}s`;
+    wins.think.querySelector(".spin").style.transform = `rotate(${t * 300}deg)`;
+    const r = wins.reader;
+    r.querySelector(".drop").style.opacity = 1 - p(t, 7.85, 8.0);
+    r.querySelector(".file").style.opacity = p(t, 7.85, 8.0);
+    r.querySelector(".hq").style.opacity = p(t, 8.0, 8.15);
+    r.querySelector(".wall").style.opacity = t > 8.25 ? 1 : 0;
+    r.querySelector(".wall").textContent = WALLTXT.slice(0, Math.floor(Math.max(0, t - 8.25) * 520));
+    const L = wins.limit;
+    L.querySelector(".steps").style.opacity = p(t, 8.55, 8.7);
+    L.querySelector(".err").style.opacity = p(t, 8.9, 9.0);
+    L.querySelector(".lim").style.opacity = p(t, 9.2, 9.35);
+    // ---- stage 3: multiply, shrink, tile; faster cuts ----
+    const g = STAGE3.filter((a) => t >= a).length;
+    stage.style.display = g ? "none" : "";
+    grid.style.display = g ? "" : "none";
+    [...grid.children].forEach((layer, i) => {
+      layer.style.display = i === g - 1 ? "" : "none";
+      if (i !== g - 1) return;
+      const a = STAGE3[i], b = STAGE3[i + 1] ?? DUR;
+      layer.style.transformOrigin = "50% 50%";
+      layer.style.transform = `scale(${1.1 - .1 * p(t, a, b)}) rotate(${(i % 2 ? 1 : -1) * .6}deg)`;
+      layer.style.filter = rnd(f) < .2 + i * .1 ? `hue-rotate(${(rnd(f + 2) - .5) * 40}deg) contrast(1.2)` : "none";
+    });
+    const heat = clamp(p(t, 9.6, DUR) * 1.2);
     stage.style.transformOrigin = "50% 50%";
-    stage.style.transform = `translate(${gx}px, ${(rnd(f + 5) - .5) * 10 * heat}px) scale(${sc})`;
-    stage.style.filter = heat > .12 ? `drop-shadow(${(4 + 10 * heat) * (rnd(f) - .3)}px 0 0 rgba(255,40,80,.7)) drop-shadow(${-(4 + 10 * heat) * (rnd(f + 1) - .3)}px 0 0 rgba(40,220,255,.7))` : "none";
-    stage.style.clipPath = flick && heat > .35 ? `inset(${rnd(f + 7) * 30}% 0 ${rnd(f + 8) * 30}% 0)` : "none";
-    frags.forEach((el, i) => {
-      const start = 6.8 + i * .42 * (1 - heat * .3);
-      const vis = t > start && rnd(f * 3 + i) < .3 + heat * .6;
-      el.style.opacity = vis ? (.25 + .55 * rnd(i * 7 + f)) : 0;
-      const sx = rnd(i * 13 + 1), sy = rnd(i * 17 + 2), jump = Math.floor(t * (1 + heat * 3) + i);
-      el.style.left = (60 + (sx * .7 + rnd(jump * 5 + i) * .3) * (W - 460)) + "px";
-      el.style.top = (40 + (sy * .7 + rnd(jump * 11 + i) * .3) * (H - 140)) + "px";
-      el.style.transform = `skewX(${flick ? (rnd(f + i) - .5) * 20 : 0}deg)`;
-    });
+    stage.style.transform = `scale(${1 + p(t, 0, 9.6) * .05})`;
+    grid.style.transform = `translate(${(rnd(f) - .5) * 14 * heat}px, ${(rnd(f + 1) - .5) * 8 * heat}px)`;
+    grid.style.filter = rnd(f + 5) < heat * .5 ? `drop-shadow(${8 * heat}px 0 0 rgba(255,40,80,.6)) drop-shadow(${-8 * heat}px 0 0 rgba(40,220,255,.6))` : "none";
+    scan.style.opacity = g ? .4 + heat * .6 : .15;
     words.forEach((el, i) => {
-      const at = PILE[i + 2][1], life = t - at;
-      const v = life > 0 && life < 2.4 + heat;
-      el.style.opacity = v ? clamp(life * 5) * (1 - clamp((life - 1.8 - heat) * 2)) * (flick && rnd(f + i) < .5 ? .4 : 1) : 0;
-      const x = Math.min(W - 560, Math.max(30, W / 2 + el.pan * (W / 2 - 300) - 200 + (rnd(i * 3) - .5) * 140));
-      el.style.left = x + "px"; el.style.top = 70 + rnd(i * 29) * (H - 230) + "px";
-      el.style.transformOrigin = "0 50%";
-      el.style.transform = `translate(${flick ? (rnd(f + i * 2) - .5) * 30 : 0}px, 0) scale(${1 + heat * .35 + life * .03})`;
+      const life = t - el.at;
+      el.style.opacity = life > 0 && life < 1.4 ? clamp(life * 6) * (1 - clamp((life - 1.0) * 3)) : 0;
+      el.style.left = Math.max(30, Math.min(W - 620, W / 2 + el.pan * (W / 2 - 340) - 240)) + "px";
+      el.style.top = 80 + rnd(i * 31 + 7) * (H - 260) + "px";
+      el.style.transform = `scale(${1 + life * .08})`;
     });
-    scan.style.opacity = .3 + heat * .7;
-    scan.style.transform = `translateY(${(f % 3)}px)`;
-    cap(t, [said(VO["o-hi"], 1.5, .6), said(VO["o-en1"], 5.0, .6)]);
+    cap(t, LINES.slice(0, 7).map(([id, at], i) => { const v = VO[id], nx = LINES[i + 1][1]; return [at, Math.min(at + v.dur + .25, i < 6 ? nx - .02 : 9.6), v.text, v.english]; }));
   },
 });
