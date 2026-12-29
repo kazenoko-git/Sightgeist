@@ -8,10 +8,11 @@ const NUDGE = R3.extra.find((e) => e.type === "nudge"), LINE = R3.extra.find((e)
 // reminder (R3.clips[2]) dropped "बजे" inside the brackets; out/ring6 says every word of LINE
 const SAYC = { file: "out/ring6/hi-IN-1.wav", dur: 2.72 };
 const CX = W - 500, CY = 96, CW = 420, CH = 600;
-const T = { lapse: .2, lapseEnd: 2.2, ring: 2.5 };
+const IN = .5;   // a dissolve from chess's last frame (build/bridge/chess-end.jpg) into Rohan's desk
+const T = { lapse: .2 + IN, lapseEnd: 2.2 + IN, ring: 2.5 + IN };
 T.answer = T.ring + 2.6; T.say = T.answer + .6; T.sayEnd = T.say + SAYC.dur;
 const DUR = T.sayEnd + 1.0;
-let S, chat, answerAt, big, cap, hands;
+let S, chat, answerAt, big, cap, hands, from;
 
 scene({
   dur: DUR,
@@ -44,8 +45,12 @@ scene({
     root.append(big);
     cap = captions(root, { x: 420, maxW: 760 });
     vignette(root, .3);
+    from = h("img", { src: "/video/build/bridge/chess-end.jpg", style: { position: "absolute", left: 0, top: 0, width: W + "px", height: H + "px", zIndex: 300, transformOrigin: "50% 50%" } });
+    root.append(from);
   },
   at(t) {
+    const d = SOFT(p(t, .05, IN + .35));
+    from.style.opacity = 1 - d; from.style.transform = `scale(${1 + .06 * d})`; from.style.filter = `blur(${d * 6}px)`;
     // 2:39 → 4:00, eased, the light in the room shifting
     const k = SOFT(p(t, T.lapse, T.lapseEnd));
     const mins = Math.round(lerp(14 * 60 + 39, 16 * 60, k)), hh = Math.floor(mins / 60), mm = mins % 60;
