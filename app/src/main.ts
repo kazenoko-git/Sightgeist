@@ -978,6 +978,8 @@ form.addEventListener("submit", (e) => {
 /* ---------- controls ---------- */
 
 $("#close").addEventListener("click", () => { emitTo("overlay", "clear"); win.hide(); });
+// Windows has no Dock: the pill comes back from its icon in the tray (by the clock).
+if (!isMac) $("#close").title = "Hide (click Sightgeist in the tray, by the clock, to bring it back)";
 $("#mode").addEventListener("click", toggle);
 $("#collapse").addEventListener("click", () => { if (expanded()) toggle(); });
 $("#widen").addEventListener("click", () => { moving = moving.then(toggleWide).catch(() => {}); });
