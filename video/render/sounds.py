@@ -209,9 +209,109 @@ def music(sec=150, bpm=96):
     save("music.wav", L, R)
 
 
-# ---- the piano: Sightgeist's real Für Elise plan, played by a simple piano voice ----
-def piano(sec=16.0):
-    tl = json.loads((V / "out" / "piano2" / "timeline.json").read_text())
+# ---- Rohan comes home: built from filtered noise and sines, nothing sampled ----
+def reverb(x, amt=.35, tail=(.023, .041, .067, .097, .139, .19, .26)):
+    y = x.copy()
+    for i, d in enumerate(tail):
+        k = int(d * SR)
+        y[k:] += x[:-k] * amt * (.75 ** i)
+    return lp_fast(y, 6000)
+
+
+def door():
+    """a front door swinging shut: a soft whoosh of air, the slab's low thud, the latch's click"""
+    n = int(1.6 * SR); x = np.zeros(n)
+    t = t_(.35); air = lp_fast(pink(len(t)), 900) * np.sin(np.pi * t / .35) ** 2 * .25
+    x[:len(t)] += air
+    i = int(.32 * SR); tt = t_(.5)
+    thud = (np.sin(2 * np.pi * 62 * tt) * .9 + np.sin(2 * np.pi * 97 * tt) * .5) * np.exp(-tt * 14)
+    thud += lp_fast(rng.standard_normal(len(tt)), 500) * np.exp(-tt * 30) * 1.4
+    x[i:i + len(tt)] += thud
+    j = int(.36 * SR); ct = t_(.06)
+    latch = (rng.standard_normal(len(ct)) * np.exp(-ct * 220) + np.sin(2 * np.pi * 3100 * ct) * np.exp(-ct * 160) * .6) * .5
+    x[j:j + len(ct)] += latch
+    j2 = int(.47 * SR); x[j2:j2 + len(ct)] += latch * .45
+    save("door.wav", reverb(x, .45))
+
+
+def steps(count=5, gap=.52):
+    n = int((count * gap + .8) * SR); x = np.zeros(n)
+    for k in range(count):
+        i = int((.1 + k * gap + rng.uniform(-.03, .03)) * SR); tt = t_(.22)
+        heel = np.sin(2 * np.pi * (80 + 20 * rng.random()) * tt) * np.exp(-tt * 28) * .7
+        scuff = lp_fast(rng.standard_normal(len(tt)), 1800) * np.exp(-tt * 45) * .5
+        x[i:i + len(tt)] += (heel + scuff) * (.7 + .3 * rng.random()) * (1 - k * .06)
+    save("steps.wav", reverb(x, .3))
+
+
+def chair():
+    """a desk chair pulled out and sat in: casters rolling, a spring's creak, the seat taking weight"""
+    n = int(1.5 * SR); x = np.zeros(n)
+    t = t_(.55); roll = lp_fast(rng.standard_normal(len(t)), 260) * (np.sin(np.pi * t / .55) ** 1.5) * .9
+    roll *= 1 + .5 * np.sin(2 * np.pi * 23 * t)
+    x[:len(t)] += roll
+    i = int(.62 * SR); ct = t_(.32)
+    f = 520 + 160 * np.sin(np.pi * ct / .32)
+    creak = np.sin(2 * np.pi * np.cumsum(f) / SR) * (np.abs(np.sin(2 * np.pi * 38 * ct)) ** 3) * np.sin(np.pi * ct / .32) * .28
+    x[i:i + len(ct)] += creak
+    j = int(.66 * SR); st = t_(.3)
+    x[j:j + len(st)] += np.sin(2 * np.pi * 70 * st) * np.exp(-st * 16) * .55
+    save("chair.wav", reverb(x, .25))
+
+
+def pc_on(sec=6.0):
+    """the power button's click, then the fans spinning up into a steady, quiet hum"""
+    n = int(sec * SR); t = t_(sec)
+    x = np.zeros(n)
+    ct = t_(.04); x[:len(ct)] += rng.standard_normal(len(ct)) * np.exp(-ct * 300) * .6
+    spin = np.clip((t - .15) / 1.6, 0, 1) ** .7
+    f = 40 + 95 * spin
+    hum = np.sin(2 * np.pi * np.cumsum(f) / SR) * .12 * spin + np.sin(2 * np.pi * np.cumsum(f * 2) / SR) * .04 * spin
+    fan = lp_fast(pink(n), 700) * .22 * spin
+    x += (hum + fan) * env(n, .01, .4)
+    save("pc_on.wav", x)
+
+
+def chime():
+    """a soft two-chord swell when the desktop comes up (our own, not any system's sound)"""
+    t = t_(3.2)
+    x = np.zeros(len(t))
+    for i, m in enumerate([65, 72, 77, 81]):
+        f = 440 * 2 ** ((m - 69) / 12)
+        a = np.clip((t - i * .08) / .6, 0, 1)
+        x += np.sin(2 * np.pi * f * t) * a * np.exp(-t * 1.1) * (.6 ** (i * .5))
+    save("chime.wav", x * env(len(t), .02, .8) * .25)
+
+
+def riser(sec=1.6):
+    t = t_(sec)
+    x = lp_fast(pink(len(t)), 3500) * (t / sec) ** 2.2
+    x += np.sin(2 * np.pi * np.cumsum(200 + 900 * (t / sec) ** 2) / SR) * .15 * (t / sec) ** 2
+    save("riser.wav", x * .6)
+
+
+def hit():
+    t = t_(2.2)
+    x = (np.sin(2 * np.pi * 48 * t) * np.exp(-t * 3.5) + lp_fast(rng.standard_normal(len(t)), 900) * np.exp(-t * 9) * .7)
+    save("hit.wav", reverb(x, .4) * .8)
+
+
+def swoosh(name, sec, lo, hi):
+    t = t_(sec)
+    x = pink(len(t)) * np.sin(np.pi * t / sec) ** 3
+    X = np.fft.rfft(x); f = np.fft.rfftfreq(len(x), 1 / SR)
+    X *= np.exp(-((np.log(f + 1) - np.log((lo + hi) / 2)) ** 2) / 1.4)
+    save(name, np.fft.irfft(X, len(x)) * 3)
+
+
+def keyclick():
+    t = t_(.05)
+    save("key.wav", lp_fast(rng.standard_normal(len(t)) * np.exp(-t * 500), 4000) * .7)
+
+
+# ---- the piano: Sightgeist's real plans, played by a simple piano voice ----
+def piano(sec=16.0, run="piano2", out="furelise", cents=0.0):
+    tl = json.loads((V / "out" / run / "timeline.json").read_text())
     MAP = "1234567890qwertyuiopasdfghjklzxcvbnm"
     low, down, notes = 48, {}, []
     for at, _, k, press in tl:
@@ -228,7 +328,7 @@ def piano(sec=16.0):
     n = int((sec + 2) * SR)
     x = np.zeros(n)
     for s, e, m in notes:
-        f = 440 * 2 ** ((m - 69) / 12)
+        f = 440 * 2 ** ((m - 69 + cents / 100) / 12)
         dur = max(.15, e - s) + .35
         tt = t_(dur)
         v = sum((1 / k ** 1.4) * np.sin(2 * np.pi * f * k * tt) * np.exp(-tt * (2.2 + k * .9)) for k in range(1, 7))
@@ -239,8 +339,8 @@ def piano(sec=16.0):
     rev = np.zeros_like(x)
     for d, g in [(.031, .35), (.047, .28), (.071, .2), (.11, .14), (.17, .09)]:
         rev[int(d * SR):] += x[: -int(d * SR)] * g
-    save("furelise.wav", x + lp_fast(rev, 3000))
-    (OUT / "furelise.json").write_text(json.dumps(notes))
+    save(f"{out}.wav", x + lp_fast(rev, 3000))
+    (OUT / f"{out}.json").write_text(json.dumps(notes))
 
 
 if __name__ == "__main__":
@@ -248,5 +348,9 @@ if __name__ == "__main__":
     room(); click(); keys(); clack(); whoosh(); ringtone()
     tone("tone.wav", [523.25, 784.0], 3.5)
     tone("resolve.wav", [261.63, 392.0, 523.25, 659.25], 6, decay=.7, gain=.3)
-    music(); piano()
+    piano()
+    # Winter: the recording in music/ sits about 20 cents under A440, so the piano is tuned to it
+    piano(30.0, "piano3", "winter_piano", cents=-20)
+    door(); steps(); chair(); pc_on(); chime(); riser(); hit(); keyclick()
+    swoosh("swish.wav", .45, 900, 5000); swoosh("swoosh_low.wav", .9, 200, 1600)
     print("sounds in", OUT)

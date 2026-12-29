@@ -30,13 +30,16 @@ def scene(name: str) -> dict:
             cur["notes"].append({"id": e["mark"]["id"], "text": e["mark"]["text"]})
         elif e["type"] == "speak":
             f = OUT / name / e["audio"]
-            cur["clips"].append({"file": f"out/{name}/{e['audio']}", "dur": round(dur(f), 3)})
+            cur["clips"].append({"file": f"out/{name}/{e['audio']}", "dur": round(dur(f), 3), "t": e.get("t")})
+        elif e["type"] == "cursor":
+            cur["cursor"].append({k: e[k] for k in ("x", "y", "label", "click", "t") if k in e})
         elif e["type"] in ("nudge", "answered"):
             cur.setdefault("extra", []).append(e)
-    return {"request": d.get("request") or d["requests"][0], "turns": turns}
+    return {"request": d.get("request") or d["requests"][0], "turns": turns, "blocked": d.get("blocked_actions", [])}
 
 
-data = {name: scene(name) for name in ["rohan", "meena", "piano", "chess", "teen", "office", "remind", "piano2", "teen2", "ring"]}
+data = {name: scene(name) for name in ["rohan", "meena", "piano", "chess", "teen", "office", "remind", "piano2", "teen2", "ring",
+                                    "rohan3", "ananya", "aditya", "student", "piano3"]}
 lines = json.loads((OUT / "voices" / "lines.json").read_text())
 for k, v in lines.items():
     v["file"] = f"out/voices/{k}.wav"
