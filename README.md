@@ -21,7 +21,7 @@ Built for the [Sarvam Year-End Hackathon 2026](https://www.sarvam.ai/year-end-ha
 
 ### Note to reviewers — Post-submission security update
 
-I apologise for committing changes after the submission deadline. During a routine security audit, I discovered a serious vulnerability in Sightgeist's desktop application that could permit unauthorised access to its privileged automation capabilities.
+I apologise for committing changes after the submission deadline. During a routine security audit, I discovered a serious vulnerability in Sightgeist's desktop application that could permit unauthorised access to its privileged automation capabilities. There was no confirmed evidence of exploitation yet.
 
 This update is strictly a security patch, not a feature or performance improvement. The original submission remains available in the commit history for evaluation.
 
