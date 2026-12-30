@@ -1,4 +1,5 @@
 /** Connection to the Python core (ws://127.0.0.1:8765/ws), with auto-reconnect. */
+import { invoke } from "@tauri-apps/api/core";
 
 export type CoreEvent =
   | { type: "status"; state: "thinking" | "idle" }
@@ -36,12 +37,14 @@ export type CoreEvent =
   | { type: "error"; message: string };
 
 const URL = "ws://127.0.0.1:8765/ws";
+// The app's per-launch secret: the core refuses a socket without it (any web page could connect otherwise).
+const token = invoke<string>("core_token").catch(() => "");
 
 export function connectCore(onEvent: (e: CoreEvent) => void, onLink: (up: boolean, send: (m: object) => boolean) => void) {
   let socket: WebSocket | null = null;
 
-  const open = () => {
-    socket = new WebSocket(URL);
+  const open = async () => {
+    socket = new WebSocket(`${URL}?token=${encodeURIComponent(await token)}`);
     socket.onopen = () => onLink(true, send);
     socket.onmessage = (m) => onEvent(JSON.parse(m.data));
     socket.onclose = () => { onLink(false, send); setTimeout(open, 1500); };

@@ -223,7 +223,27 @@ fn watch_cursor(app: tauri::AppHandle, overlay: WebviewWindow) {
 #[derive(Default)]
 struct Core(Mutex<Option<Child>>);
 
-fn start_core() -> Option<Child> {
+/// A random secret made fresh each launch. The core this app starts gets it, and only a socket
+/// that sends it back may connect, so no web page or other program can drive the computer.
+struct Token(String);
+
+fn new_token() -> String {
+    use std::hash::{BuildHasher, Hasher};
+    // RandomState is seeded from the OS's random source; four of them make 256 bits.
+    (0..4).map(|i| {
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u64(i);
+        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+        format!("{:016x}", h.finish())
+    }).collect()
+}
+
+#[tauri::command]
+fn core_token(token: tauri::State<Token>) -> String {
+    token.0.clone()
+}
+
+fn start_core(token: &str) -> Option<Child> {
     // Something on the port: either a core started by hand (leave it alone), or the last
     // launch's core, still shutting down after a quit or restart (it notices the app is gone
     // within ~2 s). Wait for that one to go, or we'd end up with no core at all.
@@ -244,6 +264,7 @@ fn start_core() -> Option<Child> {
         let mut cmd = Command::new(&core);
         // the core exits by itself when this pid is gone (quit or crash)
         cmd.env("SIGHTGEIST_PARENT", std::process::id().to_string());
+        cmd.env("SIGHTGEIST_TOKEN", token);
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -264,7 +285,7 @@ fn start_core() -> Option<Child> {
         c.args(["run", "sightgeist-core"]);
         c
     };
-    match cmd.current_dir(&dir).spawn() {
+    match cmd.current_dir(&dir).env("SIGHTGEIST_TOKEN", token).spawn() {
         Ok(child) => Some(child),
         Err(e) => {
             eprintln!("could not start the core in {}: {e}", dir.display());
@@ -344,13 +365,14 @@ pub fn run() {
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(HitAreas::default())
         .manage(Core::default())
-        .invoke_handler(tauri::generate_handler![set_hit_areas, set_persistent, set_overlay_busy, cursor_pos, open_privacy, restart_app])
+        .manage(Token(new_token()))
+        .invoke_handler(tauri::generate_handler![set_hit_areas, set_persistent, set_overlay_busy, cursor_pos, open_privacy, restart_app, core_token])
         .setup(|app| {
             // Start the core beside the window, not before it: the window shows at once even
             // while the last launch's core is still letting go of the port.
             let handle = app.handle().clone();
             std::thread::spawn(move || {
-                let child = start_core();
+                let child = start_core(&handle.state::<Token>().0);
                 *handle.state::<Core>().0.lock().unwrap() = child;
             });
             let Some(bar) = app.get_webview_window("bar") else { return Ok(()) };

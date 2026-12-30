@@ -292,9 +292,9 @@
 
   <div class="cta">
     <a class="btn primary" href="/app">Try it in your browser →</a>
-    <a class="btn" id="download" href="https://github.com/kazenoko-git/Sightgeist/releases/tag/v1.0" target="_blank" rel="noopener">Download</a>
+    <a class="btn" id="download" href="https://github.com/kazenoko-git/Sightgeist/releases/tag/v1.0.1" target="_blank" rel="noopener">Download</a>
   </div>
-  <p class="small">macOS · Windows · Android · Web &nbsp;·&nbsp; <a href="https://github.com/kazenoko-git/Sightgeist/releases/tag/v1.0" target="_blank" rel="noopener">All downloads</a></p>
+  <p class="small">macOS · Windows · Android · Web &nbsp;·&nbsp; <a href="https://github.com/kazenoko-git/Sightgeist/releases/tag/v1.0.1" target="_blank" rel="noopener">All downloads</a></p>
 </section>
 
 <section class="s" id="how">
@@ -343,7 +343,7 @@
     <p class="muted rv">Sign in with Google and start chatting in a few seconds. The apps are free. No, really.</p>
     <div class="cta rv">
       <a class="btn primary" href="/app">Try it in your browser →</a>
-      <a class="btn" id="download2" href="https://github.com/kazenoko-git/Sightgeist/releases/tag/v1.0" target="_blank" rel="noopener">Download</a>
+      <a class="btn" id="download2" href="https://github.com/kazenoko-git/Sightgeist/releases/tag/v1.0.1" target="_blank" rel="noopener">Download</a>
     </div>
   </div>
 </section>
@@ -368,12 +368,12 @@
 {
   const ua = navigator.userAgent;
   const phone = /iPhone|iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1);
-  const REL = "https://github.com/kazenoko-git/Sightgeist/releases/download/v1.0/";
+  const REL = "https://github.com/kazenoko-git/Sightgeist/releases/download/v1.0.1/";
   let label = "Download", file = "";
   if (/Android/.test(ua)) { label = "Get the Android app"; file = "Sightgeist_1.0.0_android.apk"; }
   else if (phone) label = "";  // no iPhone app: the browser button covers it
-  else if (/Windows/.test(ua)) { label = "Download for Windows"; file = "Sightgeist_1.0.0_x64-setup.exe"; }
-  else if (/Mac/.test(ua)) { label = "Download for Mac"; file = "Sightgeist_1.0.0_aarch64.dmg"; }
+  else if (/Windows/.test(ua)) { label = "Download for Windows"; file = "Sightgeist_1.0.1_x64-setup.exe"; }
+  else if (/Mac/.test(ua)) { label = "Download for Mac"; file = "Sightgeist_1.0.1_aarch64.dmg"; }
   for (const d of [document.getElementById("download"), document.getElementById("download2")]) {
     if (!label) { d.remove(); continue; }
     d.textContent = label;

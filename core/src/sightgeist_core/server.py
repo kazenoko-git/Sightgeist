@@ -31,7 +31,7 @@ import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 
 from .agent import Agent, actions  # actions: this platform's typing and clicking
-from .config import HOST, PORT
+from .config import HOST, PORT, TOKEN
 from .sarvam import Sarvam
 from . import vision
 
@@ -111,8 +111,28 @@ async def health() -> dict:
     return {"ok": True, "key": sarvam.keys.current()[0] if sarvam.keys.has_any() else ""}
 
 
+# The app's own pages: tauri://localhost on macOS, http(s)://tauri.localhost on Windows, and the
+# dev server. A browser always says where a page comes from, so any website you happen to have open
+# is turned away here: without this it could drive your computer through the agent.
+APP_ORIGINS = {"tauri://localhost", "http://tauri.localhost", "https://tauri.localhost",
+               "http://localhost:1420", "http://127.0.0.1:1420"}
+
+
+def allowed(socket: WebSocket) -> bool:
+    import hmac
+    origin = socket.headers.get("origin")
+    if origin is not None and origin not in APP_ORIGINS:
+        return False
+    # with a token from the app, everyone needs it, browsers and other programs alike
+    return not TOKEN or hmac.compare_digest(socket.query_params.get("token", ""), TOKEN)
+
+
 @app.websocket("/ws")
 async def ws(socket: WebSocket) -> None:
+    if not allowed(socket):
+        log.warning("refused a connection from %s", socket.headers.get("origin") or "a local program")
+        await socket.close(code=1008)
+        return
     await socket.accept()
 
     async def emit(event: dict) -> None:

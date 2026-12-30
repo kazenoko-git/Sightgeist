@@ -5,14 +5,11 @@
   </picture>
 </p>
 
-> [!WARNING]
-> A security fix for the desktop app is coming once judging ends. The repo is frozen until then, so please quit Sightgeist when you're not using it.
-
 <p align="center">
   <a href="https://sightgeist.wingit.tech"><b>Website</b></a> ·
   <a href="https://sightgeist.wingit.tech/app"><b>Try it in your browser</b></a> ·
   <a href="https://youtu.be/1hXYo26jT5Y"><b>Watch the film (2:40)</b></a> ·
-  <a href="https://github.com/kazenoko-git/Sightgeist/releases/tag/v1.0"><b>Download v1.0</b></a> ·
+  <a href="https://github.com/kazenoko-git/Sightgeist/releases/tag/v1.0.1"><b>Download v1.0.1</b></a> ·
   <a href="https://sightgeist.wingit.tech/benchmarks"><b>Benchmarks</b></a>
 </p>
 
@@ -21,6 +18,16 @@
 **An assistant that uses your computer for you, in your language.** Say what you want and Sightgeist clicks, types and switches apps to get it done, with each action taking about 0.3 s. It answers by drawing straight onto your screen, chats with you on your phone and the web, and can call you. All of it runs on Sarvam AI, in 11 Indian languages.
 
 Built for the [Sarvam Year-End Hackathon 2026](https://www.sarvam.ai/year-end-hackathon) (Open Initiative track) by Wing It.
+
+### Note to reviewers — Post-submission security update
+
+I apologise for committing changes after the submission deadline. During a routine security audit, I discovered a serious vulnerability in Sightgeist's desktop application that could permit unauthorised access to its privileged automation capabilities.
+
+This update is strictly a security patch, not a feature or performance improvement. The original submission remains available in the commit history for evaluation.
+
+I would rather risk a penalty for a post-submission commit than knowingly leave a reviewer's computer vulnerable.
+
+Thank you for your understanding.
 
 ### Try it without installing anything
 
@@ -36,13 +43,13 @@ The [web chat](https://sightgeist.wingit.tech/app) works in any browser: sign in
 
 ## Download
 
-**[v1.0 - Sightgeist 1.0 for macOS, Windows and Android →](https://github.com/kazenoko-git/Sightgeist/releases/tag/v1.0)**
+**[v1.0.1 - Sightgeist 1.0.1 for macOS, Windows and Android →](https://github.com/kazenoko-git/Sightgeist/releases/tag/v1.0.1)**
 
 | | File | |
 |---|---|---|
-| 🪟 **Windows 10/11** | `Sightgeist_1.0.0_x64-setup.exe` | Run it; Sightgeist appears in the Start menu. |
+| 🪟 **Windows 10/11** | `Sightgeist_1.0.1_x64-setup.exe` | Run it; Sightgeist appears in the Start menu. |
 | 🤖 **Android** | `Sightgeist_1.0.0_android.apk` | Open it on your phone and allow installing from your browser. Sign in with the same Google account as on your computer to share chats and memory. |
-| 🍎 **macOS (Apple silicon)** | `Sightgeist_1.0.0_aarch64.dmg` | Drag Sightgeist to Applications and open it. It isn't notarised yet, so macOS says it "can't be opened": press **Done**, then go to **System Settings → Privacy & Security**, scroll down and press **Open Anyway** (once). |
+| 🍎 **macOS (Apple silicon)** | `Sightgeist_1.0.1_aarch64.dmg` | Drag Sightgeist to Applications and open it. It isn't notarised yet, so macOS says it "can't be opened": press **Done**, then go to **System Settings → Privacy & Security**, scroll down and press **Open Anyway** (once). |
 
 On first launch a **Get started** screen walks you through it: paste your Sarvam API key ([free at dashboard.sarvam.ai](https://dashboard.sarvam.ai); stored on your computer in `~/.sightgeist/.env`, and encrypted on your Sightgeist account if you sign in, so your other devices don't ask for it), then on macOS turn on **Accessibility** and **Screen Recording** (each button opens the right Settings page and ticks itself off). No Python or anything else to install: the core ships inside the app. On Windows it works straight away.
 

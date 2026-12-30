@@ -12,6 +12,9 @@ load_dotenv(ROOT / ".env")
 SARVAM_BASE_URL = "https://api.sarvam.ai"
 HOST = os.getenv("SIGHTGEIST_HOST", "127.0.0.1")
 PORT = int(os.getenv("SIGHTGEIST_PORT", "8765"))
+# The app makes a random token each launch and hands it to the core it starts; /ws then refuses
+# anyone without it. A core started by hand has none, and only checks where a connection comes from.
+TOKEN = os.getenv("SIGHTGEIST_TOKEN", "")
 
 # Local state (which key is exhausted, memory db, ...). Gitignored.
 STATE_DIR = Path(os.getenv("SIGHTGEIST_STATE", Path.home() / ".sightgeist"))
