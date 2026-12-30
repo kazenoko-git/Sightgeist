@@ -270,8 +270,9 @@ async def ws(socket: WebSocket) -> None:
                     async def acct(kind=msg["type"]) -> None:
                         try:
                             if kind == "sign_in":
-                                async def link(url: str) -> None:
-                                    await emit({"type": "account", **account.status(), "waiting": True, "url": url})
+                                async def link(url: str, pair: str) -> None:
+                                    await emit({"type": "account", **account.status(), "waiting": True, "url": url,
+                                                "pair": pair})
                                 await account.sign_in(link)
                                 await _use_account_key()
                             else:

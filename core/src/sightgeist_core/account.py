@@ -77,12 +77,13 @@ async def _call(method: str, path: str, **kw) -> dict | None:
     return r.json()
 
 
-async def sign_in(on_link: Callable[[str], Awaitable[None]] | None = None) -> dict:
+async def sign_in(on_link: Callable[[str, str], Awaitable[None]] | None = None) -> dict:
+    """on_link gets the sign-in link and the code to type there (the browser asks for it)."""
     async with httpx.AsyncClient(timeout=20) as http:
         start = (await http.post(f"{CLOUD}/auth/login", json={"device": DEVICE})).json()
         webbrowser.open(start["url"])
         if on_link:
-            await on_link(start["url"])
+            await on_link(start["url"], start.get("pair", ""))
         for _ in range(150):  # up to 5 minutes
             await asyncio.sleep(2)
             r = (await http.get(f"{CLOUD}/auth/login/poll", params={"code": start["code"]})).json()

@@ -18,8 +18,10 @@ CREATE TABLE IF NOT EXISTS sessions (
   created INTEGER, seen INTEGER
 );
 CREATE TABLE IF NOT EXISTS logins (  -- app sign-in: the app polls until the browser finishes
-  code TEXT PRIMARY KEY, device TEXT, token TEXT, created INTEGER
+  code TEXT PRIMARY KEY, device TEXT, token TEXT, created INTEGER,
+  pair TEXT, tries INTEGER DEFAULT 0  -- the code the app shows; the browser must type it (5 tries)
 );
+-- older databases: ALTER TABLE logins ADD COLUMN pair TEXT; ALTER TABLE logins ADD COLUMN tries INTEGER DEFAULT 0;
 CREATE TABLE IF NOT EXISTS messages (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id TEXT NOT NULL,

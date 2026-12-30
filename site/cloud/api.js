@@ -19,6 +19,7 @@ export async function handle(request, env, url) {
   if (p === "/auth/google/callback") return auth.callback(request, env, url);
   if (p === "/auth/login" && request.method === "POST") return auth.loginStart(request, env, url);
   if (p === "/auth/login/poll") return auth.loginPoll(request, env, url);
+  if (p === "/auth/login/confirm" && request.method === "POST") return auth.loginConfirm(request, env, url);
 
   const user = await auth.userFrom(request, env);
   if (!user) return json({ error: "signed out" }, 401);

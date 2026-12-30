@@ -6,6 +6,11 @@
 // for a login code, opens /auth/google?login=<code> in the real browser, and polls
 // /auth/login/poll until the browser finishes. Then it gets its own token.
 //
+// The app also gets a short code (e.g. K7M-2QX) to show, and the browser asks for it before the
+// sign-in goes through. Without it, anyone could request a sign-in link, send it to someone, and
+// collect that person's session when they signed in: the code proves the person signing in is
+// the one sitting at the app.
+//
 // Plain sign-in asks only for name and email. Google Calendar (read-only) is a separate, optional
 // step (/auth/google?calendar=1) so the first sign-in shows no scary permission screen.
 
@@ -119,22 +124,71 @@ export async function callback(request, env, url) {
   if (st.login) {
     const row = await env.DB.prepare("SELECT * FROM logins WHERE code = ?").bind(st.login).first();
     if (!row || Date.now() - row.created > LOGIN_TTL) return page("That sign-in link expired", "Go back to Sightgeist and try again.");
-    const token = await newSession(env, user.id, row.device);
-    await env.DB.prepare("UPDATE logins SET token = ? WHERE code = ?").bind(token, st.login).run();
-    return page("You're signed in", "Go back to Sightgeist. You can close this tab.");
+    return askPair(await packState(env, { login: st.login, uid: user.id }), row.device);
   }
   const token = await newSession(env, user.id, "web");
   return Response.redirect(`${url.origin}/app#token=${token}`, 302);
+}
+
+const PAIR_ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";  // no 0/O, 1/I: easy to read off a screen
+const MAX_TRIES = 5;
+const DEVICES = { mac: "Mac", windows: "PC", android: "phone", web: "browser", app: "device" };
+
+function newPair() {
+  const b = crypto.getRandomValues(new Uint8Array(6));
+  const s = [...b].map((x) => PAIR_ABC[x % PAIR_ABC.length]).join("");
+  return `${s.slice(0, 3)}-${s.slice(3)}`;
+}
+const norm = (t) => String(t || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+function askPair(ticket, device, error = "") {
+  const where = DEVICES[device] || "device";
+  return new Response(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Finish signing in</title><body style="font:17px system-ui;background:#0f1014;color:#eee;display:grid;place-items:center;min-height:90vh;text-align:center;margin:0;padding:20px">
+<form method="post" action="/auth/login/confirm" style="max-width:420px">
+<div style="font-size:42px">👻</div><h2>Type the code from Sightgeist</h2>
+<p style="color:#aaa">Sightgeist on your ${where} shows a code. Type it here to finish signing in.</p>
+<input type="hidden" name="ticket" value="${ticket}">
+<input name="pair" required autofocus autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="ABC-123"
+  style="font:600 26px ui-monospace,monospace;letter-spacing:3px;text-align:center;width:220px;padding:10px;border-radius:12px;border:2px solid #444;background:#1a1b22;color:#fff">
+${error ? `<p style="color:#ff8a7a">${error}</p>` : ""}
+<p><button style="font:600 17px system-ui;padding:12px 28px;border-radius:12px;border:0;background:#f5a623;color:#111;cursor:pointer">Sign in</button></p>
+<p style="color:#ff8a7a;font-size:15px">If someone sent you this link or told you a code, stop here. Only finish if you just pressed Sign in in Sightgeist yourself.</p>
+</form>`, { headers: { "content-type": "text/html; charset=utf-8", "x-frame-options": "DENY",
+    "content-security-policy": "frame-ancestors 'none'", "cache-control": "no-store" } });
+}
+
+// App sign-in, step 2 (in the browser, after Google): the code the app shows.
+export async function loginConfirm(request, env, url) {
+  const form = await request.formData().catch(() => null);
+  const ticket = String(form?.get("ticket") || "");
+  const st = await unpackState(env, ticket).catch(() => null);
+  if (!st?.login || !st.uid) return page("That sign-in link expired", "Go back to Sightgeist and try again.");
+  const row = await env.DB.prepare("SELECT * FROM logins WHERE code = ?").bind(st.login).first();
+  if (!row || Date.now() - row.created > LOGIN_TTL || !row.pair || row.token)
+    return page("That sign-in link expired", "Go back to Sightgeist and try again.");
+  if (norm(form.get("pair")) !== norm(row.pair)) {
+    const tries = (row.tries || 0) + 1;
+    if (tries >= MAX_TRIES) {
+      await env.DB.prepare("DELETE FROM logins WHERE code = ?").bind(st.login).run();
+      return page("Too many wrong codes", "This sign-in was stopped. Go back to Sightgeist and press Sign in again.");
+    }
+    await env.DB.prepare("UPDATE logins SET tries = ? WHERE code = ?").bind(tries, st.login).run();
+    return askPair(ticket, row.device, `That's not the code. ${MAX_TRIES - tries} ${MAX_TRIES - tries === 1 ? "try" : "tries"} left.`);
+  }
+  const token = await newSession(env, st.uid, row.device);
+  await env.DB.prepare("UPDATE logins SET token = ? WHERE code = ?").bind(token, st.login).run();
+  return page("You're signed in", "Go back to Sightgeist. You can close this tab.");
 }
 
 // App sign-in, step 1: get a code and the link to open in the browser.
 export async function loginStart(request, env, url) {
   const body = await request.json().catch(() => ({}));
   const device = ["mac", "windows", "android", "web"].includes(body.device) ? body.device : "app";
-  const code = randomId(18);
+  const code = randomId(18), pair = newPair();
   await env.DB.prepare("DELETE FROM logins WHERE created < ?").bind(Date.now() - LOGIN_TTL).run();
-  await env.DB.prepare("INSERT INTO logins (code, device, created) VALUES (?, ?, ?)").bind(code, device, Date.now()).run();
-  return json({ code, url: `${url.origin}/auth/google?login=${code}` });
+  await env.DB.prepare("INSERT INTO logins (code, device, created, pair, tries) VALUES (?, ?, ?, ?, 0)").bind(code, device, Date.now(), pair).run();
+  return json({ code, pair, url: `${url.origin}/auth/google?login=${code}` });
 }
 
 // App sign-in, step 2: poll until the browser is done. The token is handed out once.

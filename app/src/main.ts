@@ -221,7 +221,9 @@ const X = '<svg viewBox="0 0 24 24"><path d="M7 7l10 10M17 7 7 17"/></svg>';
 type Settings = { key: { name: string; hint: string; ok?: boolean }; facts: { id: number; text: string }[];
   perms: { accessibility: boolean | null; screen: boolean | null }; platform: string; proactive?: boolean;
   account?: Account };
-type Account = { signed_in: boolean; email: string; name?: string; waiting?: boolean; error?: string };
+type Account = { signed_in: boolean; email: string; name?: string; waiting?: boolean; error?: string; pair?: string };
+/** What to do in the browser: type the code the server gave this sign-in. */
+const finishIn = (a: Account) => a.pair ? `In your browser, type this code: ${a.pair}` : "Finish signing in in your browser…";
 let account: Account | null = null;
 /** A moment of feedback in Settings after a new key is saved there. */
 let keyNote = "";
@@ -229,7 +231,7 @@ let keyNote = "";
 function renderAccount() {
   const a = account;
   $("#account-status").textContent = !a ? "…" : a.signed_in ? `Signed in as ${a.email}. Same chat, memory and reminders on your phone and at sightgeist.wingit.tech/app.`
-    : a.waiting ? "Finish signing in in your browser…" : "Sign in to use the same chat on your phone and the web, and get check-ins even when this computer is off.";
+    : a.waiting ? finishIn(a) : "Sign in to use the same chat on your phone and the web, and get check-ins even when this computer is off.";
   $("#account-btn").textContent = a?.signed_in ? "Sign out" : a?.waiting ? "Try again" : "Sign in with Google";
   $("#account-btn").title = a?.waiting ? "Open Google sign-in again" : "";
 }
@@ -492,7 +494,7 @@ function renderTour() {
     $("#tour-acc").classList.toggle("ok", !!s.perms.accessibility);
     $("#tour-scr").classList.toggle("ok", !!s.perms.screen);
   }
-  const msg = account?.error ? `⚠️ ${account.error}` : account?.waiting ? "Finish in your browser, then come back here." : "";
+  const msg = account?.error ? `⚠️ ${account.error}` : account?.waiting ? finishIn(account) : "";
   if ($("#tour-signin-msg").textContent !== msg) $("#tour-signin-msg").textContent = msg;
 }
 

@@ -216,10 +216,10 @@ $("signin").onclick = async () => {
     $("login-msg").textContent = "Couldn't reach Sightgeist. Check your internet and tap Sign in again.";
     return;
   }
-  const { code, url } = start_;
+  const { code, url, pair } = start_;
   openOutside(url);
   $("signin").textContent = "Open the sign-in again";
-  $("login-msg").textContent = "Finish signing in in your browser, then come back here.";
+  $("login-msg").textContent = pair ? `In your browser, type this code: ${pair}` : "Finish signing in in your browser, then come back here.";
   for (let i = 0; i < 200 && mine === signingIn; i++) {
     await new Promise((r) => setTimeout(r, 2000));
     const r = await fetch(`${API}/auth/login/poll?code=${code}`).then((r) => r.json()).catch(() => ({}));
