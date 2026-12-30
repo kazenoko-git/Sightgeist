@@ -5,6 +5,9 @@
   </picture>
 </p>
 
+> [!WARNING]
+> **Windows users:** don't use Sightgeist with untrusted web pages until the next update.
+
 <p align="center">
   <a href="https://sightgeist.wingit.tech"><b>Website</b></a> ·
   <a href="https://sightgeist.wingit.tech/app"><b>Try it in your browser</b></a> ·
