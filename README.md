@@ -27,6 +27,26 @@ This update is strictly a security patch, not a feature or performance improveme
 
 I would rather risk a penalty for a post-submission commit than knowingly leave a reviewer's computer vulnerable.
 
+#### Every change made after the deadline
+
+The deadline was 30 December 2026, 12:00 AM IST. The last commit before it is `c6e16c2` (29 Dec, 11:52 PM IST). The v1.0 Mac and Windows downloads were last changed at 11:36 PM IST on 29 Dec, also before it. All times below are IST.
+
+**30 December, 2:12 to 2:23 AM: the web chat and the README.** The desktop app wasn't changed.
+
+- **2:12 AM, `d81b34c` (fix):** in the web chat, Skip now hides the API key card, and a reply no longer shows twice while it's being sent.
+- **2:14 AM, `45c58cc` and `afcc3a9` (docs):** the README links the website, web chat, film, download and benchmarks. It also gets four screenshots from the film, and links to code lines that had moved are fixed.
+- **2:21 AM, `fc70aa6` (add):** if Sarvam fails (out of credit, down or too slow), the web chat answers with Gemini 3.5 Flash, then Gemma 4 31B, on Google AI Studio. This keeps the web demo working for reviewers who don't have their own Sarvam key. Sarvam is always tried first. This one is a small addition, not a fix.
+- **2:22 AM:** the website was deployed with these changes, and the Google AI Studio key was added to the server.
+- **2:23 AM:** the Android app in v1.0 was replaced with a rebuild that includes the web chat fix, because the phone app uses the same chat page.
+
+**31 December, from 1:05 AM: security.**
+
+- **1:05 AM, `f850b67` and `155ff4f` (docs):** a warning at the top of this README that a security fix was coming.
+- **1:17 AM, `16096d7` (fix):** the desktop app's local connection only accepts the app itself. Released as v1.0.1, with this note.
+- **1:19 AM, `dc702f1` (docs):** this note says there was no confirmed evidence of exploitation.
+- **1:31 AM, `73bbd6c` (fix):** a second security fix, found in the same audit. Signing in from an app now asks for a code that the app shows.
+- **This commit (docs):** this list.
+
 Thank you for your understanding.
 
 ### Try it without installing anything
