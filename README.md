@@ -1,3 +1,6 @@
+> [!WARNING]
+> A security fix for the desktop app is coming once judging ends. The repo is frozen until then, so please quit Sightgeist when you're not using it.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-dark.png">
